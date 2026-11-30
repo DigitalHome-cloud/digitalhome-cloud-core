@@ -7,6 +7,7 @@ import { market } from "../functions/market/resource";
 import { templates } from "../functions/templates/resource";
 import { configurations } from "../functions/configurations/resource";
 import { homeVault } from "../functions/homeVault/resource";
+import { inventory } from "../functions/inventory/resource";
 
 /**
  * AppSync data layer. Models + custom mutations.
@@ -827,6 +828,22 @@ const schema = a.schema({
     .arguments({ homeId: a.string().required(), sha256: a.string().required(), configVersion: a.string() })
     .returns(a.ref("HomeVaultResult"))
     .handler(a.handler.function(homeVault))
+    .authorization((allow) => [allow.authenticated()]),
+
+  // A home's inventory (darkfactory ADR 0021): one query and one mutation with
+  // an operation name, as @dlab5/inventory's store; args carry the homeId.
+  inventory: a
+    .query()
+    .arguments({ op: a.string().required(), args: a.json() })
+    .returns(a.json())
+    .handler(a.handler.function(inventory))
+    .authorization((allow) => [allow.authenticated()]),
+
+  changeInventory: a
+    .mutation()
+    .arguments({ op: a.string().required(), args: a.json() })
+    .returns(a.json())
+    .handler(a.handler.function(inventory))
     .authorization((allow) => [allow.authenticated()]),
 
   // several items at once → JSON { status, items: [{ sha256, tags }] }

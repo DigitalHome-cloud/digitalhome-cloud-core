@@ -48,6 +48,7 @@ import { edgeTemplates } from "./functions/edgeTemplates/resource";
 import { configurations } from "./functions/configurations/resource";
 import { edgeConfigurations } from "./functions/edgeConfigurations/resource";
 import { homeVault } from "./functions/homeVault/resource";
+import { inventory } from "./functions/inventory/resource";
 import { edgeVault } from "./functions/edgeVault/resource";
 import { edgeDeviceApproval } from "./functions/edgeDeviceApproval/resource";
 import { adminDebug } from "./functions/adminDebug/resource";
@@ -72,6 +73,7 @@ const backend = defineBackend({
   configurations,
   edgeConfigurations,
   homeVault,
+  inventory,
   edgeVault,
   edgeDeviceApproval,
   adminDebug,
@@ -717,6 +719,70 @@ for (const [fn, def] of [[configurationsFn, backend.configurations], [edgeConfig
   }));
   def.addEnvironment("HOME_VAULT_TABLE_NAME", homeVaultTable.tableName);
 }
+
+// ─── A home's inventory (darkfactory ADR 0021) ────────────────────────────────
+// The tables of @dlab5/inventory (shared with Maker-5, whose store keys and
+// indexes they follow), keyed by the homeId as its tenant. The function's
+// files go under boxes/, intake/, docs/ and pictures/ of the bucket, which no
+// Cognito role is granted: everything is reached through signed links.
+const inventoryFn = backend.inventory.resources.lambda;
+const invStack = Stack.of(inventoryFn);
+const invTable = (id: string, pk: string, sortKey?: string) => new Table(invStack, id, {
+  partitionKey: { name: pk, type: AttributeType.STRING },
+  ...(sortKey ? { sortKey: { name: sortKey, type: AttributeType.STRING } } : {}),
+  billingMode: BillingMode.PAY_PER_REQUEST,
+  pointInTimeRecovery: true,
+  encryption: TableEncryption.AWS_MANAGED,
+});
+const invIndex = (t: Table, indexName: string, pk: string, sortKey: string) => t.addGlobalSecondaryIndex({
+  indexName, partitionKey: { name: pk, type: AttributeType.STRING },
+  sortKey: { name: sortKey, type: AttributeType.STRING }, projectionType: ProjectionType.ALL,
+});
+const invArticles = invTable("InvArticles", "tenantId", "id");
+const invUnits = invTable("InvUnits", "tenantId", "id");
+invIndex(invUnits, "byArticle", "articleId", "id");
+invIndex(invUnits, "bySpace", "spaceId", "id");
+invIndex(invUnits, "byParent", "parentId", "id");
+invIndex(invUnits, "byBox", "boxId", "id");
+const invAllocations = invTable("InvAllocations", "spaceId", "articleId");
+invIndex(invAllocations, "byArticle", "articleId", "spaceId");
+const invMovements = invTable("InvMovements", "tenantId", "sk");
+invIndex(invMovements, "byArticle", "articleId", "sk");
+invIndex(invMovements, "byUnit", "unitId", "sk");
+invIndex(invMovements, "bySpace", "spaceId", "sk");
+invIndex(invMovements, "byBox", "boxId", "sk");
+const invCodes = invTable("InvCodes", "pk");
+invIndex(invCodes, "byTarget", "target", "pk");
+const invBoxes = invTable("InvBoxes", "tenantId", "id");
+invIndex(invBoxes, "byParent", "parentId", "id");
+invIndex(invBoxes, "bySpace", "spaceId", "id");
+const invBoxStock = invTable("InvBoxStock", "boxId", "articleId");
+invIndex(invBoxStock, "byArticle", "articleId", "boxId");
+const invIntake = invTable("InvIntake", "tenantId", "id");
+const invOrders = invTable("InvOrderLines", "tenantId", "id");
+const invTables = {
+  ARTICLES: invArticles, UNITS: invUnits, ALLOCATIONS: invAllocations, MOVEMENTS: invMovements, CODES: invCodes,
+  BOXES: invBoxes, BOXSTOCK: invBoxStock, INTAKE: invIntake, ORDERS: invOrders,
+};
+for (const [k, t] of Object.entries(invTables)) backend.inventory.addEnvironment(`${k}_TABLE_NAME`, t.tableName);
+inventoryFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem",
+    "dynamodb:ConditionCheckItem", "dynamodb:DeleteItem"],
+  resources: Object.values(invTables).flatMap((t) => [t.tableArn, `${t.tableArn}/index/*`]),
+}));
+inventoryFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["dynamodb:GetItem", "dynamodb:Scan"],
+  resources: [digitalHomeTable.tableArn],
+}));
+inventoryFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+  resources: ["boxes", "intake", "docs", "pictures"].map((p) => `${bucket.bucketArn}/${p}/*`),
+}));
+backend.inventory.addEnvironment("DIGITALHOME_TABLE_NAME", digitalHomeTable.tableName);
+backend.inventory.addEnvironment("OBJECT_BUCKET_NAME", bucket.bucketName);
 
 // edgeDeviceApproval (AppSync): queries the KEYS_ONLY user_code GSI, re-reads
 // the base row (GetItem) for device_info, updates DeviceCodes, reads DigitalHome
