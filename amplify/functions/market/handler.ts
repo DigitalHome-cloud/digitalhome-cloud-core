@@ -30,6 +30,7 @@ import { applyEdit, articles, parse, write, type Article } from "../market-share
 import {
   commit, createSeller, getSeller, graphUrl, listSellers, readGraph, stageUpload, uploads, writeGraph, type Seller,
 } from "../market-shared/store";
+import { noChat } from "../mcp-shared/clientName";
 
 const cognito = new CognitoIdentityProviderClient({});
 const USER_POOL_ID = () => process.env.USER_POOL_ID!;
@@ -59,7 +60,7 @@ async function newSeller(id: string, name: string, kind: string, who: string): P
   return row;
 }
 
-export const handler = async (event: AppSyncResolverEvent<Args>) => {
+const handle = async (event: AppSyncResolverEvent<Args>) => {
   const identity = event.identity as AppSyncIdentityCognito | undefined;
   if (!identity?.sub) throw new Error("Unauthenticated");
   const groups = identity.groups || [];
@@ -178,3 +179,6 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
     throw err;
   }
 };
+
+// claude.ai's token (dhc-claude, darkfactory ADR 0022) is refused here: no tool uses it.
+export const handler = noChat("The Marketplace", handle);

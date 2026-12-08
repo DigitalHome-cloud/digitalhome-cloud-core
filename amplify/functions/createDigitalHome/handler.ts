@@ -39,6 +39,7 @@ import {
 } from "./smartHomeId";
 import { buildAboxTurtle, buildAboxJsonLd } from "./abox";
 import { mintHomeId } from "../home-id/home-id";
+import { noChat } from "../mcp-shared/clientName";
 
 const REGION = process.env.AWS_REGION || "eu-central-1";
 const BUCKET = process.env.STORAGE_BUCKET_NAME!;
@@ -70,7 +71,7 @@ interface CreatePayload {
   createdAt: string;
 }
 
-export const handler = async (
+const handle = async (
   event: AppSyncResolverEvent<CreateArgs>
 ): Promise<CreatePayload> => {
   if (!BUCKET || !TABLE || !USER_POOL_ID) {
@@ -229,3 +230,6 @@ export const handler = async (
   // 11. Return
   return { smartHomeId, homeId, createdAt: now };
 };
+
+// claude.ai's token (dhc-claude, darkfactory ADR 0022) is refused here: no tool uses it.
+export const handler = noChat("Creating a home", handle);

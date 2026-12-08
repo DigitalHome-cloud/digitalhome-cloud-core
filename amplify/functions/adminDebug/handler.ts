@@ -23,6 +23,7 @@ import {
   ListUsersInGroupCommand,
 } from "@aws-sdk/client-cognito-identity-provider";
 import type { AppSyncResolverEvent, AppSyncIdentityCognito, Context } from "aws-lambda";
+import { noChat } from "../mcp-shared/clientName";
 
 const REGION = process.env.AWS_REGION || "eu-central-1";
 const BUCKET = process.env.BUCKET_NAME!;
@@ -59,7 +60,7 @@ function apiIdFrom(tables: string[]): string {
   return "";
 }
 
-export const handler = async (event: AppSyncResolverEvent<Args>, context: Context) => {
+const handle = async (event: AppSyncResolverEvent<Args>, context: Context) => {
   const identity = event.identity as AppSyncIdentityCognito | undefined;
   const groups = identity?.groups || [];
   if (!groups.includes(ADMIN_GROUP)) {
@@ -152,3 +153,6 @@ export const handler = async (event: AppSyncResolverEvent<Args>, context: Contex
 
   throw new Error(`Unsupported field: ${field}`);
 };
+
+// claude.ai's token (dhc-claude, darkfactory ADR 0022) is refused here: no tool uses it.
+export const handler = noChat("Admin tools", handle);

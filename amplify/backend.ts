@@ -54,6 +54,11 @@ import { edgeVault } from "./functions/edgeVault/resource";
 import { edgeDeviceApproval } from "./functions/edgeDeviceApproval/resource";
 import { adminDebug } from "./functions/adminDebug/resource";
 import { adminMfaGate } from "./functions/adminMfaGate/resource";
+import { mcp } from "./functions/mcp/resource";
+import { CLAUDE_CALLBACKS } from "./functions/mcp/protocol";
+import { Fn } from "aws-cdk-lib";
+import { FunctionUrl, FunctionUrlAuthType } from "aws-cdk-lib/aws-lambda";
+import { CfnManagedLoginBranding, CfnUserPoolClient, CfnUserPoolResourceServer } from "aws-cdk-lib/aws-cognito";
 
 const backend = defineBackend({
   auth,
@@ -80,6 +85,7 @@ const backend = defineBackend({
   edgeDeviceApproval,
   adminDebug,
   adminMfaGate,
+  mcp,
 });
 
 // ─── dhcDesignStorageProxy IAM + env wiring (DH-SPEC-203, audit C-2 v2) ─────
@@ -1057,5 +1063,95 @@ backend.adminDebug.addEnvironment(
   "USER_POOL_ID",
   backend.auth.resources.userPool.userPoolId
 );
+
+// ─── The MCP server for claude.ai (darkfactory ADR 0022) ─────────────────────
+// Built as Maker-5's and OntoVibeShift's are. Everything here is in the
+// function's own stack ("mcp") and points one way, at the auth and data
+// stacks: the Function URL, the resource server named after it (`<url>mcp`,
+// what a person enters in claude.ai and what claude.ai sends as the OAuth
+// resource), and claude.ai's public app client, `dhc-claude`.
+//
+// The sign-in is the pool's own domain (ADR 0015: auth.digitalhome.cloud, and
+// stage-auth.… on stage), attached in the console, so no domain is made here:
+// a pool has one. The server checks a Cognito access token issued to
+// `dhc-claude` with the resource's scope and calls AppSync with it, as the
+// person; it holds no rights of its own.
+const mcpLambda = backend.mcp.resources.lambda;
+const mcpStack = Stack.of(mcpLambda);
+const cfnPool = backend.auth.resources.cfnResources.cfnUserPool;
+const mcpUrl = new FunctionUrl(mcpStack, "McpUrl", { function: mcpLambda, authType: FunctionUrlAuthType.NONE });
+const mcpResource = Fn.join("", [mcpUrl.url, "mcp"]);
+
+const mcpResourceServer = new CfnUserPoolResourceServer(mcpStack, "McpResourceServer", {
+  userPoolId: cfnPool.ref,
+  identifier: mcpResource,
+  name: "digitalhome.cloud MCP",
+  scopes: [{ scopeName: "use", scopeDescription: "Use your digital homes from claude.ai, as yourself" }],
+});
+const claudeClient = new CfnUserPoolClient(mcpStack, "ClaudeAppClient", {
+  userPoolId: cfnPool.ref,
+  clientName: "dhc-claude",
+  // Public: PKCE (S256) instead of a secret, claude.ai's callbacks its only
+  // ones. The function finds its id by this name at run time: naming it in
+  // an environment variable would close a loop CloudFormation refuses.
+  generateSecret: false,
+  allowedOAuthFlowsUserPoolClient: true,
+  allowedOAuthFlows: ["code"],
+  allowedOAuthScopes: ["openid", "email", Fn.join("", [mcpResource, "/use"])],
+  callbackUrLs: [...CLAUDE_CALLBACKS],
+  supportedIdentityProviders: ["COGNITO"],
+  explicitAuthFlows: ["ALLOW_REFRESH_TOKEN_AUTH"],
+  // an hour's access, a month's refresh; a disabled person loses it at once
+  accessTokenValidity: 60,
+  idTokenValidity: 60,
+  refreshTokenValidity: 30,
+  tokenValidityUnits: { accessToken: "minutes", idToken: "minutes", refreshToken: "days" },
+  enableTokenRevocation: true,
+  preventUserExistenceErrors: "ENABLED",
+});
+claudeClient.addDependency(mcpResourceServer);
+// Managed Login (ADR 0015) shows a client's sign-in page only with a style:
+// Cognito's own look for this one.
+new CfnManagedLoginBranding(mcpStack, "ClaudeLoginBranding", {
+  userPoolId: cfnPool.ref,
+  clientId: claudeClient.ref,
+  useCognitoProvidedValues: true,
+});
+
+const MCP_AUTH: Record<string, string> = { main: "https://auth.digitalhome.cloud", stage: "https://stage-auth.digitalhome.cloud" };
+const MCP_SITE: Record<string, string> = { main: "https://portal.digitalhome.cloud/", stage: "https://stage-portal.digitalhome.cloud/" };
+backend.mcp.addEnvironment("USER_POOL_ID", cfnPool.ref);
+backend.mcp.addEnvironment("AUTH_DOMAIN", MCP_AUTH[process.env.AWS_BRANCH ?? ""] ?? MCP_AUTH.stage);
+backend.mcp.addEnvironment("APPSYNC_URL", backend.data.graphqlUrl);
+backend.mcp.addEnvironment("SITE_URL", MCP_SITE[process.env.AWS_BRANCH ?? ""] ?? "http://localhost:8000/");
+mcpLambda.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["cognito-idp:DescribeUserPoolClient", "cognito-idp:ListUserPoolClients", "cognito-idp:AdminGetUser"],
+  resources: [cfnPool.attrArn],
+}));
+// at most 10 at once: a flood on the public URL is cheap to refuse
+backend.mcp.resources.cfnResources.cfnFunction.reservedConcurrentExecutions = 10;
+
+// The second line (mcp-shared/clientName.ts): configurations, inventory and
+// organisations allow a chat only what the tools do; the resolvers no tool
+// uses refuse claude.ai's token outright. Each looks the token's client up.
+for (const fn of [
+  backend.configurations, backend.inventory, backend.organisations, backend.market, backend.templates,
+  backend.homeVault, backend.createDigitalHome, backend.edgeDeviceApproval, backend.adminDebug, backend.dhcDesignStorageProxy,
+]) {
+  fn.resources.lambda.addToRolePolicy(new PolicyStatement({
+    effect: Effect.ALLOW,
+    actions: ["cognito-idp:DescribeUserPoolClient"],
+    resources: [userPoolWildcardArn],
+  }));
+}
+
+backend.addOutput({
+  custom: {
+    // the URL a person enters in claude.ai, and the client should claude.ai stop registering itself
+    mcp_url: mcpResource,
+    mcp_client_id: claudeClient.ref,
+  },
+});
 
 export default backend;

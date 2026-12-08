@@ -14,11 +14,20 @@
 //   bindHomeTag(tagId, item?)                                      bind it on site, rebind, or unbind (no item)
 
 import type { AppSyncIdentityCognito, AppSyncResolverEvent } from "aws-lambda";
+import { clientKindOf } from "../mcp-shared/clientName";
 import { homeForPerson } from "../configurations-shared/access";
 import * as api from "../configurations-shared/api";
 import * as tags from "../configurations-shared/tags";
 
 type Args = Record<string, unknown>;
+
+/**
+ * What claude.ai's token may do here (darkfactory ADR 0022): read, and work on
+ * planning options. Making one live from a chat is for dhc-admins and
+ * dhc-professional; seeding, minors, withdrawals and tags are the site's.
+ */
+export const CHAT_FIELDS = new Set(["homeConfigurations", "homeConfigurationGraph", "createHomeConfigOption", "saveHomeConfigOption", "promoteHomeConfigOption"]);
+export const CHAT_PROMOTERS = ["dhc-admins", "dhc-professional"];
 
 export const handler = async (event: AppSyncResolverEvent<Args>) => {
   const identity = event.identity as AppSyncIdentityCognito | undefined;
@@ -27,6 +36,14 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
   const args = event.arguments || {};
   const who = { sub: identity.sub, username: identity.username, groups: identity.groups || [] };
   const by = `user:${identity.username}`;
+  const kind = await clientKindOf(event.identity);
+  if (kind === "unknown") throw new Error("Which app this comes from could not be told just now. Try again in a moment.");
+  if (kind === "chat") {
+    if (!CHAT_FIELDS.has(String(field))) throw new Error("This is not done from a chat. Do it on the site.");
+    if (field === "promoteHomeConfigOption" && !who.groups.some((g) => CHAT_PROMOTERS.includes(g))) {
+      throw new Error("Making an option live from a chat is for professional plans and admins. Promote it on the site.");
+    }
+  }
   // A tag names its home: look it up, then the same owners-only check.
   if (field === "homeTag" || field === "bindHomeTag") {
     const tag = await tags.getTag(args.tagId);

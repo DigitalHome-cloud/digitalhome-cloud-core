@@ -11,11 +11,12 @@
 import type { AppSyncIdentityCognito, AppSyncResolverEvent } from "aws-lambda";
 import { homeForPerson } from "../configurations-shared/access";
 import * as api from "../home-vault-shared/api";
+import { noChat } from "../mcp-shared/clientName";
 
 type Args = Record<string, unknown>;
 const parsed = (v: unknown) => (typeof v === "string" ? JSON.parse(v) : v);
 
-export const handler = async (event: AppSyncResolverEvent<Args>) => {
+const handle = async (event: AppSyncResolverEvent<Args>) => {
   const identity = event.identity as AppSyncIdentityCognito | undefined;
   if (!identity?.sub) throw new Error("Unauthenticated");
   const field = (event as unknown as { fieldName?: string }).fieldName ?? event.info?.fieldName;
@@ -32,3 +33,6 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
     default: throw new Error(`homeVault: unknown field ${field}`);
   }
 };
+
+// claude.ai's token (dhc-claude, darkfactory ADR 0022) is refused here: no tool uses it.
+export const handler = noChat("The vault", handle);

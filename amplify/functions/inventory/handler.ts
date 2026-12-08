@@ -18,6 +18,7 @@
 // tenant) or the orgId (the catalogue alone).
 
 import type { AppSyncIdentityCognito, AppSyncResolverEvent } from "aws-lambda";
+import { clientKindOf } from "../mcp-shared/clientName";
 import "./profile";
 import * as st from "@dlab5/inventory/store";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
@@ -40,6 +41,8 @@ const actorFor = (by: string, r: Rights, tenant: string): st.Actor => ({
 });
 
 const READS = new Set(["articles", "article", "unit", "resolve", "boxes", "box", "categories", "units", "rooms"]);
+/** What claude.ai's token may do here (darkfactory ADR 0022): the reads and the moves of a device; no catalogue, labels or deletions. */
+export const CHAT_OPS = new Set([...READS, "receive", "checkIn", "checkOut", "linkUnit"]);
 
 /** A room of the twin, as the Portal read it from the home's live configuration. */
 interface TwinRoom { iri: string; label: string }
@@ -52,6 +55,9 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
   const raw = event.arguments?.args;
   const a = (typeof raw === "string" ? JSON.parse(raw || "{}") : raw ?? {}) as Record<string, any>;
   if (field === "inventory" && !READS.has(op)) throw new Error(`inventory: ${op} is a change`);
+  const kind = await clientKindOf(event.identity);
+  if (kind === "unknown") throw new Error("Which app this comes from could not be told just now. Try again in a moment.");
+  if (kind === "chat" && !CHAT_OPS.has(op)) throw new Error(`${op} is not done from a chat. Do it on the site.`);
   const by = `user:${identity.username}`;
   const who = { sub: identity.sub, username: identity.username, groups: identity.groups || [] };
   try {

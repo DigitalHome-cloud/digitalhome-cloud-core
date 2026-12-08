@@ -16,6 +16,7 @@
 //                                                        only while the home's inventory is empty
 
 import type { AppSyncIdentityCognito, AppSyncResolverEvent } from "aws-lambda";
+import { clientKindOf } from "../mcp-shared/clientName";
 import { CognitoIdentityProviderClient, ListUsersCommand } from "@aws-sdk/client-cognito-identity-provider";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, QueryCommand } from "@aws-sdk/lib-dynamodb";
@@ -71,6 +72,10 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
   const raw = event.arguments?.args;
   const a = (typeof raw === "string" ? JSON.parse(raw || "{}") : raw ?? {}) as Record<string, any>;
   if (field === "organisations" && !READS.has(op)) throw new Error(`organisations: ${op} is a change`);
+  // claude.ai's token (darkfactory ADR 0022) reads who is in which organisation, and changes nothing
+  const kind = await clientKindOf(event.identity);
+  if (kind === "unknown") throw new Error("Which app this comes from could not be told just now. Try again in a moment.");
+  if (kind === "chat" && !(op === "mine" || op === "org")) throw new Error(`${op} is not done from a chat. Do it on the site.`);
   const who = { sub: identity.sub, username: identity.username, groups: identity.groups || [] };
   const by = identity.sub;
   try {
