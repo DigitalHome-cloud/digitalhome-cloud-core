@@ -1126,7 +1126,34 @@ const mcpLambda = backend.mcp.resources.lambda;
 const mcpStack = Stack.of(mcpLambda);
 const cfnPool = backend.auth.resources.cfnResources.cfnUserPool;
 const mcpUrl = new FunctionUrl(mcpStack, "McpUrl", { function: mcpLambda, authType: FunctionUrlAuthType.NONE });
-const mcpResource = Fn.join("", [mcpUrl.url, "mcp"]);
+
+// A stable address on the deployed branches: mcp.digitalhome.cloud (main),
+// stage-mcp.digitalhome.cloud (stage). The connector's URL is also its OAuth
+// identity (the resource server and the scope are named after it), so it must
+// not change when the function does. A Function URL takes no custom domain:
+// an HTTP API carries every path to the same function (the event is the same
+// payload 2.0, and the function names itself after the host it was called
+// on). Certificate and records as for the edge API: Route 53 in this account.
+// Sandboxes keep the Function URL.
+const mcpDomain = deployBranch === "main" ? "mcp.digitalhome.cloud" : deployBranch === "stage" ? "stage-mcp.digitalhome.cloud" : null;
+let mcpResource: string = Fn.join("", [mcpUrl.url, "mcp"]);
+if (mcpDomain) {
+  const mcpApi = new HttpApi(mcpStack, "McpHttpApi", {
+    apiName: "dhc-mcp",
+    defaultIntegration: new HttpLambdaIntegration("McpIntegration", mcpLambda),
+  });
+  const stage = mcpApi.defaultStage?.node.defaultChild as CfnStage | undefined;
+  if (stage) stage.defaultRouteSettings = { throttlingBurstLimit: 20, throttlingRateLimit: 10 };
+  const zone = HostedZone.fromHostedZoneAttributes(mcpStack, "DhcZone", { hostedZoneId: "Z07301791TDZ9RI2P98OL", zoneName: "digitalhome.cloud" });
+  const cert = new Certificate(mcpStack, "McpCert", { domainName: mcpDomain, validation: CertificateValidation.fromDns(zone) });
+  const dn = new DomainName(mcpStack, "McpDomain", { domainName: mcpDomain, certificate: cert });
+  new ApiMapping(mcpStack, "McpApiMapping", { api: mcpApi, domainName: dn, stage: mcpApi.defaultStage! });
+  const recordName = mcpDomain.replace(".digitalhome.cloud", "");
+  const target = RecordTarget.fromAlias(new ApiGatewayv2DomainProperties(dn.regionalDomainName, dn.regionalHostedZoneId));
+  new ARecord(mcpStack, "McpARecord", { zone, recordName, target });
+  new AaaaRecord(mcpStack, "McpAaaaRecord", { zone, recordName, target });
+  mcpResource = `https://${mcpDomain}/mcp`;
+}
 
 const mcpResourceServer = new CfnUserPoolResourceServer(mcpStack, "McpResourceServer", {
   userPoolId: cfnPool.ref,
