@@ -51,6 +51,13 @@ dhc:appMode a owl:AnnotationProperty ;
     sh:defaultValue "private" ;
     sh:in ( "private" "residential-pro" "tertiary" "industrial" ) .
 
+dhc:offeredInSpaces a owl:AnnotationProperty ;
+    rdfs:label "Im Raumdesigner angeboten"@de,
+        "Offered in the spaces designer"@en,
+        "Proposé dans le concepteur d'espaces"@fr ;
+    rdfs:comment "Boolean flag: true if the Portal's spaces designer and the MCP's spatial tools offer this class (darkfactory ADR 0025). Where it may go follows from its superclass: rec:Building and rec:OutdoorSpace under the home, rec:Level under a building, rec:Room under a level."@en ;
+    rdfs:range xsd:boolean .
+
 dhc:isInstantiated a owl:AnnotationProperty ;
     rdfs:label "Wird instanziiert"@de,
         "Is instantiated"@en,
@@ -284,7 +291,6 @@ brick:Space rdfs:label "Raum"@de,
 
 dhc:Barbecue rdfs:label "Grill"@de,
         "Barbecue"@fr ;
-    rdfs:comment "q"@fr ;
     dhc:blocklyDisposition "variable" ;
     dhc:designView "spatial" .
 
@@ -302,7 +308,7 @@ dhc:DigitalHome rdfs:label "Digitales Zuhause"@de,
     dhc:blocklyBlockTemplate "dhc:DigitalHome" ;
     dhc:blocklyDisposition "block" ;
     dhc:designView "spatial" ;
-    dhc:isInstantiated "1" .
+    dhc:isInstantiated true .
 
 dhc:Garden rdfs:label "Garten"@de,
         "Jardin"@fr ;
@@ -446,7 +452,6 @@ rec:SubBuilding rdfs:label "Nebengebäude"@de,
         "Outbuilding"@en,
         "Dépendance"@fr ;
     rdfs:comment "dsfkdskjfkjdsf"@fr ;
-    dhc:blocklyBlockTemplate "test" ;
     dhc:blocklyDisposition "block" ;
     dhc:defaultValue "0" ;
     dhc:designView "spatial" .
@@ -1607,3 +1612,175 @@ dhc:supersedes rdfs:label "ersetzt"@de,
         "remplace"@fr ;
     dhc:designView "compliance" .
 
+
+# ════════════════════════════════════════════════════════════
+# The spaces designer (darkfactory ADR 0025): what it offers
+# ════════════════════════════════════════════════════════════
+
+dhc:DigitalHome dhc:offeredInSpaces true .
+
+dhc:DetachedHouse dhc:offeredInSpaces true .
+
+dhc:RowHouse dhc:offeredInSpaces true .
+
+dhc:SemiDetachedHouse dhc:offeredInSpaces true .
+
+dhc:GrandTownhouse dhc:offeredInSpaces true .
+
+dhc:OutdoorArea dhc:offeredInSpaces true .
+
+dhc:Garden dhc:offeredInSpaces true .
+
+dhc:Patio dhc:offeredInSpaces true .
+
+rec:Level dhc:offeredInSpaces true .
+
+rec:BasementLevel rdfs:label "Basement"@en,
+        "Untergeschoss"@de,
+        "Sous-sol"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:RoofLevel rdfs:label "Attic"@en,
+        "Dachgeschoss"@de,
+        "Combles"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Room dhc:offeredInSpaces true .
+
+dhc:Kitchen rdfs:label "Kitchen"@en,
+        "Küche"@de,
+        "Cuisine"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:LivingRoom rdfs:label "Living room"@en,
+        "Wohnzimmer"@de,
+        "Séjour"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Bedroom dhc:offeredInSpaces true .
+
+rec:Bathroom dhc:offeredInSpaces true .
+
+rec:ShowerRoom rdfs:label "Shower room"@en,
+        "Duschbad"@de,
+        "Salle d'eau"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Toilet rdfs:label "Toilet"@en,
+        "WC"@de,
+        "WC"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Hallway rdfs:label "Hallway"@en,
+        "Flur"@de,
+        "Couloir"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Entrance rdfs:label "Entrance"@en,
+        "Eingang"@de,
+        "Entrée"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Stairwell rdfs:label "Stairwell"@en,
+        "Treppenhaus"@de,
+        "Cage d'escalier"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Office rdfs:label "Office"@en,
+        "Arbeitszimmer"@de,
+        "Bureau"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:DressingRoom rdfs:label "Dressing room"@en,
+        "Ankleidezimmer"@de,
+        "Dressing"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:LaundryRoom rdfs:label "Laundry room"@en,
+        "Waschküche"@de,
+        "Buanderie"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Storage rdfs:label "Storage"@en,
+        "Abstellraum"@de,
+        "Rangement"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:UtilitiesRoom rdfs:label "Utility room"@en,
+        "Hauswirtschaftsraum"@de,
+        "Local technique"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Garage rdfs:label "Garage"@en,
+        "Garage"@de,
+        "Garage"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:BicycleGarage rdfs:label "Bicycle storage"@en,
+        "Fahrradraum"@de,
+        "Local vélos"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Workshop rdfs:label "Workshop"@en,
+        "Werkstatt"@de,
+        "Atelier"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:ExerciseRoom rdfs:label "Exercise room"@en,
+        "Fitnessraum"@de,
+        "Salle de sport"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Sauna rdfs:label "Sauna"@en,
+        "Sauna"@de,
+        "Sauna"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Cinema rdfs:label "Home cinema"@en,
+        "Heimkino"@de,
+        "Home cinéma"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Library rdfs:label "Library"@en,
+        "Bibliothek"@de,
+        "Bibliothèque"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+dhc:ElectricalTechnicalSpace dhc:offeredInSpaces true .
+
+dhc:levelNumber rdfs:label "Geschossnummer"@de,
+        "Numéro de niveau"@fr ;
+    dhc:designView "spatial" .
+
+dhc:elevationM rdfs:label "Höhe (m)"@de,
+        "Altitude (m)"@fr ;
+    dhc:designView "spatial" .
+
+dhc:floorAreaM2 rdfs:label "Wohnfläche (m²)"@de,
+        "Surface (m²)"@fr ;
+    dhc:designView "spatial" .
+
+dhc:planGeometry rdfs:label "Grundrissgeometrie"@de,
+        "Géométrie du plan"@fr ;
+    dhc:designView "spatial" .

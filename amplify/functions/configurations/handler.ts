@@ -12,6 +12,8 @@
 //   mintHomeTags(homeId, count)                                    blank QR tags for the home (ADR 0018 point 10)
 //   homeTag(tagId)                                                 a tag: its home and the item it stands for
 //   bindHomeTag(tagId, item?)                                      bind it on site, rebind, or unbind (no item)
+//   homeSpaces(homeId, id?, rules?)                                the spaces of a version or option, as a tree (ADR 0025)
+//   changeHomeSpaces(homeId, option?, baseVersion?, ops, label?)   edits to an option's spaces, all or none
 
 import type { AppSyncIdentityCognito, AppSyncResolverEvent } from "aws-lambda";
 import { clientKindOf } from "../mcp-shared/clientName";
@@ -26,7 +28,8 @@ type Args = Record<string, unknown>;
  * planning options. Making one live from a chat is for dhc-admins and
  * dhc-professional; seeding, minors, withdrawals and tags are the site's.
  */
-export const CHAT_FIELDS = new Set(["homeConfigurations", "homeConfigurationGraph", "createHomeConfigOption", "saveHomeConfigOption", "promoteHomeConfigOption"]);
+export const CHAT_FIELDS = new Set(["homeConfigurations", "homeConfigurationGraph", "createHomeConfigOption", "saveHomeConfigOption", "promoteHomeConfigOption",
+  "homeSpaces", "changeHomeSpaces"]);
 export const CHAT_PROMOTERS = ["dhc-admins", "dhc-professional"];
 
 export const handler = async (event: AppSyncResolverEvent<Args>) => {
@@ -62,6 +65,9 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
     case "addHomeConfigMinor": return api.minor(home, args, by);
     case "withdrawHomeConfigVersion": return api.withdraw(home, args, by);
     case "mintHomeTags": return tags.mintTags(home, args.count, by);
+    // AWSJSON: a string the client parses (a.json())
+    case "homeSpaces": return JSON.stringify(await api.spaces(home, args));
+    case "changeHomeSpaces": return JSON.stringify(await api.changeSpaces(home, args, by));
     default: throw new Error(`configurations: unknown field ${field}`);
   }
 };

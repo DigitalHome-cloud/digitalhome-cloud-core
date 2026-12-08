@@ -701,6 +701,21 @@ const schema = a.schema({
     .handler(a.handler.function(configurations))
     .authorization((allow) => [allow.authenticated()]),
 
+  // a home's spaces (ADR 0025): the tree of a version or option (live when no id), and edits as ops
+  homeSpaces: a
+    .query()
+    .arguments({ homeId: a.string().required(), id: a.string(), rules: a.boolean() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  changeHomeSpaces: a
+    .mutation()
+    .arguments({ homeId: a.string().required(), option: a.string(), baseVersion: a.integer(), ops: a.json().required(), label: a.string() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
   createHomeConfigOption: a
     .mutation()
     .arguments({ homeId: a.string().required(), basedOn: a.string().required(), label: a.string().required() })

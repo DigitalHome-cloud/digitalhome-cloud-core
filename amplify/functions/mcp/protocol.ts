@@ -146,7 +146,10 @@ export const INSTRUCTIONS =
   "Changing: every write tool says what it changes. Before calling one, show the person exactly what " +
   "will change and wait for their yes. A change to the configuration is saved as a planning option, " +
   "never straight into the live one; making an option live (promote_option) is for professional " +
-  "plans and admins, others promote it on the site. Nothing here deletes.\n\n" +
+  "plans and admins, others promote it on the site. Nothing here deletes from the live twin.\n\n" +
+  "Spaces (buildings, outdoor areas, levels, rooms): read them with spaces, ask spatial_types what may " +
+  "go where, and change them with add_space, change_space, remove_space or change_spaces (a whole house " +
+  "at once). These follow the ontology's rules; never write rooms as Turtle with save_option.\n\n" +
   'When the person writes "dhc hello": call hello and greet them by their first name, then say in one ' +
   'sentence what you can do with their homes. When they write "dhc setup": call setup and walk ' +
   "through its steps one at a time.\n\n" +

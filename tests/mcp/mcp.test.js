@@ -11,6 +11,7 @@ import { CHAT_CLIENT_NAME, clientKindOf, forgetClients, noChat } from "../../amp
 import { CHAT_FIELDS, CHAT_PROMOTERS } from "../../amplify/functions/configurations/handler.ts";
 import { CHAT_OPS } from "../../amplify/functions/inventory/handler.ts";
 import { generated } from "../../scripts/mcp-concepts.mjs";
+import { applySpatial, choices, readSpatial } from "../../amplify/functions/spatial-shared/spatial.ts";
 import fs from "node:fs";
 
 const PLACES = { base: "https://abc.lambda-url.eu-central-1.on.aws", authDomain: "https://stage-auth.example.org" };
@@ -115,11 +116,21 @@ describe("the T-Box", () => {
 
 /* -- the tools, against a fake AppSync ----------------------------------- */
 
+const SPATIAL = `
+@prefix dhc: <https://digitalhome.cloud/ontology#> .
+@prefix rec: <https://w3id.org/rec#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+<https://digitalhome.cloud/instance/h-example01/site/site-aaaaaaaa> a dhc:DigitalHome ; rdfs:label "Home" ;
+  rec:hasPart <https://digitalhome.cloud/instance/h-example01/building/building-bbbbbbbb> .
+<https://digitalhome.cloud/instance/h-example01/building/building-bbbbbbbb> a dhc:RowHouse ; rdfs:label "House" ;
+  rec:isPartOf <https://digitalhome.cloud/instance/h-example01/site/site-aaaaaaaa> .
+`;
+
 function fakePort(groups = []) {
   const calls = [];
   const puts = [];
   const port = {
-    calls, puts, groups, site: "https://stage-portal.example.org/",
+    calls, puts, groups, site: "https://stage-portal.example.org/", spatial: SPATIAL,
     async person() { return { name: "Jane" }; },
     async text() { return TTL; },
     async put(_url, body) { puts.push(body); },
@@ -142,6 +153,16 @@ function fakePort(groups = []) {
         return { saveHomeConfigOption: variables.key ? { status: "ok", version: 2, triples: 20 } : { status: "ready", key: "k", url: "https://bucket.s3.eu-central-1.amazonaws.com/s" } };
       }
       if (query.includes("promoteHomeConfigOption(")) return { promoteHomeConfigOption: { status: "ok", version: "0003-0000" } };
+      // the configurations function's spaces, on the fake twin (ADR 0025)
+      if (query.includes("homeSpaces(")) {
+        const tree = readSpatial(port.spatial);
+        return { homeSpaces: JSON.parse(enc({ id: variables.id ?? "h-example01-0002-0000", kind: "major", version: "0002-0000", tree, top: choices(tree) })) };
+      }
+      if (query.includes("changeHomeSpaces(")) {
+        const r = applySpatial(port.spatial, JSON.parse(String(variables.ops)), { homeId: "h-example01" });
+        if (!r.problems.length) port.spatial = r.ttl;
+        return { changeHomeSpaces: JSON.parse(enc({ status: r.problems.length ? "invalid" : "ok", option: variables.option ?? "h-example01-p02", version: 2, tree: readSpatial(port.spatial), problems: r.problems })) };
+      }
       throw new Error("unexpected query");
     },
   };
@@ -156,7 +177,7 @@ describe("tools", () => {
   it("lists every tool with a closed schema, and marks the changes", () => {
     for (const t of toolList()) expect(t.inputSchema.additionalProperties).toBe(false);
     const writes = TOOLS.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort();
-    expect(writes).toEqual(["add_device", "link_devices", "promote_option", "put_in", "save_option", "take_out"]);
+    expect(writes).toEqual(["add_device", "add_space", "change_space", "change_spaces", "link_devices", "promote_option", "put_in", "remove_space", "save_option", "take_out"]);
     for (const t of TOOLS.filter((x) => !x.annotations.readOnlyHint)) expect(t.description).toMatch(/^CHANGES/);
   });
   it("finds a home by SmartHome ID and summarises its twin", async () => {
@@ -184,6 +205,20 @@ describe("tools", () => {
     expect(port.puts).toEqual([TTL.trim()]);
     expect(port.calls.some((c) => c.query.includes("promoteHomeConfigOption"))).toBe(false);
     expect((await call("save_option", { home: "h-example01", turtle: "this is not turtle {" })).error).toBeTruthy();
+  });
+  it("builds spaces by the ontology's rules, by name, into an option", async () => {
+    const port = fakePort();
+    const types = (await call("spatial_types", { home: "h-example01", under: "House" }, port)).out;
+    expect(new Set(types.types.map((t) => t.kind))).toEqual(new Set(["level"]));
+    const lvl = (await call("add_space", { home: "h-example01", parent: "House", type: "rec:Level", name: "Ground floor", fields: { "dhc:levelNumber": 0 } }, port)).out;
+    expect(lvl).toMatchObject({ status: "ok", option: "h-example01-p02" });
+    const room = (await call("add_space", { home: "h-example01", option: "h-example01-p02", parent: "Ground floor", type: "dhc:Kitchen", name: "Kitchen" }, port)).out;
+    expect(room.spaces.site.children[0].children[0].children.map((r) => [r.name, r.type])).toEqual([["Kitchen", "dhc:Kitchen"]]);
+    const wrong = (await call("add_space", { home: "h-example01", parent: "House", type: "dhc:Kitchen", name: "K" }, port)).out;
+    expect(wrong.status).toBe("invalid");
+    expect(wrong.problems[0]).toMatch(/takes level/);
+    expect((await call("change_space", { home: "h-example01", space: "Nowhere", name: "x" }, port)).error).toMatch(/No space Nowhere/);
+    expect(port.calls.some((c) => c.query.includes("promoteHomeConfigOption"))).toBe(false);
   });
   it("promotes for professional plans and admins only", async () => {
     expect(mayPromote(["dhc-standard"])).toBe(false);

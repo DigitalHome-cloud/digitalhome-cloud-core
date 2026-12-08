@@ -1,0 +1,374 @@
+/**
+ * A home's spaces in its configuration graph (darkfactory ADR 0025): the
+ * site, its buildings and outdoor areas, their levels and the rooms on them.
+ *
+ * Pure (n3 only), for the configurations function (the Portal's spaces page)
+ * and the MCP's spatial tools, so a person and a chat follow the same rules,
+ * generated from the T-Box (rules.generated.ts, scripts/spatial-rules.mjs).
+ *
+ *   readSpatial(ttl)            the tree, what is located in each space, the
+ *                               rooms no level holds yet, and suggestions
+ *   applySpatial(ttl, ops, o)   edits as a list of ops → the new Turtle, or
+ *                               the problems and nothing changed
+ *
+ * Only spatial facts are touched: everything else in the graph (the
+ * electrical design, its rec:locatedIn) is kept, triple for triple.
+ * Containment is written both ways, rec:hasPart and rec:isPartOf.
+ */
+import { DataFactory, Parser, Store, Writer, type Quad, type Term } from "n3";
+import { RULES, type Field, type Kind } from "./rules.generated";
+
+export { RULES };
+export type { Kind };
+
+const { namedNode, literal, quad } = DataFactory;
+const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+const RDFS = "http://www.w3.org/2000/01/rdf-schema#";
+const XSD = "http://www.w3.org/2001/XMLSchema#";
+const DHC = "https://digitalhome.cloud/ontology#";
+const DHP = "https://digitalhome.cloud/pro#";
+const REC = "https://w3id.org/rec#";
+const BRICK = "https://brickschema.org/schema/Brick#";
+const TYPE = RDF + "type", LABEL = RDFS + "label";
+const HAS_PART = REC + "hasPart", IS_PART_OF = REC + "isPartOf";
+const LOCATED = [REC + "locatedIn", BRICK + "hasLocation"];
+const PLAN = DHC + "planGeometry", AREA = DHC + "floorAreaM2", LEVEL_NO = DHC + "levelNumber";
+export const INSTANCE = "https://digitalhome.cloud/instance/";
+
+export const PREFIXES = { rdf: RDF, rdfs: RDFS, xsd: XSD, dhc: DHC, dhp: DHP, rec: REC, brick: BRICK };
+const short = (iri: string) => {
+  for (const [p, ns] of Object.entries(PREFIXES)) if (iri.startsWith(ns)) return `${p}:${iri.slice(ns.length)}`;
+  return iri;
+};
+const long = (s: string) => {
+  const m = /^([a-z]+):(.+)$/.exec(s);
+  return m && (PREFIXES as Record<string, string>)[m[1]] ? (PREFIXES as Record<string, string>)[m[1]] + m[2] : s;
+};
+const tail = (iri: string) => iri.slice(Math.max(iri.lastIndexOf("/"), iri.lastIndexOf("#")) + 1);
+
+export type Value = string | number | boolean | Point[];
+export type Point = [number, number];
+export interface Located { iri: string; id: string; label: string; types: string[] }
+export interface SpaceNode {
+  iri: string; id: string; cls: string; kind: Kind; label: string;
+  fields: Record<string, Value>;
+  /** The outline on its level's plan, in metres. */
+  plan?: Point[];
+  children: SpaceNode[];
+  located: Located[];
+  /** A pro edge room's level, as written there (dhp:level), until it is on a level node. */
+  proLevel?: string;
+}
+export interface Tree {
+  site: SpaceNode | null;
+  /** Spaces no parent holds (a pro edge's rooms, a building without a site). */
+  loose: SpaceNode[];
+  /** Edits worth offering, as ops: the pro edge's levels as level nodes. */
+  suggestions: Array<{ say: string; ops: Op[] }>;
+}
+
+export type Op =
+  | { op: "add"; parent?: string; cls: string; label: string; fields?: Record<string, Value | null>; ref?: string }
+  | { op: "set"; iri: string; fields: Record<string, Value | null> }
+  | { op: "rename"; iri: string; label: string }
+  | { op: "retype"; iri: string; cls: string }
+  | { op: "move"; iri: string; parent: string }
+  | { op: "remove"; iri: string }
+  | { op: "geometry"; iri: string; points: Point[] | null };
+
+/* --------------------------------------------------------------- reading -- */
+
+const parse = (ttl: string) => new Store(new Parser().parse(ttl ?? ""));
+const one = (g: Store, s: string, p: string) => g.getObjects(s, p, null)[0];
+
+/** The rules' class of a node, else a room by its name (a rec:…Room a graph may carry). */
+function classOf(g: Store, iri: string): { cls: string; kind: Kind } | null {
+  const types = g.getObjects(iri, TYPE, null).map((t) => t.value);
+  for (const t of types) { const c = RULES.classes[t]; if (c) return { cls: t, kind: c.kind }; }
+  const room = types.find((t) => (t.startsWith(REC) || t.startsWith(DHC)) && /(Room|Space)$/.test(t) && t !== REC + "OutdoorSpace");
+  return room ? { cls: room, kind: "room" } : null;
+}
+
+const valueOf = (t: Term, f?: Field): Value => {
+  const v = t.value;
+  if (f?.type === "boolean") return v === "true" || v === "1";
+  if (f?.type === "integer" || f?.type === "decimal") return Number(v);
+  return v;
+};
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export function readSpatial(ttl: string): Tree {
+  const g = parse(ttl);
+  const nodes = new Map<string, SpaceNode>();
+  for (const s of new Set(g.getSubjects(TYPE, null, null).map((t) => t.value))) {
+    if (!s.startsWith("http")) continue;
+    const c = classOf(g, s);
+    if (!c) continue;
+    const fields: Record<string, Value> = {};
+    for (const f of RULES.classes[c.cls]?.fields ?? []) {
+      const v = one(g, s, f.iri);
+      if (v && !f.plan) fields[short(f.iri)] = valueOf(v, f);
+    }
+    let plan: Point[] | undefined;
+    const pg = one(g, s, PLAN);
+    if (pg) { try { const p = JSON.parse(pg.value).points; if (Array.isArray(p)) plan = p; } catch { /* a plan that is not JSON is left out */ } }
+    const proLevel = one(g, s, DHP + "level")?.value;
+    nodes.set(s, {
+      iri: s, id: tail(s), cls: short(c.cls), kind: c.kind, label: one(g, s, LABEL)?.value ?? "", fields,
+      ...(plan ? { plan } : {}), children: [], located: [], ...(proLevel ? { proLevel } : {}),
+    });
+  }
+  const parentOf = (s: string) => g.getObjects(s, IS_PART_OF, null).map((t) => t.value).find((p) => nodes.has(p))
+    ?? g.getSubjects(HAS_PART, s, null).map((t) => t.value).find((p) => nodes.has(p));
+  const roots: SpaceNode[] = [];
+  for (const n of nodes.values()) {
+    const p = parentOf(n.iri);
+    if (p && p !== n.iri) nodes.get(p)!.children.push(n); else roots.push(n);
+    for (const pr of LOCATED) {
+      for (const x of g.getSubjects(pr, n.iri, null)) {
+        if (nodes.has(x.value) || n.located.some((l) => l.iri === x.value)) continue;
+        n.located.push({ iri: x.value, id: tail(x.value), label: one(g, x.value, LABEL)?.value ?? "", types: g.getObjects(x, TYPE, null).map((t) => short(t.value)) });
+      }
+    }
+  }
+  const order = (a: SpaceNode, b: SpaceNode) =>
+    a.kind === "level" && b.kind === "level"
+      ? Number(a.fields["dhc:levelNumber"] ?? 0) - Number(b.fields["dhc:levelNumber"] ?? 0) || a.label.localeCompare(b.label)
+      : a.label.localeCompare(b.label) || a.id.localeCompare(b.id);
+  const sort = (list: SpaceNode[]) => { list.sort(order); for (const n of list) { sort(n.children); n.located.sort((a, b) => a.label.localeCompare(b.label)); } };
+  sort(roots);
+  const site = roots.find((n) => n.kind === "site") ?? null;
+  const loose = roots.filter((n) => n !== site);
+
+  // the pro edge writes a room's level as text: offer level nodes under the (first) building
+  const suggestions: Tree["suggestions"] = [];
+  const building = site?.children.find((c) => c.kind === "building");
+  const pro = loose.filter((n) => n.kind === "room" && n.proLevel);
+  if (building && pro.length) {
+    const names = [...new Set(pro.map((r) => r.proLevel!))].sort();
+    const ops: Op[] = [];
+    names.forEach((name, i) => {
+      const have = building.children.find((c) => c.kind === "level" && c.label.trim().toLowerCase() === name.trim().toLowerCase());
+      const ref = `lvl${i}`;
+      if (!have) ops.push({ op: "add", parent: building.iri, cls: "rec:Level", label: name, ref });
+      for (const r of pro.filter((x) => x.proLevel === name)) ops.push({ op: "move", iri: r.iri, parent: have ? have.iri : `$${ref}` });
+    });
+    suggestions.push({ say: `Put ${plural(pro.length, "room", "rooms")} on ${plural(names.length, "level", "levels")} (${names.join(", ")}), as the pro edge named them`, ops });
+  }
+  return { site, loose, suggestions };
+}
+
+/* --------------------------------------------------------------- editing -- */
+
+export class SpatialRefused extends Error {}
+
+/** A fresh local id, as the pro edge mints its own: kind-8 characters. */
+const mint = (kind: string) => {
+  const a = "abcdefghijklmnopqrstuvwxyz0123456789";
+  let s = "";
+  for (let i = 0; i < 8; i++) s += a[Math.floor(Math.random() * a.length)];
+  return `${kind}-${s}`;
+};
+
+/** The polygon's area in m² (shoelace), to one decimal. */
+export function polygonArea(points: Point[]): number {
+  let a = 0;
+  for (let i = 0; i < points.length; i++) {
+    const [x1, y1] = points[i], [x2, y2] = points[(i + 1) % points.length];
+    a += x1 * y2 - x2 * y1;
+  }
+  return Math.round(Math.abs(a / 2) * 10) / 10;
+}
+
+const LIMIT = { ops: 200, label: 80, points: 64, coord: 1000 };
+
+function literalFor(f: Field, v: Value): Quad["object"] {
+  switch (f.type) {
+    case "boolean":
+      if (typeof v !== "boolean") throw new SpatialRefused(`${f.label.en} is yes or no.`);
+      return literal(String(v), namedNode(XSD + "boolean"));
+    case "integer":
+      if (!Number.isInteger(Number(v))) throw new SpatialRefused(`${f.label.en} is a whole number.`);
+      return literal(String(Number(v)), namedNode(XSD + "integer"));
+    case "decimal": {
+      const n = Number(v);
+      if (!Number.isFinite(n) || Math.abs(n) > 1e6) throw new SpatialRefused(`${f.label.en} is a number.`);
+      return literal(String(Math.round(n * 1000) / 1000), namedNode(XSD + "decimal"));
+    }
+    case "json": return literal(JSON.stringify(v), namedNode(RDF + "JSON"));
+    default: {
+      const s = String(v).trim();
+      if (s.length > 200) throw new SpatialRefused(`${f.label.en} is at most 200 characters.`);
+      return literal(s);
+    }
+  }
+}
+
+/**
+ * Apply `ops` to the graph. All or nothing: the first op the rules refuse
+ * stops it, and the problem says which. `$ref` in a parent names a space an
+ * earlier `add` of the same list made (its `ref`).
+ */
+export function applySpatial(ttl: string, ops: Op[], o: { homeId: string }): { ttl: string; refs: Record<string, string>; problems: string[] } {
+  const g = parse(ttl);
+  const refs: Record<string, string> = {};
+  if (!Array.isArray(ops) || !ops.length) return { ttl, refs, problems: ["Nothing to change."] };
+  if (ops.length > LIMIT.ops) return { ttl, refs, problems: [`At most ${LIMIT.ops} changes at a time.`] };
+  if (!/^h-[a-z0-9]{4,40}$/.test(o.homeId)) return { ttl, refs, problems: ["A home id is needed to name new spaces."] };
+
+  const node = (raw: string, what = "space") => {
+    const iri = raw?.startsWith("$") ? refs[raw.slice(1)] : long(String(raw ?? ""));
+    if (!iri || !classOf(g, iri)) throw new SpatialRefused(`No such ${what}: ${raw}.`);
+    return iri;
+  };
+  const kindOf = (iri: string) => classOf(g, iri)!.kind;
+  const nameOf = (iri: string) => one(g, iri, LABEL)?.value || tail(iri);
+  const ruleClass = (raw: string) => {
+    const iri = long(raw);
+    const c = RULES.classes[iri];
+    if (!c) throw new SpatialRefused(`${raw} is not offered here. Ask for the types first.`);
+    return { iri, ...c };
+  };
+  const allowed = (parent: string | null, kind: Kind) => {
+    const pk: Kind | "none" = parent ? kindOf(parent) : "none";
+    const ok = pk === "none" ? kind === "site" : RULES.under[pk].includes(kind);
+    if (!ok) {
+      const may = pk === "none" ? "the home itself" : RULES.under[pk].join(" or ") || "nothing";
+      throw new SpatialRefused(pk === "none" ? `A ${kind} goes inside something; only the home itself stands alone.`
+        : `A ${kind} can't go in ${nameOf(parent!)} (a ${pk}); it takes ${may}.`);
+    }
+  };
+  const label = (s: unknown) => {
+    const t = String(s ?? "").trim();
+    if (!t || t.length > LIMIT.label) throw new SpatialRefused(`A name is 1 to ${LIMIT.label} characters.`);
+    return t;
+  };
+  const setFields = (iri: string, fields: Record<string, Value | null> | undefined) => {
+    const cls = RULES.classes[classOf(g, iri)!.cls];
+    for (const [k, v] of Object.entries(fields ?? {})) {
+      const f = cls?.fields.find((x) => x.iri === long(k));
+      if (!f || f.plan) throw new SpatialRefused(`${nameOf(iri)} has no field ${k}.`);
+      g.removeQuads(g.getQuads(iri, f.iri, null, null));
+      if (v !== null && v !== "" && v !== undefined) g.addQuad(quad(namedNode(iri), namedNode(f.iri), literalFor(f, v)));
+    }
+  };
+  const unlink = (iri: string) => {
+    g.removeQuads(g.getQuads(iri, IS_PART_OF, null, null));
+    g.removeQuads(g.getQuads(null, HAS_PART, iri, null));
+  };
+  const link = (iri: string, parent: string) => {
+    g.addQuad(quad(namedNode(parent), namedNode(HAS_PART), namedNode(iri)));
+    g.addQuad(quad(namedNode(iri), namedNode(IS_PART_OF), namedNode(parent)));
+  };
+  const children = (iri: string) => new Set([
+    ...g.getObjects(iri, HAS_PART, null).map((t) => t.value), ...g.getSubjects(IS_PART_OF, iri, null).map((t) => t.value),
+  ].filter((c) => classOf(g, c)));
+
+  try {
+    for (const [i, op] of ops.entries()) {
+      const at = `Change ${i + 1}: `;
+      try {
+        switch (op?.op) {
+          case "add": {
+            const c = ruleClass(op.cls);
+            const parent = op.parent ? node(op.parent, "parent") : null;
+            allowed(parent, c.kind);
+            if (c.kind === "site" && g.getSubjects(TYPE, null, null).some((s) => classOf(g, s.value)?.kind === "site")) {
+              throw new SpatialRefused("This home already has its site.");
+            }
+            const iri = `${INSTANCE}${o.homeId}/${c.kind}/${mint(c.kind)}`;
+            g.addQuad(quad(namedNode(iri), namedNode(TYPE), namedNode(c.iri)));
+            g.addQuad(quad(namedNode(iri), namedNode(LABEL), literal(label(op.label))));
+            if (parent) link(iri, parent);
+            setFields(iri, op.fields);
+            if (op.ref) refs[op.ref] = iri;
+            break;
+          }
+          case "set": setFields(node(op.iri), op.fields); break;
+          case "rename": {
+            const iri = node(op.iri);
+            g.removeQuads(g.getQuads(iri, LABEL, null, null));
+            g.addQuad(quad(namedNode(iri), namedNode(LABEL), literal(label(op.label))));
+            break;
+          }
+          case "retype": {
+            const iri = node(op.iri), was = classOf(g, iri)!, c = ruleClass(op.cls);
+            if (c.kind !== was.kind) throw new SpatialRefused(`${nameOf(iri)} is a ${was.kind}; it can become another ${was.kind}, not a ${c.kind}.`);
+            g.removeQuads(g.getQuads(iri, TYPE, namedNode(was.cls), null));
+            g.addQuad(quad(namedNode(iri), namedNode(TYPE), namedNode(c.iri)));
+            // fields the new class does not have go
+            for (const f of RULES.classes[was.cls]?.fields ?? []) if (!c.fields.some((x) => x.iri === f.iri)) g.removeQuads(g.getQuads(iri, f.iri, null, null));
+            break;
+          }
+          case "move": {
+            const iri = node(op.iri), parent = node(op.parent, "parent");
+            if (iri === parent) throw new SpatialRefused(`${nameOf(iri)} can't hold itself.`);
+            for (let p: string | undefined = parent; p; p = g.getObjects(p, IS_PART_OF, null)[0]?.value) {
+              if (p === iri) throw new SpatialRefused(`${nameOf(iri)} can't go inside what it holds.`);
+            }
+            allowed(parent, kindOf(iri));
+            unlink(iri);
+            link(iri, parent);
+            g.removeQuads(g.getQuads(iri, DHP + "level", null, null));   // the level is the node now
+            break;
+          }
+          case "remove": {
+            const iri = node(op.iri);
+            const kids = [...children(iri)];
+            if (kids.length) throw new SpatialRefused(`${nameOf(iri)} still holds ${kids.map(nameOf).join(", ")}. Move or remove those first.`);
+            const there = LOCATED.flatMap((p) => g.getSubjects(p, iri, null).map((t) => t.value));
+            if (there.length) {
+              throw new SpatialRefused(`${nameOf(iri)} is where ${[...new Set(there)].slice(0, 6).map(nameOf).join(", ")}${there.length > 6 ? " and more" : ""} are. Move them in the design first.`);
+            }
+            g.removeQuads(g.getQuads(iri, null, null, null));
+            g.removeQuads(g.getQuads(null, HAS_PART, iri, null));
+            break;
+          }
+          case "geometry": {
+            const iri = node(op.iri);
+            g.removeQuads(g.getQuads(iri, PLAN, null, null));
+            if (op.points === null) break;
+            const pts = op.points;
+            if (!Array.isArray(pts) || pts.length < 3 || pts.length > LIMIT.points
+              || !pts.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => Number.isFinite(v) && Math.abs(v) <= LIMIT.coord))) {
+              throw new SpatialRefused(`An outline is 3 to ${LIMIT.points} points [x, y] in metres.`);
+            }
+            const clean = pts.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100] as Point);
+            g.addQuad(quad(namedNode(iri), namedNode(PLAN), literal(JSON.stringify({ points: clean }), namedNode(RDF + "JSON"))));
+            g.removeQuads(g.getQuads(iri, AREA, null, null));
+            g.addQuad(quad(namedNode(iri), namedNode(AREA), literal(String(polygonArea(clean)), namedNode(XSD + "decimal"))));
+            break;
+          }
+          default: throw new SpatialRefused(`${(op as { op?: string })?.op ?? "?"} is not a change: add, set, rename, retype, move, remove or geometry.`);
+        }
+      } catch (e) {
+        if (e instanceof SpatialRefused) throw new SpatialRefused(at + e.message);
+        throw e;
+      }
+    }
+  } catch (e) {
+    if (e instanceof SpatialRefused) return { ttl, refs, problems: [e.message] };
+    throw e;
+  }
+  return { ttl: write(g), refs, problems: [] };
+}
+
+/** The graph as Turtle, with the usual prefixes. */
+export function write(g: Store): string {
+  const w = new Writer({ prefixes: PREFIXES });
+  w.addQuads(g.getQuads(null, null, null, null));
+  let out = "";
+  w.end((err, result) => { if (err) throw err; out = result; });
+  return out;
+}
+
+/** What may be added under a space (or at the top when none), for the pickers. */
+export function choices(tree: Tree, under?: string): Array<{ cls: string; kind: Kind; label: { en: string; de: string; fr: string } }> {
+  const find = (n: SpaceNode | null): SpaceNode | null => !n ? null : n.iri === long(under ?? "") || n.id === under ? n : n.children.map(find).find(Boolean) ?? null;
+  const at = under ? find(tree.site) ?? tree.loose.map(find).find(Boolean) ?? null : null;
+  if (under && !at) throw new SpatialRefused(`No such space: ${under}.`);
+  const kinds: Kind[] = at ? RULES.under[at.kind] : tree.site ? RULES.under.site : ["site"];
+  return Object.entries(RULES.classes).filter(([, c]) => kinds.includes(c.kind))
+    .map(([iri, c]) => ({ cls: short(iri), kind: c.kind, label: c.label }))
+    .sort((a, b) => a.kind.localeCompare(b.kind) || a.label.en.localeCompare(b.label.en));
+}

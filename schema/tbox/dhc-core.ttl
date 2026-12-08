@@ -254,6 +254,38 @@ dhc:surfaceType a owl:DatatypeProperty ;
     rdfs:domain dhc:OutdoorArea ;
     rdfs:range xsd:string .
 
+# The spaces designer (darkfactory ADR 0025): what a level and a space say of
+# themselves. Geometry is the plan's, in metres, on the level's own grid.
+
+dhc:Kitchen a owl:Class ;
+    rdfs:label "Kitchen"@en ;
+    rdfs:comment "The room of a home where meals are prepared. REC has no home kitchen (rec:FoodHandlingRoom is a commercial one)."@en ;
+    rdfs:subClassOf rec:Room .
+
+dhc:levelNumber a owl:DatatypeProperty ;
+    rdfs:label "Level number"@en ;
+    rdfs:comment "The level's number as the building counts it: 0 the ground floor, negative below ground."@en ;
+    rdfs:domain rec:Level ;
+    rdfs:range xsd:integer .
+
+dhc:elevationM a owl:DatatypeProperty ;
+    rdfs:label "Elevation (m)"@en ;
+    rdfs:comment "The height of the level's finished floor above the ground floor's, in metres."@en ;
+    rdfs:domain rec:Level ;
+    rdfs:range xsd:decimal .
+
+dhc:floorAreaM2 a owl:DatatypeProperty ;
+    rdfs:label "Floor area (m²)"@en ;
+    rdfs:comment "The space's net floor area in square metres; computed from dhc:planGeometry when the space is drawn."@en ;
+    rdfs:domain rec:Space ;
+    rdfs:range xsd:decimal .
+
+dhc:planGeometry a owl:DatatypeProperty ;
+    rdfs:label "Plan geometry"@en ;
+    rdfs:comment "The space's outline on its level's plan, as JSON: {\"points\": [[x, y], …]} in metres, counter-clockwise."@en ;
+    rdfs:domain rec:Space ;
+    rdfs:range rdf:JSON .
+
 
 # ════════════════════════════════════════════════════════════
 # VIEW: building

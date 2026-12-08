@@ -5,6 +5,7 @@
 import { store } from "./store";
 import { homeVault } from "../home-vault-shared/store";
 import { BadRequest, splitOptionId, splitVersionId, versionId } from "./rules";
+import { RULES, applySpatial, choices, readSpatial, type Op } from "../spatial-shared/spatial";
 
 type Args = Record<string, unknown>;
 
@@ -103,3 +104,64 @@ export const seed = async (home: string, a: Args, by: string) => change(await st
 
 export const minor = async (home: string, a: Args, by: string) =>
   change(await store().addMinor(home, turtle(a), by, a.expectedLive ? String(a.expectedLive) : undefined));
+
+/* -- a home's spaces (ADR 0025): the tree of a version or option, and edits as ops -- */
+
+/** The Turtle of a version or an option (the live one when no id). */
+async function graphOf(home: string, id: unknown): Promise<{ id: string; kind: string; version: string; ttl: string }> {
+  const c = store();
+  let text = String(id ?? "");
+  if (!text) {
+    const head = await c.head(home);
+    if (!head) return { id: "", kind: "none", version: "", ttl: "" };
+    text = versionId(home, head.live);
+  }
+  if (/-p[0-9]+$/.test(text)) {
+    if (splitOptionId(text).homeId !== home) throw new BadRequest(`${text} is not of this home`);
+    const o = await c.option(text);
+    return { id: o.id, kind: o.status === "open" ? "option" : "closed", version: String(o.version), ttl: await c.options.read(o) };
+  }
+  if (splitVersionId(text).homeId !== home) throw new BadRequest(`${text} is not of this home`);
+  const v = await c.versionById(text);
+  return { id: v.id, kind: v.kind, version: v.version, ttl: await c.text(v.s3Key) };
+}
+
+/** The spaces of a version or option, with what may be added at the top. */
+export async function spaces(home: string, a: Args) {
+  const g = await graphOf(home, a.id);
+  const tree = readSpatial(g.ttl);
+  return { id: g.id, kind: g.kind, version: g.version, tree, top: choices(tree), ...(a.rules ? { rules: RULES } : {}) };
+}
+
+/**
+ * Edits to an option's spaces, all or none. No option: a new one from the
+ * live configuration ("Spaces", or `label`). `baseVersion` is the option's
+ * version the caller read; a newer one is a conflict, and nothing changes.
+ */
+export async function changeSpaces(home: string, a: Args, by: string) {
+  const c = store();
+  let ops: Op[];
+  try { ops = (typeof a.ops === "string" ? JSON.parse(a.ops) : a.ops) as Op[]; } catch { throw new BadRequest("ops is a list of changes"); }
+  let row;
+  if (a.option) {
+    const id = String(a.option);
+    if (splitOptionId(id).homeId !== home) throw new BadRequest(`${id} is not of this home`);
+    row = await c.option(id);
+    if (row.status !== "open") throw new BadRequest(`${id} was promoted to ${row.promotedTo}; it is closed. Start a new option.`);
+    if (a.baseVersion !== undefined && a.baseVersion !== null && Number(a.baseVersion) !== row.version) {
+      return { status: "conflict", option: row.id, version: row.version, tree: readSpatial(await c.options.read(row)), problems: [] };
+    }
+  } else {
+    const head = await c.head(home);
+    if (!head) throw new BadRequest("This home has no configuration yet. Publish a design or seed one first.");
+    const made = await c.createOption(home, versionId(home, head.live), String(a.label ?? "").trim() || "Spaces", by);
+    row = await c.option(made.id);
+  }
+  const before = await c.options.read(row);
+  const r = applySpatial(before, ops, { homeId: home });
+  if (r.problems.length) return { status: "invalid", option: row.id, version: row.version, tree: readSpatial(before), problems: r.problems };
+  const saved = await c.options.write(row, r.ttl, by, { trusted: true });
+  if (saved.status === "conflict") return { status: "conflict", option: row.id, version: saved.current.version, tree: readSpatial(before), problems: [] };
+  if (saved.status === "invalid") return { status: "invalid", option: row.id, version: row.version, tree: readSpatial(before), problems: saved.problems };
+  return { status: "ok", option: row.id, version: saved.version, refs: r.refs, tree: readSpatial(r.ttl), problems: [] };
+}

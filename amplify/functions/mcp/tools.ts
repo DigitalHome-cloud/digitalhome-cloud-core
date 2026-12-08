@@ -2,6 +2,7 @@ import { CONCEPTS } from "./concepts.generated";
 import type { Concept } from "./concepts.generated";
 import { census, describe, find, labelOf, long, parse, rooms, short } from "./graph";
 import type { Graph } from "./graph";
+import { choices, type Op, type SpaceNode, type Tree } from "../spatial-shared/spatial";
 
 /**
  * The tools claude.ai sees (darkfactory ADR 0022). Each calls AppSync through
@@ -62,6 +63,8 @@ const Q = {
   createOption: `mutation N($homeId: String!, $basedOn: String!, $label: String!) { createHomeConfigOption(homeId: $homeId, basedOn: $basedOn, label: $label) { id label basedOn version } }`,
   saveOption: `mutation S($homeId: String!, $option: String!, $baseVersion: Int!, $key: String) { saveHomeConfigOption(homeId: $homeId, option: $option, baseVersion: $baseVersion, key: $key) { status key url version triples currentVersion problems } }`,
   promote: `mutation P($homeId: String!, $option: String!) { promoteHomeConfigOption(homeId: $homeId, option: $option) { status id version summary live problems } }`,
+  spaces: `query SP($homeId: String!, $id: String) { homeSpaces(homeId: $homeId, id: $id) }`,
+  changeSpaces: `mutation CS($homeId: String!, $option: String, $ops: AWSJSON!, $label: String) { changeHomeSpaces(homeId: $homeId, option: $option, ops: $ops, label: $label) }`,
 };
 
 /** AWSJSON answers come back encoded once more by AppSync: unwrap them. */
@@ -132,6 +135,55 @@ export function conceptsFor(q: string): { matches: (Concept & { subclasses: stri
     more: Math.max(0, all.length - 8),
   };
 }
+
+
+/* -- a home's spaces (ADR 0025) --------------------------------------------- */
+
+interface Spaces { id: string; kind: string; version: string; tree: Tree; top: ReturnType<typeof choices> }
+const spacesOf = async (port: Port, homeId: string, id?: unknown) =>
+  unwrap((await port.gql<{ homeSpaces: unknown }>(Q.spaces, { homeId, id: typeof id === "string" && id.trim() ? id.trim() : null })).homeSpaces) as Spaces;
+
+/** A tree a chat reads: short ids, fields, children, how many things are in each space. */
+const compact = (n: SpaceNode): Record<string, unknown> => ({
+  id: n.id, type: n.cls, name: n.label, ...(Object.keys(n.fields).length ? { fields: n.fields } : {}),
+  ...(n.plan ? { drawn: true } : {}), ...(n.proLevel ? { proEdgeLevel: n.proLevel } : {}),
+  ...(n.located.length ? { contains: n.located.slice(0, 12).map((l) => l.label || l.id), containsCount: n.located.length } : {}),
+  ...(n.children.length ? { children: n.children.map(compact) } : {}),
+});
+const shownTree = (t: Tree) => ({
+  site: t.site ? compact(t.site) : null, ...(t.loose.length ? { notOnALevel: t.loose.map(compact) } : {}),
+  ...(t.suggestions.length ? { suggestions: t.suggestions.map((x) => ({ say: x.say, ops: x.ops })) } : {}),
+});
+
+/** A space by its id (room-…), its IRI, or its name when only one has it. */
+function spaceIn(t: Tree, ref: unknown, what = "The space"): string {
+  const want = str(ref, what);
+  if (want.startsWith("$")) return want;
+  const all: SpaceNode[] = [];
+  const walk = (n: SpaceNode) => { all.push(n); n.children.forEach(walk); };
+  if (t.site) walk(t.site);
+  t.loose.forEach(walk);
+  const hit = all.filter((n) => n.iri === want || n.id === want || short(n.iri) === want);
+  if (hit.length === 1) return hit[0].iri;
+  const named = all.filter((n) => n.label.trim().toLowerCase() === want.toLowerCase());
+  if (named.length === 1) return named[0].iri;
+  throw new Error(named.length > 1 ? `${named.length} spaces are called ${want}: name it by its id (${named.map((n) => n.id).join(", ")}).` : `No space ${want}.`);
+}
+
+/** Send ops to an option (a new one from the live configuration when none is named). */
+async function changeSpacesOf(port: Port, homeId: string, option: unknown, ops: Op[], label?: unknown) {
+  const r = unwrap((await port.gql<{ changeHomeSpaces: unknown }>(Q.changeSpaces, {
+    homeId, option: typeof option === "string" && option.trim() ? option.trim() : null, ops: JSON.stringify(ops),
+    label: typeof label === "string" && label.trim() ? label.trim() : null,
+  })).changeHomeSpaces) as { status: string; option: string; version: number; tree: Tree; problems: string[] };
+  return {
+    status: r.status, option: r.option, version: r.version, ...(r.problems.length ? { problems: r.problems } : {}),
+    spaces: shownTree(r.tree),
+    next: r.status === "ok" ? `The option ${r.option} holds it; nothing is live yet. ${mayPromote(port.groups) ? "promote_option makes it live, after the person says so." : `Promote it on the site when ready: ${port.site}configurations/`}` : undefined,
+  };
+}
+const SPACE_FIELDS = { type: "object", description: "Fields of its type, as spatial_types lists them, e.g. {\"dhc:levelNumber\": 0} or {\"dhc:fenced\": true}. null clears one.", additionalProperties: true };
+const OPTION = { type: "string", description: "The open planning option to change (<homeId>-pNN). Left out: a new option from the live configuration." };
 
 /* -- the tools -------------------------------------------------------------- */
 
@@ -372,9 +424,100 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: "spaces",
+    title: "A home's spaces",
+    description: "The home's site, buildings, outdoor areas, levels and rooms as a tree, with what each space contains (devices, points) and the rooms not on a level yet. Use it before changing spaces: it gives each space's id.",
+    inputSchema: obj({ home: HOME, version: VERSION }, ["home"]),
+    annotations: READ,
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const s = await spacesOf(port, h.homeId, a.version);
+      return { version: s.id, kind: s.kind, ...shownTree(s.tree), mayAddAtTheTop: s.top.map((c) => c.cls) };
+    },
+  },
+  {
+    name: "spatial_types",
+    title: "What may go where",
+    description: "The types of space that may be added under a space (or at the top), from the DHC ontology, with their names in English, German and French and their fields. Only these may be added: a home holds buildings and outdoor areas, a building levels, a level rooms.",
+    inputSchema: obj({ home: HOME, version: VERSION, under: { type: "string", description: "A space's id or name; the top when left out." } }, ["home"]),
+    annotations: READ,
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const s = await spacesOf(port, h.homeId, a.version);
+      const under = a.under ? spaceIn(s.tree, a.under, "under") : undefined;
+      return { under: under ?? "the top", types: choices(s.tree, under) };
+    },
+  },
+  {
+    name: "add_space",
+    title: "Add a space",
+    description: "CHANGES a planning option, never the live configuration: adds a building or outdoor area to the home, a level to a building, or a room to a level. type is one spatial_types offers there.",
+    inputSchema: obj({
+      home: HOME, option: OPTION, parent: { type: "string", description: "The space it goes in (id or name); none only for the home's site itself." },
+      type: { type: "string", description: "e.g. rec:Level, dhc:Kitchen, rec:Bedroom, dhc:Garden" }, name: { type: "string" }, fields: SPACE_FIELDS,
+    }, ["home", "type", "name"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const t = (await spacesOf(port, h.homeId, a.option)).tree;
+      const op: Op = { op: "add", cls: str(a.type, "The type"), label: str(a.name, "The name"), ...(a.parent ? { parent: spaceIn(t, a.parent, "The parent") } : {}),
+        ...(a.fields ? { fields: a.fields as Record<string, never> } : {}) };
+      return changeSpacesOf(port, h.homeId, a.option, [op]);
+    },
+  },
+  {
+    name: "change_space",
+    title: "Change a space",
+    description: "CHANGES a planning option: renames a space, changes its type (to another of the same kind), moves it into another space, or sets its fields. Only what is given changes.",
+    inputSchema: obj({
+      home: HOME, option: OPTION, space: { type: "string", description: "Its id or name." },
+      name: { type: "string" }, type: { type: "string" }, parent: { type: "string", description: "Where it moves to (id or name)." }, fields: SPACE_FIELDS,
+    }, ["home", "space"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const t = (await spacesOf(port, h.homeId, a.option)).tree;
+      const iri = spaceIn(t, a.space);
+      const ops: Op[] = [];
+      if (a.name) ops.push({ op: "rename", iri, label: str(a.name, "The name") });
+      if (a.type) ops.push({ op: "retype", iri, cls: str(a.type, "The type") });
+      if (a.parent) ops.push({ op: "move", iri, parent: spaceIn(t, a.parent, "The parent") });
+      if (a.fields) ops.push({ op: "set", iri, fields: a.fields as Record<string, never> });
+      if (!ops.length) throw new Error("Say what changes: name, type, parent or fields.");
+      return changeSpacesOf(port, h.homeId, a.option, ops);
+    },
+  },
+  {
+    name: "remove_space",
+    title: "Remove a space",
+    description: "CHANGES a planning option: removes an empty space. One that still holds spaces, or that devices or points are in, is refused and says which.",
+    inputSchema: obj({ home: HOME, option: OPTION, space: { type: "string", description: "Its id or name." } }, ["home", "space"]),
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const t = (await spacesOf(port, h.homeId, a.option)).tree;
+      return changeSpacesOf(port, h.homeId, a.option, [{ op: "remove", iri: spaceIn(t, a.space) }]);
+    },
+  },
+  {
+    name: "change_spaces",
+    title: "Change many spaces at once",
+    description: "CHANGES a planning option, all or nothing: a list of changes, e.g. a whole house from a description, or a suggestion spaces offered. Each is {op: add|set|rename|retype|move|remove, …}; an add may carry ref: \"x\" and a later parent \"$x\" names what it made. Spaces are named by their IRI from spaces.",
+    inputSchema: obj({
+      home: HOME, option: OPTION, label: { type: "string", description: "A new option's name." },
+      changes: { type: "array", items: { type: "object" }, description: "e.g. [{op:\"add\", parent:\"<building IRI>\", cls:\"rec:Level\", label:\"Ground floor\", fields:{\"dhc:levelNumber\":0}, ref:\"eg\"}, {op:\"add\", parent:\"$eg\", cls:\"dhc:Kitchen\", label:\"Kitchen\"}]" },
+    }, ["home", "changes"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      if (!Array.isArray(a.changes) || !a.changes.length) throw new Error("changes is a list of changes.");
+      return changeSpacesOf(port, h.homeId, a.option, a.changes as Op[], a.label);
+    },
+  },
+  {
     name: "save_option",
     title: "Save a planning option",
-    description: "CHANGES the home's configurations, never the live one: saves Turtle as a planning option, new (based on the live configuration) or replacing an open option's graph. The Turtle is the WHOLE graph of the option, checked before it is kept. For the home's owners.",
+    description: "CHANGES the home's configurations, never the live one: saves Turtle as a planning option, new (based on the live configuration) or replacing an open option's graph. The Turtle is the WHOLE graph of the option, checked before it is kept. For the home's owners. For rooms, levels and buildings use the spaces tools instead (add_space, change_space, change_spaces): they follow the ontology's rules.",
     inputSchema: obj({
       home: HOME,
       turtle: { type: "string", description: "The complete graph of the option, Turtle." },
