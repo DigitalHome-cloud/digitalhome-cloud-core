@@ -49,6 +49,7 @@ import { configurations } from "./functions/configurations/resource";
 import { edgeConfigurations } from "./functions/edgeConfigurations/resource";
 import { homeVault } from "./functions/homeVault/resource";
 import { inventory } from "./functions/inventory/resource";
+import { organisations } from "./functions/organisations/resource";
 import { edgeVault } from "./functions/edgeVault/resource";
 import { edgeDeviceApproval } from "./functions/edgeDeviceApproval/resource";
 import { adminDebug } from "./functions/adminDebug/resource";
@@ -74,6 +75,7 @@ const backend = defineBackend({
   edgeConfigurations,
   homeVault,
   inventory,
+  organisations,
   edgeVault,
   edgeDeviceApproval,
   adminDebug,
@@ -783,6 +785,55 @@ inventoryFn.addToRolePolicy(new PolicyStatement({
 }));
 backend.inventory.addEnvironment("DIGITALHOME_TABLE_NAME", digitalHomeTable.tableName);
 backend.inventory.addEnvironment("OBJECT_BUCKET_NAME", bucket.bucketName);
+
+// ─── Organisations (ADR 0021, amended 2026-12-08) ─────────────────────────────
+// The rec:Organization that owns homes is the inventory's tenant. Organizations
+// holds them; OrgMembers who is in one (sub, orgId → role), byOrg lists an
+// organisation's members, and (sub, "personal") points at a person's own.
+// DigitalHome.organizationId says which one owns a home: set lazily, once, by
+// either function (orgOfHome), so both update DigitalHome.
+const organisationsFn = backend.organisations.resources.lambda;
+const orgsTable = invTable("Organizations", "orgId");
+const orgMembersTable = invTable("OrgMembers", "sub", "orgId");
+invIndex(orgMembersTable, "byOrg", "orgId", "sub");
+for (const [fn, def] of [[inventoryFn, backend.inventory], [organisationsFn, backend.organisations]] as const) {
+  fn.addToRolePolicy(new PolicyStatement({
+    effect: Effect.ALLOW,
+    actions: ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:UpdateItem"],
+    resources: [orgsTable.tableArn, orgMembersTable.tableArn, `${orgMembersTable.tableArn}/index/*`],
+  }));
+  fn.addToRolePolicy(new PolicyStatement({
+    effect: Effect.ALLOW,
+    actions: ["dynamodb:GetItem", "dynamodb:Scan", "dynamodb:UpdateItem"],
+    resources: [digitalHomeTable.tableArn],
+  }));
+  def.addEnvironment("ORGANIZATIONS_TABLE_NAME", orgsTable.tableName);
+  def.addEnvironment("ORG_MEMBERS_TABLE_NAME", orgMembersTable.tableName);
+  def.addEnvironment("DIGITALHOME_TABLE_NAME", digitalHomeTable.tableName);
+}
+// organisations: is anything of a home in the inventory (before it moves), and
+// who has signed up with an e-mail (adding a member).
+organisationsFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["dynamodb:Query"],
+  resources: [`${invUnits.tableArn}/index/bySpace`, `${invBoxes.tableArn}/index/bySpace`],
+}));
+organisationsFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["cognito-idp:ListUsers"],
+  resources: [userPoolWildcardArn],
+}));
+// inventory: a home's old device list (DeviceInstance), brought over once (importDevices).
+const deviceInstanceTable = backend.data.resources.tables.DeviceInstance;
+inventoryFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["dynamodb:Query"],
+  resources: [`${deviceInstanceTable.tableArn}/index/deviceInstancesBySmartHomeId`],
+}));
+backend.inventory.addEnvironment("DEVICEINSTANCE_TABLE_NAME", deviceInstanceTable.tableName);
+backend.organisations.addEnvironment("UNITS_TABLE_NAME", invUnits.tableName);
+backend.organisations.addEnvironment("BOXES_TABLE_NAME", invBoxes.tableName);
+backend.organisations.addEnvironment("USER_POOL_ID", backend.auth.resources.userPool.userPoolId);
 
 // edgeDeviceApproval (AppSync): queries the KEYS_ONLY user_code GSI, re-reads
 // the base row (GetItem) for device_info, updates DeviceCodes, reads DigitalHome

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import "../../amplify/functions/inventory/profile.ts";
 import { ForeignLabel, foreignOf, labelUrl, markOf, normalise } from "@dlab5/inventory/codes";
-import { Refused, boxFields, category, kindFits } from "@dlab5/inventory/stock";
+import { Refused, articleFields, boxFields, category, kindFits } from "@dlab5/inventory/stock";
 import { categories, generated } from "../../scripts/inventory-categories.mjs";
 
 describe("labels", () => {
@@ -34,6 +34,17 @@ describe("places", () => {
     expect(kindFits("cabinet", "room")).toBeNull();
     expect(kindFits("room", "cabinet")).toMatch(/no box/);
   });
+  it("a room's IRI may be the pro edge's, as it writes the twin", () => {
+    const iri = "https://digitalhome.cloud/instance/h-abcdefghjk/room/room-1a2b3c4d";
+    expect(boxFields({ name: "Kitchen", kind: "room", spaceIri: iri, spaceId: "h-abcdefghjk" })).toMatchObject({ spaceIri: iri, spaceId: "h-abcdefghjk" });
+  });
+});
+
+describe("articles (ADR 0021, amended)", () => {
+  it("a home has no counted parts: every article is its own unit", () => {
+    expect(articleFields({ name: "Router" }).tracking).toBe("serial");
+    expect(() => articleFields({ name: "Screws", tracking: "bulk" })).toThrow(/unit by unit/);
+  });
 });
 
 describe("categories", () => {
@@ -49,5 +60,14 @@ describe("categories", () => {
     }
     expect(category("network/router")).toBe("network/router");
     expect(category("nonsense")).toBe("other");
+  });
+});
+
+describe("the old device list (DeviceInstance)", async () => {
+  const { categoryOfDeviceType } = await import("../../amplify/functions/inventory/handler.ts");
+  it("a device type becomes the category of that name, in any language, else other", () => {
+    expect(categoryOfDeviceType("Router")).toBe("network/router");
+    expect(categoryOfDeviceType("  router ")).toBe("network/router");
+    expect(categoryOfDeviceType("Nonsense 3000")).toBe("other");
   });
 });

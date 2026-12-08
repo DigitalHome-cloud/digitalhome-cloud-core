@@ -38,7 +38,7 @@
     "@aws-sdk/lib-dynamodb": "^3.1181.0",
     "@aws-sdk/s3-request-presigner": "^3.658.0",
     "@aws-sdk/util-dynamodb": "^3.658.0",
-    "@dlab5/inventory": "github:d-lab-5/dlab5-inventory#v0.1.0",
+    "@dlab5/inventory": "github:d-lab-5/dlab5-inventory#v0.6.0",
     "@types/aws-lambda": "^8.10.145",
     "@types/n3": "^1.16.4",
     "aws-amplify": "^6.6.0",

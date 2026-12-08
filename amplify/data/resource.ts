@@ -8,6 +8,7 @@ import { templates } from "../functions/templates/resource";
 import { configurations } from "../functions/configurations/resource";
 import { homeVault } from "../functions/homeVault/resource";
 import { inventory } from "../functions/inventory/resource";
+import { organisations } from "../functions/organisations/resource";
 
 /**
  * AppSync data layer. Models + custom mutations.
@@ -117,6 +118,15 @@ const schema = a.schema({
       // (configuration versions, options, the vault) uses this. Minted by
       // initiateDigitalHome, or by the first function that needs it.
       homeId: a.string(),
+      // The organisation (o-…, a rec:Organization) that owns the home
+      // (rec:owns) and keeps its inventory's catalogue (ADR 0021, amended).
+      // Set by the organisations-shared functions only: an owner who could
+      // write it would join their home to any organisation and read its
+      // catalogue, so owners read it and only dhc-admins may change it.
+      organizationId: a.string().authorization((allow) => [
+        allow.ownersDefinedIn("owners").to(["read"]),
+        allow.group("dhc-admins"),
+      ]),
     })
     .identifier(["smartHomeId"])
     .authorization((allow) => [
@@ -830,8 +840,25 @@ const schema = a.schema({
     .handler(a.handler.function(homeVault))
     .authorization((allow) => [allow.authenticated()]),
 
-  // A home's inventory (darkfactory ADR 0021): one query and one mutation with
-  // an operation name, as @dlab5/inventory's store; args carry the homeId.
+  // Organisations (ADR 0021, amended): the rec:Organization owning homes and
+  // keeping their one catalogue; its members and homes. Op-named, as inventory.
+  organisations: a
+    .query()
+    .arguments({ op: a.string().required(), args: a.json() })
+    .returns(a.json())
+    .handler(a.handler.function(organisations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  changeOrganisations: a
+    .mutation()
+    .arguments({ op: a.string().required(), args: a.json() })
+    .returns(a.json())
+    .handler(a.handler.function(organisations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  // An organisation's inventory (darkfactory ADR 0021, amended): one query and
+  // one mutation with an operation name, as @dlab5/inventory's store; args
+  // carry the homeId (a home's devices and places) or the orgId (the catalogue).
   inventory: a
     .query()
     .arguments({ op: a.string().required(), args: a.json() })
