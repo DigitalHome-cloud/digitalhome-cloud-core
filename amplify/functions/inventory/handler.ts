@@ -24,6 +24,7 @@ import * as st from "@dlab5/inventory/store";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import { CATEGORY_LIST } from "./categories.generated";
+import * as links from "./links";
 import { homeFor } from "../configurations-shared/access";
 import {
   OrgRefused, administersOrg, keepsHome, mustOrg, orgOfHome, readsOrg, rightsOf, type Home, type Rights,
@@ -47,7 +48,12 @@ export const CHAT_OPS = new Set([...READS, "receive", "checkIn", "checkOut", "li
 /** A room of the twin, as the Portal read it from the home's live configuration. */
 interface TwinRoom { iri: string; label: string }
 
+
+
+
 export const handler = async (event: AppSyncResolverEvent<Args>) => {
+  // the scheduled run (EventBridge, every 15 minutes): every linked organisation
+  if ((event as unknown as { source?: string }).source === "aws.events") return links.syncAll();
   const identity = event.identity as AppSyncIdentityCognito | undefined;
   if (!identity?.sub) throw new Error("Unauthenticated");
   const field = (event as unknown as { fieldName?: string }).fieldName ?? event.info?.fieldName;
@@ -82,6 +88,16 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
 
     const out = await (async () => {
       switch (op) {
+        // the link to Maker-5 (ADR 0023)
+        case "linkStatus": case "linkStart": case "linkPoll": case "unlink": case "syncNow": {
+          if (!administersOrg(r, t)) throw new OrgRefused("Only the organisation's admins link it to Maker-5.");
+          if (op === "linkStatus") return links.linkStatus(t);
+          if (op === "linkStart") return links.startLink(t, by);
+          if (op === "linkPoll") return links.pollLink(t, by);
+          if (op === "unlink") return links.unlink(t);
+          return links.syncOrg(t);
+        }
+
         // the catalogue
         case "articles": return st.listArticles(actor, t, a.q ?? "", a.category ?? "");
         case "article": return st.article(actor, t, String(a.id));

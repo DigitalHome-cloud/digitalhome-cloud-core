@@ -56,9 +56,14 @@ import { adminDebug } from "./functions/adminDebug/resource";
 import { adminMfaGate } from "./functions/adminMfaGate/resource";
 import { mcp } from "./functions/mcp/resource";
 import { CLAUDE_CALLBACKS } from "./functions/mcp/protocol";
-import { Fn } from "aws-cdk-lib";
+import { Duration, Fn } from "aws-cdk-lib";
+import { Rule, Schedule } from "aws-cdk-lib/aws-events";
+import { LambdaFunction } from "aws-cdk-lib/aws-events-targets";
 import { FunctionUrl, FunctionUrlAuthType } from "aws-cdk-lib/aws-lambda";
 import { CfnManagedLoginBranding, CfnUserPoolClient, CfnUserPoolResourceServer } from "aws-cdk-lib/aws-cognito";
+
+/** Each branch's Portal, for links back to it. */
+const MCP_SITE_URL: Record<string, string> = { main: "https://portal.digitalhome.cloud/", stage: "https://stage-portal.digitalhome.cloud/" };
 
 const backend = defineBackend({
   auth,
@@ -837,6 +842,31 @@ inventoryFn.addToRolePolicy(new PolicyStatement({
   resources: [`${deviceInstanceTable.tableArn}/index/deviceInstancesBySmartHomeId`],
 }));
 backend.inventory.addEnvironment("DEVICEINSTANCE_TABLE_NAME", deviceInstanceTable.tableName);
+
+// ─── An organisation's catalogue kept in step with Maker-5 (darkfactory ADR 0023) ──
+// The link's state in OrgLinks; Maker-5's device token in Secrets Manager under
+// dhc/<branch>/orglink/<orgId>/maker5, never in DynamoDB. The inventory function
+// runs the sync on "Sync now" and every 15 minutes (EventBridge).
+const orgLinks = invTable("OrgLinks", "orgId", "system");
+const MAKER5_EDGE: Record<string, string> = {
+  main: "https://pgs1hz0z73.execute-api.eu-central-1.amazonaws.com",
+  stage: "https://ny2bktequ7.execute-api.eu-central-1.amazonaws.com",
+};
+const linkBranch = process.env.AWS_BRANCH ?? "sandbox";
+backend.inventory.addEnvironment("ORGLINKS_TABLE_NAME", orgLinks.tableName);
+backend.inventory.addEnvironment("MAKER5_EDGE_URL", MAKER5_EDGE[linkBranch] ?? MAKER5_EDGE.stage);
+backend.inventory.addEnvironment("SECRET_PREFIX", `dhc/${linkBranch}/orglink`);
+backend.inventory.addEnvironment("SITE_URL", MCP_SITE_URL[linkBranch] ?? "http://localhost:8000/");
+orgLinks.grantReadWriteData(inventoryFn);
+inventoryFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["secretsmanager:CreateSecret", "secretsmanager:GetSecretValue", "secretsmanager:PutSecretValue", "secretsmanager:DeleteSecret"],
+  resources: [`arn:aws:secretsmanager:${invStack.region}:${invStack.account}:secret:dhc/${linkBranch}/orglink/*`],
+}));
+new Rule(invStack, "OrgLinkSync", {
+  schedule: Schedule.rate(Duration.minutes(15)),
+  targets: [new LambdaFunction(inventoryFn, { retryAttempts: 0 })],
+});
 backend.organisations.addEnvironment("UNITS_TABLE_NAME", invUnits.tableName);
 backend.organisations.addEnvironment("BOXES_TABLE_NAME", invBoxes.tableName);
 backend.organisations.addEnvironment("USER_POOL_ID", backend.auth.resources.userPool.userPoolId);
@@ -1119,11 +1149,10 @@ new CfnManagedLoginBranding(mcpStack, "ClaudeLoginBranding", {
 });
 
 const MCP_AUTH: Record<string, string> = { main: "https://auth.digitalhome.cloud", stage: "https://stage-auth.digitalhome.cloud" };
-const MCP_SITE: Record<string, string> = { main: "https://portal.digitalhome.cloud/", stage: "https://stage-portal.digitalhome.cloud/" };
 backend.mcp.addEnvironment("USER_POOL_ID", cfnPool.ref);
 backend.mcp.addEnvironment("AUTH_DOMAIN", MCP_AUTH[process.env.AWS_BRANCH ?? ""] ?? MCP_AUTH.stage);
 backend.mcp.addEnvironment("APPSYNC_URL", backend.data.graphqlUrl);
-backend.mcp.addEnvironment("SITE_URL", MCP_SITE[process.env.AWS_BRANCH ?? ""] ?? "http://localhost:8000/");
+backend.mcp.addEnvironment("SITE_URL", MCP_SITE_URL[process.env.AWS_BRANCH ?? ""] ?? "http://localhost:8000/");
 mcpLambda.addToRolePolicy(new PolicyStatement({
   effect: Effect.ALLOW,
   actions: ["cognito-idp:DescribeUserPoolClient", "cognito-idp:ListUserPoolClients", "cognito-idp:AdminGetUser"],
