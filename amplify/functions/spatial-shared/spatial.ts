@@ -32,7 +32,7 @@ const BRICK = "https://brickschema.org/schema/Brick#";
 const TYPE = RDF + "type", LABEL = RDFS + "label";
 const HAS_PART = REC + "hasPart", IS_PART_OF = REC + "isPartOf";
 const LOCATED = [REC + "locatedIn", BRICK + "hasLocation"];
-const PLAN = DHC + "planGeometry", AREA = DHC + "floorAreaM2", LEVEL_NO = DHC + "levelNumber";
+const PLAN = DHC + "planGeometry", SPOT = DHC + "planPosition", AREA = DHC + "floorAreaM2", LEVEL_NO = DHC + "levelNumber";
 export const INSTANCE = "https://digitalhome.cloud/instance/";
 
 export const PREFIXES = { rdf: RDF, rdfs: RDFS, xsd: XSD, dhc: DHC, dhp: DHP, rec: REC, brick: BRICK };
@@ -48,7 +48,7 @@ const tail = (iri: string) => iri.slice(Math.max(iri.lastIndexOf("/"), iri.lastI
 
 export type Value = string | number | boolean | Point[];
 export type Point = [number, number];
-export interface Located { iri: string; id: string; label: string; types: string[] }
+export interface Located { iri: string; id: string; label: string; types: string[]; /** Where it is drawn on its level's plan, in metres. */ at?: Point }
 export interface SpaceNode {
   iri: string; id: string; cls: string; kind: Kind; label: string;
   fields: Record<string, Value>;
@@ -74,7 +74,9 @@ export type Op =
   | { op: "retype"; iri: string; cls: string }
   | { op: "move"; iri: string; parent: string }
   | { op: "remove"; iri: string }
-  | { op: "geometry"; iri: string; points: Point[] | null };
+  | { op: "geometry"; iri: string; points: Point[] | null }
+  /** A device or point drawn on the plan of the space it is located in (null: not drawn). */
+  | { op: "place"; iri: string; at: Point | null };
 
 /* --------------------------------------------------------------- reading -- */
 
@@ -96,6 +98,12 @@ const valueOf = (t: Term, f?: Field): Value => {
   return v;
 };
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** A JSON [x, y], or nothing. */
+function spotOf(v: string | undefined): Point | undefined {
+  if (!v) return undefined;
+  try { const p = JSON.parse(v); return Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) ? [p[0], p[1]] : undefined; } catch { return undefined; }
+}
 
 export function readSpatial(ttl: string): Tree {
   const g = parse(ttl);
@@ -127,7 +135,8 @@ export function readSpatial(ttl: string): Tree {
     for (const pr of LOCATED) {
       for (const x of g.getSubjects(pr, n.iri, null)) {
         if (nodes.has(x.value) || n.located.some((l) => l.iri === x.value)) continue;
-        n.located.push({ iri: x.value, id: tail(x.value), label: one(g, x.value, LABEL)?.value ?? "", types: g.getObjects(x, TYPE, null).map((t) => short(t.value)) });
+        const spot = spotOf(one(g, x.value, SPOT)?.value);
+        n.located.push({ iri: x.value, id: tail(x.value), label: one(g, x.value, LABEL)?.value ?? "", types: g.getObjects(x, TYPE, null).map((t) => short(t.value)), ...(spot ? { at: spot } : {}) });
       }
     }
   }
@@ -339,7 +348,21 @@ export function applySpatial(ttl: string, ops: Op[], o: { homeId: string }): { t
             g.addQuad(quad(namedNode(iri), namedNode(AREA), literal(String(polygonArea(clean)), namedNode(XSD + "decimal"))));
             break;
           }
-          default: throw new SpatialRefused(`${(op as { op?: string })?.op ?? "?"} is not a change: add, set, rename, retype, move, remove or geometry.`);
+          case "place": {
+            const iri = long(String(op.iri ?? ""));
+            if (!LOCATED.some((p) => g.getObjects(iri, p, null).some((t) => classOf(g, t.value)))) {
+              throw new SpatialRefused(`${op.iri} is in no space, so it has no place on a plan.`);
+            }
+            g.removeQuads(g.getQuads(iri, SPOT, null, null));
+            if (op.at === null) break;
+            const p = op.at;
+            if (!Array.isArray(p) || p.length !== 2 || !p.every((v) => Number.isFinite(v) && Math.abs(v) <= LIMIT.coord)) {
+              throw new SpatialRefused("A place is [x, y] in metres.");
+            }
+            g.addQuad(quad(namedNode(iri), namedNode(SPOT), literal(JSON.stringify([Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]), namedNode(RDF + "JSON"))));
+            break;
+          }
+          default: throw new SpatialRefused(`${(op as { op?: string })?.op ?? "?"} is not a change: add, set, rename, retype, move, remove, geometry or place.`);
         }
       } catch (e) {
         if (e instanceof SpatialRefused) throw new SpatialRefused(at + e.message);

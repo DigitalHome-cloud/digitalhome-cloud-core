@@ -502,7 +502,7 @@ export const TOOLS: Tool[] = [
   {
     name: "change_spaces",
     title: "Change many spaces at once",
-    description: "CHANGES a planning option, all or nothing: a list of changes, e.g. a whole house from a description, or a suggestion spaces offered. Each is {op: add|set|rename|retype|move|remove, …}; an add may carry ref: \"x\" and a later parent \"$x\" names what it made. Spaces are named by their IRI from spaces.",
+    description: "CHANGES a planning option, all or nothing: a list of changes, e.g. a whole house from a description, or a suggestion spaces offered. Each is {op: add|set|rename|retype|move|remove|geometry|place, …} (place {iri, at:[x,y]} draws a device or point on its room's plan, in metres); an add may carry ref: \"x\" and a later parent \"$x\" names what it made. Spaces are named by their IRI from spaces.",
     inputSchema: obj({
       home: HOME, option: OPTION, label: { type: "string", description: "A new option's name." },
       changes: { type: "array", items: { type: "object" }, description: "e.g. [{op:\"add\", parent:\"<building IRI>\", cls:\"rec:Level\", label:\"Ground floor\", fields:{\"dhc:levelNumber\":0}, ref:\"eg\"}, {op:\"add\", parent:\"$eg\", cls:\"dhc:Kitchen\", label:\"Kitchen\"}]" },

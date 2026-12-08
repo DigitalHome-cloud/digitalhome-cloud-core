@@ -96,6 +96,19 @@ describe("spatial", () => {
     expect(polygonArea([[0, 0], [2, 0], [2, 2], [0, 2]])).toBe(4);
   });
 
+  it("places a device or point on the plan, only one that is in a space", () => {
+    const socket = `${I}/point/point-socket01`;
+    const placed = ok(applySpatial(TTL, [{ op: "place", iri: socket, at: [1.234, 2.5] }], { homeId: H }));
+    const kitchen = (t) => {
+      const all = []; const walk = (n) => { all.push(n); n.children.forEach(walk); };
+      walk(t.site); t.loose.forEach(walk);
+      return all.find((n) => n.id === "room-kitchen1");
+    };
+    expect(kitchen(readSpatial(placed)).located[0].at).toEqual([1.23, 2.5]);
+    expect(kitchen(readSpatial(ok(applySpatial(placed, [{ op: "place", iri: socket, at: null }], { homeId: H })))).located[0].at).toBeUndefined();
+    expect(applySpatial(TTL, [{ op: "place", iri: `${I}/point/nowhere`, at: [0, 0] }], { homeId: H }).problems[0]).toMatch(/in no space/);
+    expect(applySpatial(TTL, [{ op: "place", iri: socket, at: [1] }], { homeId: H }).problems[0]).toMatch(/\[x, y\]/);
+  });
   it("starts a home from nothing", () => {
     const r = applySpatial("", [
       { op: "add", cls: "dhc:DigitalHome", label: "Home", ref: "s" },

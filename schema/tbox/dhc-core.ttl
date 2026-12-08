@@ -286,6 +286,11 @@ dhc:planGeometry a owl:DatatypeProperty ;
     rdfs:domain rec:Space ;
     rdfs:range rdf:JSON .
 
+dhc:planPosition a owl:DatatypeProperty ;
+    rdfs:label "Plan position"@en ;
+    rdfs:comment "Where a device or point is drawn on the plan of the level its space is on: a JSON [x, y] in metres, on the level's grid (darkfactory ADR 0025)."@en ;
+    rdfs:range rdf:JSON .
+
 
 # ════════════════════════════════════════════════════════════
 # VIEW: building

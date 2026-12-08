@@ -1784,3 +1784,7 @@ dhc:floorAreaM2 rdfs:label "Wohnfläche (m²)"@de,
 dhc:planGeometry rdfs:label "Grundrissgeometrie"@de,
         "Géométrie du plan"@fr ;
     dhc:designView "spatial" .
+
+dhc:planPosition rdfs:label "Position im Grundriss"@de,
+        "Position sur le plan"@fr ;
+    dhc:designView "spatial" .
