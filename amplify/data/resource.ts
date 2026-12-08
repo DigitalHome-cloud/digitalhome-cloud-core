@@ -9,6 +9,7 @@ import { configurations } from "../functions/configurations/resource";
 import { homeVault } from "../functions/homeVault/resource";
 import { inventory } from "../functions/inventory/resource";
 import { organisations } from "../functions/organisations/resource";
+import { labels } from "../functions/labels/resource";
 
 /**
  * AppSync data layer. Models + custom mutations.
@@ -838,6 +839,22 @@ const schema = a.schema({
     .arguments({ homeId: a.string().required(), sha256: a.string().required(), configVersion: a.string() })
     .returns(a.ref("HomeVaultResult"))
     .handler(a.handler.function(homeVault))
+    .authorization((allow) => [allow.authenticated()]),
+
+  // A person's labels (ADR 0024, copied from Maker-5's): one print queue, label
+  // folders and designed labels, keyed by the caller's sub. Op-named, as inventory.
+  labels: a
+    .query()
+    .arguments({ op: a.string().required(), args: a.json() })
+    .returns(a.json())
+    .handler(a.handler.function(labels))
+    .authorization((allow) => [allow.authenticated()]),
+
+  changeLabels: a
+    .mutation()
+    .arguments({ op: a.string().required(), args: a.json() })
+    .returns(a.json())
+    .handler(a.handler.function(labels))
     .authorization((allow) => [allow.authenticated()]),
 
   // Organisations (ADR 0021, amended): the rec:Organization owning homes and

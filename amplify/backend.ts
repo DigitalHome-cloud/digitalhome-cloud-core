@@ -49,6 +49,7 @@ import { configurations } from "./functions/configurations/resource";
 import { edgeConfigurations } from "./functions/edgeConfigurations/resource";
 import { homeVault } from "./functions/homeVault/resource";
 import { inventory } from "./functions/inventory/resource";
+import { labels } from "./functions/labels/resource";
 import { organisations } from "./functions/organisations/resource";
 import { edgeVault } from "./functions/edgeVault/resource";
 import { edgeDeviceApproval } from "./functions/edgeDeviceApproval/resource";
@@ -85,6 +86,7 @@ const backend = defineBackend({
   edgeConfigurations,
   homeVault,
   inventory,
+  labels,
   organisations,
   edgeVault,
   edgeDeviceApproval,
@@ -807,7 +809,7 @@ const organisationsFn = backend.organisations.resources.lambda;
 const orgsTable = invTable("Organizations", "orgId");
 const orgMembersTable = invTable("OrgMembers", "sub", "orgId");
 invIndex(orgMembersTable, "byOrg", "orgId", "sub");
-for (const [fn, def] of [[inventoryFn, backend.inventory], [organisationsFn, backend.organisations]] as const) {
+for (const [fn, def] of [[inventoryFn, backend.inventory], [organisationsFn, backend.organisations], [backend.labels.resources.lambda, backend.labels]] as const) {
   fn.addToRolePolicy(new PolicyStatement({
     effect: Effect.ALLOW,
     actions: ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:UpdateItem"],
@@ -842,6 +844,20 @@ inventoryFn.addToRolePolicy(new PolicyStatement({
   resources: [`${deviceInstanceTable.tableArn}/index/deviceInstancesBySmartHomeId`],
 }));
 backend.inventory.addEnvironment("DEVICEINSTANCE_TABLE_NAME", deviceInstanceTable.tableName);
+
+// ─── A person's labels (darkfactory ADR 0024) ────────────────────────────────
+// The print queue, folders and designed labels, keyed by the caller's sub; the
+// labels function is the only reader and writer. It reads organisations and
+// homes (organisations-shared) to check a code label's organisation and a
+// folder's home.
+const labelsFn = backend.labels.resources.lambda;
+const labelsTable = invTable("Labels", "owner", "id");
+backend.labels.addEnvironment("LABELS_TABLE_NAME", labelsTable.tableName);
+labelsFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:DeleteItem"],
+  resources: [labelsTable.tableArn],
+}));
 
 // ─── An organisation's catalogue kept in step with Maker-5 (darkfactory ADR 0023) ──
 // The link's state in OrgLinks; Maker-5's device token in Secrets Manager under
@@ -1167,6 +1183,7 @@ backend.mcp.resources.cfnResources.cfnFunction.reservedConcurrentExecutions = 10
 for (const fn of [
   backend.configurations, backend.inventory, backend.organisations, backend.market, backend.templates,
   backend.homeVault, backend.createDigitalHome, backend.edgeDeviceApproval, backend.adminDebug, backend.dhcDesignStorageProxy,
+  backend.labels,
 ]) {
   fn.resources.lambda.addToRolePolicy(new PolicyStatement({
     effect: Effect.ALLOW,
