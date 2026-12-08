@@ -7,6 +7,9 @@ import { homeVault } from "../home-vault-shared/store";
 import { BadRequest, splitOptionId, splitVersionId, versionId } from "./rules";
 import { RULES, applySpatial, choices, readSpatial, type Op } from "../spatial-shared/spatial";
 
+const SHORT: Record<string, string> = { dhc: "https://digitalhome.cloud/ontology#", rec: "https://w3id.org/rec#" };
+const long = (s: string) => { const m = /^([a-z]+):(.*)$/.exec(String(s ?? "")); return m && SHORT[m[1]] ? SHORT[m[1]] + m[2] : String(s ?? ""); };
+
 type Args = Record<string, unknown>;
 
 /** Everything about a home's configurations: live, every version, the options. */
@@ -152,8 +155,27 @@ export async function changeSpaces(home: string, a: Args, by: string) {
       return { status: "conflict", option: row.id, version: row.version, tree: readSpatial(await c.options.read(row)), problems: [] };
     }
   } else {
-    const head = await c.head(home);
-    if (!head) throw new BadRequest("This home has no configuration yet. Publish a design or seed one first.");
+    let head = await c.head(home);
+    if (!head) {
+      // a home with nothing yet (ADR 0025): its first live version is the home
+      // itself, 0001-0000; everything else goes into the option, as always
+      const first = Array.isArray(ops) ? ops[0] : undefined;
+      const site = first?.op === "add" && !first.parent && RULES.classes[long(first.cls)]?.kind === "site" ? first : undefined;
+      const made = applySpatial("", [{ op: "add", cls: site?.cls ?? "dhc:DigitalHome", label: site?.label || String(a.siteLabel ?? "").trim() || "Home", ref: "site" }], { homeId: home });
+      if (made.problems.length) return { status: "invalid", option: "", version: 0, tree: readSpatial(""), problems: made.problems };
+      const seeded = await c.seedFirstLive(home, made.ttl, by);
+      if (seeded.status === "invalid") return { status: "invalid", option: "", version: 0, tree: readSpatial(""), problems: seeded.problems ?? [] };
+      if (site) {
+        const iri = made.refs.site;
+        ops = ops.slice(1).map((o) => ("parent" in o && site.ref && o.parent === `$${site.ref}` ? { ...o, parent: iri } : o));
+      }
+      head = await c.head(home);
+      if (!head) throw new BadRequest("The home's first configuration could not be made.");
+      if (!ops.length) {
+        const live = await c.versionById(versionId(home, head.live));
+        return { status: "ok", option: "", version: 0, live: live.id, refs: made.refs, tree: readSpatial(await c.text(live.s3Key)), problems: [] };
+      }
+    }
     const made = await c.createOption(home, versionId(home, head.live), String(a.label ?? "").trim() || "Spaces", by);
     row = await c.option(made.id);
   }
