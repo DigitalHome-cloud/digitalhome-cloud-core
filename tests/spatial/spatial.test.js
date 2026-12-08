@@ -109,6 +109,25 @@ describe("spatial", () => {
     expect(applySpatial(TTL, [{ op: "place", iri: `${I}/point/nowhere`, at: [0, 0] }], { homeId: H }).problems[0]).toMatch(/in no space/);
     expect(applySpatial(TTL, [{ op: "place", iri: socket, at: [1] }], { homeId: H }).problems[0]).toMatch(/\[x, y\]/);
   });
+  it("puts doors and windows in a room's walls, and takes them with the room", () => {
+    const kitchen = `${I}/room/room-kitchen1`;
+    const r = applySpatial(TTL, [
+      { op: "addOpening", room: kitchen, cls: "rec:Door", at: [0, 1.5], ref: "d" },
+      { op: "addOpening", room: kitchen, cls: "rec:Window", at: [2, 0], width: 1.6 },
+    ], { homeId: H });
+    const ttl = ok(r);
+    const find = (t, id) => { const all = []; const walk = (n) => { all.push(n); n.children.forEach(walk); }; walk(t.site); t.loose.forEach(walk); return all.find((n) => n.id === id); };
+    const k = find(readSpatial(ttl), "room-kitchen1");
+    expect(k.openings.map((o) => [o.kind, o.width, o.at])).toEqual(expect.arrayContaining([["door", 0.9, [0, 1.5]], ["window", 1.6, [2, 0]]]));
+    expect(k.located.map((l) => l.id)).toEqual(["point-socket01"]);     // openings are not devices
+    const moved = ok(applySpatial(ttl, [{ op: "moveOpening", iri: r.refs.d, width: 1 }], { homeId: H }));
+    expect(find(readSpatial(moved), "room-kitchen1").openings.find((o) => o.kind === "door").width).toBe(1);
+    expect(applySpatial(ttl, [{ op: "addOpening", room: kitchen, cls: "rec:Wall", at: [0, 0] }], { homeId: H }).problems[0]).toMatch(/no opening/);
+    expect(applySpatial(ttl, [{ op: "moveOpening", iri: r.refs.d, width: 9 }], { homeId: H }).problems[0]).toMatch(/0.3 to 6/);
+    const gone = ok(applySpatial(ttl, [{ op: "removeOpening", iri: r.refs.d }], { homeId: H }));
+    expect(find(readSpatial(gone), "room-kitchen1").openings).toHaveLength(1);
+    expect(triples(gone).getQuads(r.refs.d, null, null, null)).toHaveLength(0);
+  });
   it("starts a home from nothing", () => {
     const r = applySpatial("", [
       { op: "add", cls: "dhc:DigitalHome", label: "Home", ref: "s" },

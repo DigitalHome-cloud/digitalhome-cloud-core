@@ -147,6 +147,7 @@ const spacesOf = async (port: Port, homeId: string, id?: unknown) =>
 const compact = (n: SpaceNode): Record<string, unknown> => ({
   id: n.id, type: n.cls, name: n.label, ...(Object.keys(n.fields).length ? { fields: n.fields } : {}),
   ...(n.plan ? { drawn: true } : {}), ...(n.proLevel ? { proEdgeLevel: n.proLevel } : {}),
+  ...(n.openings?.length ? { doors: n.openings.filter((o) => o.kind === "door").length, windows: n.openings.filter((o) => o.kind === "window").length } : {}),
   ...(n.located.length ? { contains: n.located.slice(0, 12).map((l) => l.label || l.id), containsCount: n.located.length } : {}),
   ...(n.children.length ? { children: n.children.map(compact) } : {}),
 });
@@ -502,7 +503,7 @@ export const TOOLS: Tool[] = [
   {
     name: "change_spaces",
     title: "Change many spaces at once",
-    description: "CHANGES a planning option, all or nothing: a list of changes, e.g. a whole house from a description, or a suggestion spaces offered. Each is {op: add|set|rename|retype|move|remove|geometry|place, …} (place {iri, at:[x,y]} draws a device or point on its room's plan, in metres); an add may carry ref: \"x\" and a later parent \"$x\" names what it made. Spaces are named by their IRI from spaces.",
+    description: "CHANGES a planning option, all or nothing: a list of changes, e.g. a whole house from a description, or a suggestion spaces offered. Each is {op: add|set|rename|retype|move|remove|geometry|place, …} (place {iri, at:[x,y]} draws a device or point on its room's plan; addOpening {room, cls: rec:Door|rec:Window, at:[x,y], width} puts a door or window in the room's nearest wall, moveOpening {iri, at?, width?}, removeOpening {iri}; all in metres); an add may carry ref: \"x\" and a later parent \"$x\" names what it made. Spaces are named by their IRI from spaces.",
     inputSchema: obj({
       home: HOME, option: OPTION, label: { type: "string", description: "A new option's name." },
       changes: { type: "array", items: { type: "object" }, description: "e.g. [{op:\"add\", parent:\"<building IRI>\", cls:\"rec:Level\", label:\"Ground floor\", fields:{\"dhc:levelNumber\":0}, ref:\"eg\"}, {op:\"add\", parent:\"$eg\", cls:\"dhc:Kitchen\", label:\"Kitchen\"}]" },

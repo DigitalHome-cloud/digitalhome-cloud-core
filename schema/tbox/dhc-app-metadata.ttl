@@ -1788,3 +1788,7 @@ dhc:planGeometry rdfs:label "Grundrissgeometrie"@de,
 dhc:planPosition rdfs:label "Position im Grundriss"@de,
         "Position sur le plan"@fr ;
     dhc:designView "spatial" .
+
+dhc:planOpening rdfs:label "Öffnung im Grundriss"@de,
+        "Ouverture sur le plan"@fr ;
+    dhc:designView "spatial" .

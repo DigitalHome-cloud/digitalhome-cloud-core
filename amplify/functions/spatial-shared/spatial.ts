@@ -32,8 +32,10 @@ const BRICK = "https://brickschema.org/schema/Brick#";
 const TYPE = RDF + "type", LABEL = RDFS + "label";
 const HAS_PART = REC + "hasPart", IS_PART_OF = REC + "isPartOf";
 const LOCATED = [REC + "locatedIn", BRICK + "hasLocation"];
-const PLAN = DHC + "planGeometry", SPOT = DHC + "planPosition", AREA = DHC + "floorAreaM2", LEVEL_NO = DHC + "levelNumber";
+const PLAN = DHC + "planGeometry", SPOT = DHC + "planPosition", OPENING = DHC + "planOpening", AREA = DHC + "floorAreaM2", LEVEL_NO = DHC + "levelNumber";
 export const INSTANCE = "https://digitalhome.cloud/instance/";
+/** The openings a room's walls may have on the plan: REC's door and window. */
+export const OPENINGS: Record<string, "door" | "window"> = { [REC + "Door"]: "door", [REC + "Window"]: "window" };
 
 export const PREFIXES = { rdf: RDF, rdfs: RDFS, xsd: XSD, dhc: DHC, dhp: DHP, rec: REC, brick: BRICK };
 const short = (iri: string) => {
@@ -49,6 +51,8 @@ const tail = (iri: string) => iri.slice(Math.max(iri.lastIndexOf("/"), iri.lastI
 export type Value = string | number | boolean | Point[];
 export type Point = [number, number];
 export interface Located { iri: string; id: string; label: string; types: string[]; /** Where it is drawn on its level's plan, in metres. */ at?: Point }
+/** A door or window in a room's wall: its centre on the plan (it sits on the nearest wall) and its width, in metres. */
+export interface Opening { iri: string; id: string; cls: string; kind: "door" | "window"; label: string; at?: Point; width?: number }
 export interface SpaceNode {
   iri: string; id: string; cls: string; kind: Kind; label: string;
   fields: Record<string, Value>;
@@ -56,6 +60,8 @@ export interface SpaceNode {
   plan?: Point[];
   children: SpaceNode[];
   located: Located[];
+  /** Its doors and windows (they are located in it, too, but not listed under located). */
+  openings: Opening[];
   /** A pro edge room's level, as written there (dhp:level), until it is on a level node. */
   proLevel?: string;
 }
@@ -76,7 +82,11 @@ export type Op =
   | { op: "remove"; iri: string }
   | { op: "geometry"; iri: string; points: Point[] | null }
   /** A device or point drawn on the plan of the space it is located in (null: not drawn). */
-  | { op: "place"; iri: string; at: Point | null };
+  | { op: "place"; iri: string; at: Point | null }
+  /** A door or window in a room's wall; at its centre, on the plan, width in metres. */
+  | { op: "addOpening"; room: string; cls: string; at: Point; width?: number; label?: string; ref?: string }
+  | { op: "moveOpening"; iri: string; at?: Point; width?: number }
+  | { op: "removeOpening"; iri: string };
 
 /* --------------------------------------------------------------- reading -- */
 
@@ -98,6 +108,18 @@ const valueOf = (t: Term, f?: Field): Value => {
   return v;
 };
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** A door or window, if the node is one. */
+function openingOf(g: Store, iri: string): Opening | null {
+  const cls = g.getObjects(iri, TYPE, null).map((t) => t.value).find((t) => OPENINGS[t]);
+  if (!cls) return null;
+  let at: Point | undefined, width: number | undefined;
+  const raw = one(g, iri, OPENING)?.value;
+  if (raw) {
+    try { const o = JSON.parse(raw); at = spotOf(JSON.stringify(o.at)); if (Number.isFinite(o.width)) width = o.width; } catch { /* left undrawn */ }
+  }
+  return { iri, id: tail(iri), cls: short(cls), kind: OPENINGS[cls], label: one(g, iri, LABEL)?.value ?? "", ...(at ? { at } : {}), ...(width ? { width } : {}) };
+}
 
 /** A JSON [x, y], or nothing. */
 function spotOf(v: string | undefined): Point | undefined {
@@ -123,7 +145,7 @@ export function readSpatial(ttl: string): Tree {
     const proLevel = one(g, s, DHP + "level")?.value;
     nodes.set(s, {
       iri: s, id: tail(s), cls: short(c.cls), kind: c.kind, label: one(g, s, LABEL)?.value ?? "", fields,
-      ...(plan ? { plan } : {}), children: [], located: [], ...(proLevel ? { proLevel } : {}),
+      ...(plan ? { plan } : {}), children: [], located: [], openings: [], ...(proLevel ? { proLevel } : {}),
     });
   }
   const parentOf = (s: string) => g.getObjects(s, IS_PART_OF, null).map((t) => t.value).find((p) => nodes.has(p))
@@ -134,7 +156,9 @@ export function readSpatial(ttl: string): Tree {
     if (p && p !== n.iri) nodes.get(p)!.children.push(n); else roots.push(n);
     for (const pr of LOCATED) {
       for (const x of g.getSubjects(pr, n.iri, null)) {
-        if (nodes.has(x.value) || n.located.some((l) => l.iri === x.value)) continue;
+        if (nodes.has(x.value) || n.located.some((l) => l.iri === x.value) || n.openings.some((l) => l.iri === x.value)) continue;
+        const ok = openingOf(g, x.value);
+        if (ok) { n.openings.push(ok); continue; }
         const spot = spotOf(one(g, x.value, SPOT)?.value);
         n.located.push({ iri: x.value, id: tail(x.value), label: one(g, x.value, LABEL)?.value ?? "", types: g.getObjects(x, TYPE, null).map((t) => short(t.value)), ...(spot ? { at: spot } : {}) });
       }
@@ -144,7 +168,7 @@ export function readSpatial(ttl: string): Tree {
     a.kind === "level" && b.kind === "level"
       ? Number(a.fields["dhc:levelNumber"] ?? 0) - Number(b.fields["dhc:levelNumber"] ?? 0) || a.label.localeCompare(b.label)
       : a.label.localeCompare(b.label) || a.id.localeCompare(b.id);
-  const sort = (list: SpaceNode[]) => { list.sort(order); for (const n of list) { sort(n.children); n.located.sort((a, b) => a.label.localeCompare(b.label)); } };
+  const sort = (list: SpaceNode[]) => { list.sort(order); for (const n of list) { sort(n.children); n.located.sort((a, b) => a.label.localeCompare(b.label)); n.openings.sort((a, b) => a.id.localeCompare(b.id)); } };
   sort(roots);
   const site = roots.find((n) => n.kind === "site") ?? null;
   const loose = roots.filter((n) => n !== site);
@@ -261,6 +285,13 @@ export function applySpatial(ttl: string, ops: Op[], o: { homeId: string }): { t
       if (v !== null && v !== "" && v !== undefined) g.addQuad(quad(namedNode(iri), namedNode(f.iri), literalFor(f, v)));
     }
   };
+  const setOpening = (iri: string, at: Point | undefined, width: number) => {
+    if (!Array.isArray(at) || at.length !== 2 || !at.every((v) => Number.isFinite(v) && Math.abs(v) <= LIMIT.coord)) throw new SpatialRefused("A door or window has its place [x, y] in metres.");
+    if (!Number.isFinite(width) || width < 0.3 || width > 6) throw new SpatialRefused("A door or window is 0.3 to 6 m wide.");
+    g.removeQuads(g.getQuads(iri, OPENING, null, null));
+    const r = (v: number) => Math.round(v * 100) / 100;
+    g.addQuad(quad(namedNode(iri), namedNode(OPENING), literal(JSON.stringify({ at: [r(at[0]), r(at[1])], width: r(width) }), namedNode(RDF + "JSON"))));
+  };
   const unlink = (iri: string) => {
     g.removeQuads(g.getQuads(iri, IS_PART_OF, null, null));
     g.removeQuads(g.getQuads(null, HAS_PART, iri, null));
@@ -325,10 +356,13 @@ export function applySpatial(ttl: string, ops: Op[], o: { homeId: string }): { t
             const iri = node(op.iri);
             const kids = [...children(iri)];
             if (kids.length) throw new SpatialRefused(`${nameOf(iri)} still holds ${kids.map(nameOf).join(", ")}. Move or remove those first.`);
-            const there = LOCATED.flatMap((p) => g.getSubjects(p, iri, null).map((t) => t.value));
+            const inIt = [...new Set(LOCATED.flatMap((p) => g.getSubjects(p, iri, null).map((t) => t.value)))];
+            const openings = inIt.filter((x) => openingOf(g, x));
+            const there = inIt.filter((x) => !openings.includes(x));
             if (there.length) {
               throw new SpatialRefused(`${nameOf(iri)} is where ${[...new Set(there)].slice(0, 6).map(nameOf).join(", ")}${there.length > 6 ? " and more" : ""} are. Move them in the design first.`);
             }
+            for (const x of openings) g.removeQuads(g.getQuads(x, null, null, null));   // its doors and windows go with it
             g.removeQuads(g.getQuads(iri, null, null, null));
             g.removeQuads(g.getQuads(null, HAS_PART, iri, null));
             break;
@@ -362,7 +396,35 @@ export function applySpatial(ttl: string, ops: Op[], o: { homeId: string }): { t
             g.addQuad(quad(namedNode(iri), namedNode(SPOT), literal(JSON.stringify([Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]), namedNode(RDF + "JSON"))));
             break;
           }
-          default: throw new SpatialRefused(`${(op as { op?: string })?.op ?? "?"} is not a change: add, set, rename, retype, move, remove, geometry or place.`);
+          case "addOpening": {
+            const room = node(op.room, "room");
+            if (kindOf(room) !== "room") throw new SpatialRefused(`${nameOf(room)} is a ${kindOf(room)}; doors and windows go in a room's walls.`);
+            const cls = long(String(op.cls ?? ""));
+            const kind = OPENINGS[cls];
+            if (!kind) throw new SpatialRefused(`${op.cls} is no opening: rec:Door or rec:Window.`);
+            const iri = `${INSTANCE}${o.homeId}/opening/${mint(kind)}`;
+            g.addQuad(quad(namedNode(iri), namedNode(TYPE), namedNode(cls)));
+            g.addQuad(quad(namedNode(iri), namedNode(LABEL), literal(label(op.label || (kind === "door" ? "Door" : "Window")))));
+            g.addQuad(quad(namedNode(iri), namedNode(REC + "locatedIn"), namedNode(room)));
+            setOpening(iri, op.at, op.width ?? (kind === "door" ? 0.9 : 1.2));
+            if (op.ref) refs[op.ref] = iri;
+            break;
+          }
+          case "moveOpening": {
+            const iri = long(String(op.iri ?? ""));
+            const was = openingOf(g, iri);
+            if (!was) throw new SpatialRefused(`${op.iri} is no door or window.`);
+            setOpening(iri, op.at ?? was.at, op.width ?? was.width ?? 0.9);
+            break;
+          }
+          case "removeOpening": {
+            const iri = long(String(op.iri ?? ""));
+            if (!openingOf(g, iri)) throw new SpatialRefused(`${op.iri} is no door or window.`);
+            g.removeQuads(g.getQuads(iri, null, null, null));
+            g.removeQuads(g.getQuads(null, null, iri, null));
+            break;
+          }
+          default: throw new SpatialRefused(`${(op as { op?: string })?.op ?? "?"} is not a change: add, set, rename, retype, move, remove, geometry, place, addOpening, moveOpening or removeOpening.`);
         }
       } catch (e) {
         if (e instanceof SpatialRefused) throw new SpatialRefused(at + e.message);

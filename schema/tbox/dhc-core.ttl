@@ -291,6 +291,11 @@ dhc:planPosition a owl:DatatypeProperty ;
     rdfs:comment "Where a device or point is drawn on the plan of the level its space is on: a JSON [x, y] in metres, on the level's grid (darkfactory ADR 0025)."@en ;
     rdfs:range rdf:JSON .
 
+dhc:planOpening a owl:DatatypeProperty ;
+    rdfs:label "Plan opening"@en ;
+    rdfs:comment "Where a door or window (rec:Door, rec:Window) sits in the walls of the room it is located in: a JSON {\"at\": [x, y], \"width\": w} in metres on the level's plan; it is drawn on the room's nearest wall (darkfactory ADR 0025)."@en ;
+    rdfs:range rdf:JSON .
+
 
 # ════════════════════════════════════════════════════════════
 # VIEW: building
