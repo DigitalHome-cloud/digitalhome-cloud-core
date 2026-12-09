@@ -19,6 +19,7 @@
  * Only board facts are touched: the spaces and everything else are kept,
  * triple for triple.
  */
+import { RULES } from "../spatial-shared/rules.generated";
 import { DataFactory, Parser, Store, Writer, type Quad } from "n3";
 
 const { namedNode, literal, quad } = DataFactory;
@@ -264,7 +265,8 @@ export function applyBoards(ttl: string, ops: Op[], o: ApplyOptions): { ttl: str
   const board = (raw: unknown) => need(raw, "board", (i) => isBoard(g, i));
   const rcd = (raw: unknown) => need(raw, "RCD", (i) => isRcd(g, i));
   const circuit = (raw: unknown) => need(raw, "circuit", (i) => is(g, i, C.circuit));
-  const room = (raw: unknown) => need(raw, "room", (i) => g.getObjects(i, TYPE, null).some((t) => /Room$|Space$|Level$/.test(t.value)));
+  // any space of the spatial rules (a room, a level, an outbuilding, a garden): where the spaces tool puts things
+  const room = (raw: unknown) => need(raw, "room", (i) => g.getObjects(i, TYPE, null).some((t) => RULES.classes[t.value] || /Room$|Space$|Level$/.test(t.value)));
   const label = (s: unknown, what = "A name") => {
     const t = String(s ?? "").trim();
     if (!t || t.length > LIMIT.label) throw new BoardRefused(`${what} is 1 to ${LIMIT.label} characters.`);

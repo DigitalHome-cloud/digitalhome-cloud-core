@@ -56,6 +56,9 @@ describe("boards", () => {
     expect(readBoards(laid).boards[0].items.map((i) => [i.kind, i.row, i.slot])).toEqual([["rcd", 1, 1], ["breaker", 1, 3], ["surge_protector", 1, 4]]);
     // one module of six free is under the reserve (a fifth)
     expect(boardFindings(laid, "en", "FR").map((f) => f.rule)).toContain("board-reserve");
+    // a board may go in any space of the spatial rules, a kitchen as well
+    const kitchen = ttl + `@prefix dhc: <https://digitalhome.cloud/ontology#> . @prefix rec: <https://w3id.org/rec#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n<${I}/room/room-kitchen0> a dhc:Kitchen ; rdfs:label "Kitchen" ; rec:isPartOf <${I}/level/level-eg000000> .`;
+    expect(readBoards(ok(applyBoards(kitchen, [{ op: "setBoard", board: b.boards[0].id, room: "room-kitchen0" }], { homeId: H }))).boards[0].room?.label).toBe("Kitchen");
     // a circuit below no RCD is refused unless it feeds a sub-board
     expect(applyBoards(ttl, [{ op: "addCircuit", board: b.boards[0].id, label: "Oven", type: "cooking", rating: 32, section: 6 }], { homeId: H }).problems[0]).toMatch(/needs an RCD/);
   });
