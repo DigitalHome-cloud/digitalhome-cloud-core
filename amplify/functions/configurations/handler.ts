@@ -14,11 +14,16 @@
 //   bindHomeTag(tagId, item?)                                      bind it on site, rebind, or unbind (no item)
 //   homeSpaces(homeId, id?, rules?)                                the spaces of a version or option, as a tree (ADR 0025)
 //   changeHomeSpaces(homeId, option?, baseVersion?, ops, label?)   edits to an option's spaces, all or none
+//   homeBoards(homeId, id?, types?, lang?)                         the boards of a version or option, with findings (ADR 0027)
+//   changeHomeBoards(homeId, option?, baseVersion?, ops, label?, lang?)  edits to an option's boards, all or none
+//   homeBoardBom(homeId, id?, sellers?)                            a bill of materials from the sellers' catalogues
+//   boardCatalogue(homeId, query)                                  articles on offer in the home's country
 
 import type { AppSyncIdentityCognito, AppSyncResolverEvent } from "aws-lambda";
 import { clientKindOf } from "../mcp-shared/clientName";
 import { homeForPerson } from "../configurations-shared/access";
 import * as api from "../configurations-shared/api";
+import * as boards from "../configurations-shared/boards";
 import * as tags from "../configurations-shared/tags";
 
 type Args = Record<string, unknown>;
@@ -29,7 +34,7 @@ type Args = Record<string, unknown>;
  * dhc-professional; seeding, minors, withdrawals and tags are the site's.
  */
 export const CHAT_FIELDS = new Set(["homeConfigurations", "homeConfigurationGraph", "createHomeConfigOption", "saveHomeConfigOption", "promoteHomeConfigOption",
-  "homeSpaces", "changeHomeSpaces"]);
+  "homeSpaces", "changeHomeSpaces", "homeBoards", "changeHomeBoards", "homeBoardBom", "boardCatalogue"]);
 export const CHAT_PROMOTERS = ["dhc-admins", "dhc-professional"];
 
 export const handler = async (event: AppSyncResolverEvent<Args>) => {
@@ -54,7 +59,8 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
     await homeForPerson(tag.homeId, who);
     return tags.publicTag(field === "homeTag" ? tag : await tags.bindTag(tag, args.item, by));
   }
-  const home = (await homeForPerson(args.homeId, who)).homeId!;
+  const row = await homeForPerson(args.homeId, who);
+  const home = row.homeId!;
   switch (field) {
     case "homeConfigurations": return api.overview(home);
     case "homeConfigurationGraph": return api.get(home, args.id);
@@ -68,6 +74,13 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
     // AWSJSON: a string the client parses (a.json())
     case "homeSpaces": return JSON.stringify(await api.spaces(home, args));
     case "changeHomeSpaces": return JSON.stringify(await api.changeSpaces(home, args, by));
+    case "homeBoards": return JSON.stringify(await boards.boards(home, row.smartHomeId, args));
+    case "changeHomeBoards": return JSON.stringify(await boards.changeBoards(home, row.smartHomeId, args, by));
+    case "homeBoardBom": return JSON.stringify(await boards.boardBom(home, row.smartHomeId, args));
+    case "boardCatalogue": {
+      const q = typeof args.query === "string" ? JSON.parse(args.query) : (args.query ?? {});
+      return JSON.stringify(await boards.catalogueSearch(row.smartHomeId, q));
+    }
     default: throw new Error(`configurations: unknown field ${field}`);
   }
 };

@@ -734,6 +734,36 @@ const schema = a.schema({
     .handler(a.handler.function(configurations))
     .authorization((allow) => [allow.authenticated()]),
 
+  // ─── A home's distribution boards (ADR 0027): read, change into an option, BOM, catalogue ──
+  homeBoards: a
+    .query()
+    .arguments({ homeId: a.string().required(), id: a.string(), types: a.boolean(), lang: a.string() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  changeHomeBoards: a
+    .mutation()
+    .arguments({ homeId: a.string().required(), option: a.string(), baseVersion: a.integer(), ops: a.json().required(), label: a.string(), lang: a.string() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  homeBoardBom: a
+    .query()
+    .arguments({ homeId: a.string().required(), id: a.string(), sellers: a.string().array() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  // query: { cls, poles?, rating?, curve?, sensitivity?, rcdType?, rows?, modulesPerRow?, sellers?, limit? }
+  boardCatalogue: a
+    .query()
+    .arguments({ homeId: a.string().required(), query: a.json().required() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
   createHomeConfigOption: a
     .mutation()
     .arguments({ homeId: a.string().required(), basedOn: a.string().required(), label: a.string().required() })

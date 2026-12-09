@@ -142,13 +142,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 export function ranges() {
   const vendors = new N3.Store(vendorFiles().flatMap((f) => parse(`schema/vendors/${f}`)));
   const objs = (s, p) => vendors.getObjects(s, p, null).map((t) => t.value).sort();
-  const out = { families: {}, ranges: {} };
+  const out = { families: {}, ranges: {}, classes: {} };
   for (const r of vendors.getSubjects(RDF + "type", DHC + "ProductRange", null).map((t) => t.value).sort())
     out.ranges[r] = { countries: objs(r, DHC + "availableIn"), mountsOn: objs(r, DHC + "mountsOn") };
   for (const f of catalogue().families) {
     const r = objs(f, DHC + "inRange")[0];
     if (!r || !out.ranges[r]) throw new Error(`${f} names no range of its vendor T-Box`);
     out.families[f] = r;
+    // the agnostic class it is a kind of (dhc:MiniatureCircuitBreaker …), for the BOM and the catalogue search
+    const c = objs(f, RDFS + "subClassOf").find((x) => x.startsWith(DHC));
+    if (!c) throw new Error(`${f} is no subclass of a dhc: class`);
+    out.classes[f] = c;
   }
   return out;
 }

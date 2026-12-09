@@ -67,6 +67,10 @@ const Q = {
   proposeTerms: `mutation PT($turtle: String!, $why: String!) { proposeTerms(turtle: $turtle, why: $why) }`,
   termProposals: `query TP { termProposals }`,
   changeSpaces: `mutation CS($homeId: String!, $option: String, $ops: AWSJSON!, $label: String) { changeHomeSpaces(homeId: $homeId, option: $option, ops: $ops, label: $label) }`,
+  boards: `query HB($homeId: String!, $id: String, $types: Boolean) { homeBoards(homeId: $homeId, id: $id, types: $types) }`,
+  changeBoards: `mutation CB($homeId: String!, $option: String, $ops: AWSJSON!, $label: String) { changeHomeBoards(homeId: $homeId, option: $option, ops: $ops, label: $label) }`,
+  bom: `query BM($homeId: String!, $id: String, $sellers: [String]) { homeBoardBom(homeId: $homeId, id: $id, sellers: $sellers) }`,
+  catalogue: `query BC($homeId: String!, $query: AWSJSON!) { boardCatalogue(homeId: $homeId, query: $query) }`,
 };
 
 /** AWSJSON answers come back encoded once more by AppSync: unwrap them. */
@@ -186,6 +190,43 @@ async function changeSpacesOf(port: Port, homeId: string, option: unknown, ops: 
   };
 }
 const SPACE_FIELDS = { type: "object", description: "Fields of its type, as spatial_types lists them, e.g. {\"dhc:levelNumber\": 0} or {\"dhc:fenced\": true}. null clears one.", additionalProperties: true };
+/* -- a home's boards (ADR 0027) -- */
+interface BoardsAnswer {
+  status?: string; option?: string; version?: number | string; id?: string; kind?: string; country?: string; edition?: string | null;
+  boards: Array<{ id: string; kind: string; label: string; rows: number; modulesPerRow: number; capacity: number; used: number;
+    room?: { label: string }; fedBy?: { circuit: string; from?: string }; article?: unknown; fields: Array<{ id: string; kind: string; label: string }>;
+    items: Array<Record<string, unknown>> }>;
+  circuits: Array<Record<string, unknown>>; findings: Array<{ severity: string; rule: string; item: string; label: string; message: string }>;
+  problems?: string[]; types?: unknown; refs?: Record<string, string>;
+}
+/** The boards as a chat reads them: no IRIs, each item where it sits. */
+const shownBoards = (r: BoardsAnswer) => ({
+  boards: r.boards.map((b) => ({
+    id: b.id, kind: b.kind, name: b.label, size: `${b.rows} × ${b.modulesPerRow} modules`, used: `${b.used} of ${b.capacity}`,
+    ...(b.room ? { room: b.room.label } : {}), ...(b.fedBy ? { fedBy: b.fedBy } : {}), ...(b.article ? { article: b.article } : {}),
+    ...(b.fields.length ? { fields: b.fields.map((f) => f.kind) } : {}),
+    items: b.items.map(({ iri: _iri, ...it }) => it),
+  })),
+  circuits: r.circuits.map(({ iri: _iri, ...c }) => c),
+  findings: r.findings,
+});
+async function boardsOf(port: Port, homeId: string, version: unknown, types = false): Promise<BoardsAnswer> {
+  const id = typeof version === "string" && version.trim() ? version.trim() : null;
+  return unwrap((await port.gql<{ homeBoards: unknown }>(Q.boards, { homeId, id, types })).homeBoards) as BoardsAnswer;
+}
+async function changeBoardsOf(port: Port, homeId: string, option: unknown, ops: unknown[], label?: unknown) {
+  const r = unwrap((await port.gql<{ changeHomeBoards: unknown }>(Q.changeBoards, {
+    homeId, option: typeof option === "string" && option.trim() ? option.trim() : null, ops: JSON.stringify(ops),
+    label: typeof label === "string" && label.trim() ? label.trim() : null,
+  })).changeHomeBoards) as BoardsAnswer;
+  return {
+    status: r.status, option: r.option, version: r.version, ...(r.problems?.length ? { problems: r.problems } : {}),
+    ...(r.refs && Object.keys(r.refs).length ? { made: Object.fromEntries(Object.entries(r.refs).map(([k, v]) => [k, v.replace(/^.*\//, "")])) } : {}),
+    ...shownBoards(r),
+    next: r.status === "ok" ? `The option ${r.option} holds it; nothing is live yet. ${mayPromote(port.groups) ? "promote_option makes it live, after the person says so." : `Promote it on the site when ready: ${port.site}configurations/`}` : undefined,
+  };
+}
+
 const OPTION = { type: "string", description: "The open planning option to change (<homeId>-pNN). Left out: a new option from the live configuration." };
 
 /* -- the tools -------------------------------------------------------------- */
@@ -515,6 +556,89 @@ export const TOOLS: Tool[] = [
       const h = await homeOf(port, a.home);
       if (!Array.isArray(a.changes) || !a.changes.length) throw new Error("changes is a list of changes.");
       return changeSpacesOf(port, h.homeId, a.option, a.changes as Op[], a.label);
+    },
+  },
+  {
+    name: "boards",
+    title: "A home's distribution boards",
+    description: "The home's boards (the main board, sub-boards fed by a circuit, the German meter cabinet), what sits on each in rows and slots (RCDs, breakers, devices), every circuit with its RCD, and the findings: the norm of the home's country as errors (NF C 15-100 in France, RGIE in Belgium, VDE 0100 / DIN 18015 in Germany; illustrative where marked unverified) and DHC's checks (spare modules, a surge protector, circuits per RCD) as warnings. Use it before changing a board: it gives each item's id.",
+    inputSchema: obj({ home: HOME, version: VERSION }, ["home"]),
+    annotations: READ,
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const r = await boardsOf(port, h.homeId, a.version);
+      return { version: r.id, kind: r.kind, country: r.country, edition: r.edition, ...shownBoards(r) };
+    },
+  },
+  {
+    name: "board_types",
+    title: "What a board may hold, and its templates",
+    description: "The circuit types, board devices, RCD types and sensitivities, meter cabinet fields and catalogue classes change_board takes, and the board templates of the home's norm edition (T1–T6 in France, DIN 18015 equipment levels in Germany, RGIE in Belgium) for apply_template.",
+    inputSchema: obj({ home: HOME }, ["home"]),
+    annotations: READ,
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      return (await boardsOf(port, h.homeId, null, true)).types;
+    },
+  },
+  {
+    name: "change_board",
+    title: "Change the boards",
+    description: "CHANGES a planning option, never the live configuration, all or nothing: a list of changes to the home's boards. Each is {op, …}: addBoard {label, rows, modulesPerRow, room?}, addSubBoard {parent, label, rows, modulesPerRow, feed:{rating, section, phase}} (fed by a new circuit on parent), addMeterCabinet {fields?}, setBoard {board, …}, addRcd {board, rating, sensitivity, type}, setRcd, addDevice {board, kind, label, rating?}, addCircuit {rcd, label, type, rating, section, phase?, points?, appliance?}, setCircuit {circuit, …}, moveCircuit {circuit, rcd}, place {item, row, slot}, remove {item}, assignArticle {item, seller, reference} (only an article sold in the home's country that fits the item), layout {boards?} (places every unplaced item). Items are named by their id from boards; an op may carry ref:\"x\" and a later one name \"$x\".",
+    inputSchema: obj({
+      home: HOME, option: OPTION, label: { type: "string", description: "A new option's name." },
+      changes: { type: "array", items: { type: "object" }, description: "e.g. [{op:\"addRcd\", board:\"board-ab12cd34\", rating:40, sensitivity:30, type:\"A\", ref:\"r\"}, {op:\"addCircuit\", rcd:\"$r\", label:\"Kitchen sockets\", type:\"socket\", rating:20, section:2.5}, {op:\"layout\"}]" },
+    }, ["home", "changes"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      if (!Array.isArray(a.changes) || !a.changes.length) throw new Error("changes is a list of changes.");
+      return changeBoardsOf(port, h.homeId, a.option, a.changes, a.label);
+    },
+  },
+  {
+    name: "apply_template",
+    title: "Start the boards from a template",
+    description: "CHANGES a planning option: builds a board template of the home's norm edition (board_types lists them) — the main board, its RCDs and circuits, sub-boards with their feeds, the meter cabinet — and lays it out row by row. Onto an existing board when board is given. Templates marked unverified are drafts; say so to the person.",
+    inputSchema: obj({
+      home: HOME, option: OPTION, template: { type: "string", description: "Its id, e.g. t3, house-aw1." },
+      board: { type: "string", description: "An existing board's id to build onto; a new main board when left out." },
+      room: { type: "string", description: "The room the new main board goes in (its id from spaces), e.g. the technical room (GTL) NF C 15-100 asks for." },
+      label: { type: "string", description: "A new option's name." },
+    }, ["home", "template"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      return changeBoardsOf(port, h.homeId, a.option, [{ op: "fromTemplate", template: str(a.template, "The template"), ...(a.board ? { board: String(a.board) } : {}), ...(a.room ? { room: String(a.room) } : {}) }], a.label);
+    },
+  },
+  {
+    name: "catalogue_search",
+    title: "Find articles for a board",
+    description: "Articles of the sellers' electrical catalogues on offer in the home's country: circuit breakers, RCDs, RCBOs, surge protectors, isolators, contactors, enclosures, meter cabinets, comb busbars. Filter by poles (1P+N, 2P, 3P+N, 4P), rating (A), curve (B/C/D), sensitivity (mA), rcdType, rows and modulesPerRow (an enclosure at least that big), sellers. Proposed articles are never offered; unverified ones say so.",
+    inputSchema: obj({
+      home: HOME, cls: { type: "string", enum: ["MiniatureCircuitBreaker", "RCD", "RCBO", "SurgeProtector", "IsolatorSwitch", "Contactor", "Enclosure", "MeterCabinet", "CombBusbar"] },
+      poles: { type: "array", items: { type: "string" } }, rating: { type: "number" }, curve: { type: "string" }, sensitivity: { type: "number" },
+      rcdType: { type: "array", items: { type: "string" } }, rows: { type: "number" }, modulesPerRow: { type: "number" },
+      sellers: { type: "array", items: { type: "string" } }, limit: { type: "number" },
+    }, ["home", "cls"]),
+    annotations: READ,
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const { home: _h, ...query } = a;
+      return unwrap((await port.gql<{ boardCatalogue: unknown }>(Q.catalogue, { homeId: h.homeId, query: JSON.stringify(query) })).boardCatalogue);
+    },
+  },
+  {
+    name: "bom",
+    title: "Bill of materials",
+    description: "A bill of materials for the home's boards: each enclosure and item with an article on offer in the home's country, from the sellers named (all when none), keeping a board on one mounting system. An article already assigned is kept when it fits; what finds none is listed with why.",
+    inputSchema: obj({ home: HOME, version: VERSION, sellers: { type: "array", items: { type: "string" } } }, ["home"]),
+    annotations: READ,
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const id = typeof a.version === "string" && a.version.trim() ? a.version.trim() : null;
+      return unwrap((await port.gql<{ homeBoardBom: unknown }>(Q.bom, { homeId: h.homeId, id, sellers: Array.isArray(a.sellers) ? a.sellers.map(String) : null })).homeBoardBom);
     },
   },
   {

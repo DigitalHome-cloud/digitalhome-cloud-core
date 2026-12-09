@@ -663,6 +663,20 @@ for (const [fn, def] of [[configurationsFn, backend.configurations], [edgeConfig
   }));
   def.addEnvironment("HOME_TAGS_TABLE_NAME", homeTagsTable.tableName);
 }
+// The boards (ADR 0027) read, never write: the sellers' catalogues for the
+// search, the BOM and assigning an article, and the board templates.
+configurationsFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["dynamodb:GetItem", "dynamodb:Scan"],
+  resources: [marketSellerTable.tableArn, normTemplatesTable.tableArn],
+}));
+configurationsFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["s3:GetObject"],
+  resources: [`${bucket.bucketArn}/market/graphs/*`, `${bucket.bucketArn}/templates/graphs/*`],
+}));
+backend.configurations.addEnvironment("MARKET_SELLER_TABLE_NAME", marketSellerTable.tableName);
+backend.configurations.addEnvironment("NORM_TEMPLATES_TABLE_NAME", normTemplatesTable.tableName);
 for (const [fn, def] of [[configurationsFn, backend.configurations], [edgeConfigurationsFn, backend.edgeConfigurations]] as const) {
   fn.addToRolePolicy(new PolicyStatement({
     effect: Effect.ALLOW,

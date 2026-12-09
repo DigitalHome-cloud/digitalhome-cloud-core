@@ -192,3 +192,40 @@ export async function validateTemplates(ttl: string, edition: string): Promise<V
   }
   return { ok: true, problems: [], triples: quads.length, counts: { templates: templates.size } };
 }
+
+/**
+ * A configuration graph against an edition's norm shapes (its whole chain),
+ * for the boards page and the MCP (darkfactory ADR 0027): one line per
+ * result, naming the node and the rule. Empty when it conforms or when the
+ * edition has no shapes.
+ */
+export async function normFindings(ttl: string, edition: string): Promise<Array<{ item: string; shape: string; message: string }>> {
+  const ed = editionOf(edition);
+  if (!ed) return [];
+  const quads = new N3.Parser().parse(ttl);
+  const shapes = effectiveShapes(ed);
+  const report = await shacl(shapes, quads);
+  if (report.conforms) return [];
+  // a property shape is a blank node: name the node shape that holds it
+  const SH = "http://www.w3.org/ns/shacl#";
+  const nameOf = (t: any): string => {
+    if (!t) return "";
+    if (t.termType === "NamedNode") return t.value.replace(/^.*[#/]/, "");
+    for (const q of shapes.match(null, rdf.namedNode(SH + "property"), t)) return nameOf(q.subject);
+    for (const q of shapes.match(null, null, t)) if (q.subject.termType === "NamedNode" || q.subject.termType === "BlankNode") return nameOf(q.subject);
+    return "";
+  };
+  const english = (r: any) => (r.message || []).find((m: any) => m.language === "en")?.value ?? r.message?.[0]?.value;
+  const seen = new Set<string>();
+  const out: Array<{ item: string; shape: string; message: string }> = [];
+  for (const r of report.results as any[]) {
+    const item = String(r.focusNode?.value ?? "");
+    const shape = nameOf(r.sourceShape);
+    const message = english(r) ?? (shape ? `breaks ${shape}` : "breaks a rule");
+    const key = `${item} ${shape} ${message}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ item: item.slice(Math.max(item.lastIndexOf("/"), item.lastIndexOf("#")) + 1), shape, message });
+  }
+  return out;
+}

@@ -182,7 +182,7 @@ describe("tools", () => {
   it("lists every tool with a closed schema, and marks the changes", () => {
     for (const t of toolList()) expect(t.inputSchema.additionalProperties).toBe(false);
     const writes = TOOLS.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort();
-    expect(writes).toEqual(["add_device", "add_space", "change_space", "change_spaces", "link_devices", "promote_option", "propose_terms", "put_in", "remove_space", "save_option", "take_out"]);
+    expect(writes).toEqual(["add_device", "add_space", "apply_template", "change_board", "change_space", "change_spaces", "link_devices", "promote_option", "propose_terms", "put_in", "remove_space", "save_option", "take_out"]);
     for (const t of TOOLS.filter((x) => !x.annotations.readOnlyHint)) expect(t.description).toMatch(/^CHANGES/);
   });
   it("finds a home by SmartHome ID and summarises its twin", async () => {
@@ -260,6 +260,7 @@ describe("the second line", () => {
     expect([...CHAT_OPS].sort()).toEqual(["article", "articles", "box", "boxes", "categories", "checkIn", "checkOut", "linkUnit", "receive", "resolve", "rooms", "unit", "units"]);
     expect(CHAT_FIELDS.has("seedHomeConfiguration")).toBe(false);
     expect(CHAT_FIELDS.has("promoteHomeConfigOption")).toBe(true);
+    for (const f of ["homeBoards", "changeHomeBoards", "homeBoardBom", "boardCatalogue"]) expect(CHAT_FIELDS.has(f)).toBe(true);
     expect(CHAT_PROMOTERS).toEqual(["dhc-admins", "dhc-professional"]);
   });
   it("noChat wraps a resolver", async () => {

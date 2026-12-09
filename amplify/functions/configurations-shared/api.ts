@@ -111,7 +111,7 @@ export const minor = async (home: string, a: Args, by: string) =>
 /* -- a home's spaces (ADR 0025): the tree of a version or option, and edits as ops -- */
 
 /** The Turtle of a version or an option (the live one when no id). */
-async function graphOf(home: string, id: unknown): Promise<{ id: string; kind: string; version: string; ttl: string }> {
+export async function graphOf(home: string, id: unknown): Promise<{ id: string; kind: string; version: string; ttl: string }> {
   const c = store();
   let text = String(id ?? "");
   if (!text) {
