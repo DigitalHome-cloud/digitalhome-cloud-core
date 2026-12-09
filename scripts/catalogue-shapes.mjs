@@ -113,9 +113,9 @@ export function block() {
   });
   lines.push(ps.join(" ,\n") + " ,");
   lines.push(`    [ sh:path rdf:type ;
-      sh:in ( dhp:Article
+      sh:in ( dhp:Article <https://digitalhome.cloud/practice#TemplatePack>
 ${families.map((f) => `              ${short(f)}`).join("\n")} ) ;
-      sh:message "a type is dhp:Article or a family class of schema/vendors/*.ttl" ] .`);
+      sh:message "a type is dhp:Article, a template pack (dhe:TemplatePack) or a family class of schema/vendors/*.ttl" ] .`);
   lines.push("", END);
   return lines.join("\n");
 }

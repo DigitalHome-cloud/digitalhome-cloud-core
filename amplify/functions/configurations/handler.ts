@@ -74,8 +74,8 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
     // AWSJSON: a string the client parses (a.json())
     case "homeSpaces": return JSON.stringify(await api.spaces(home, args));
     case "changeHomeSpaces": return JSON.stringify(await api.changeSpaces(home, args, by));
-    case "homeBoards": return JSON.stringify(await boards.boards(home, row.smartHomeId, args));
-    case "changeHomeBoards": return JSON.stringify(await boards.changeBoards(home, row.smartHomeId, args, by));
+    case "homeBoards": return JSON.stringify(await boards.boards(home, row.smartHomeId, args, who.groups));
+    case "changeHomeBoards": return JSON.stringify(await boards.changeBoards(home, row.smartHomeId, args, by, who.groups));
     case "homeBoardBom": return JSON.stringify(await boards.boardBom(home, row.smartHomeId, args));
     case "boardCatalogue": {
       const q = typeof args.query === "string" ? JSON.parse(args.query) : (args.query ?? {});

@@ -20,6 +20,7 @@
  * triple for triple.
  */
 import { RULES } from "../spatial-shared/rules.generated";
+import { PRACTICE } from "./practice.generated";
 import { DataFactory, Parser, Store, Writer, type Quad } from "n3";
 
 const { namedNode, literal, quad } = DataFactory;
@@ -75,7 +76,6 @@ export const NORMS: Record<string, { norm: string; edition: string }> = {
   BE: { norm: DHC + "Norm_RGIE", edition: "rgie-2020" },
   DE: { norm: DHC + "Norm_DIN18015", edition: "din18015-2020" },
 };
-export const RESERVE = 0.2;           // about a fifth of a board kept free (NF C 15-100; DHC's house rule elsewhere)
 export const RCD_CIRCUITS = 8;        // circuits per 30 mA RCD, NF C 15-100
 const LIMIT = { ops: 300, label: 80, rows: 8, perRow: 40, rating: 125, boards: 12 };
 
@@ -679,28 +679,31 @@ export function layoutOps(ttl: string, boardIds?: string[]): Op[] {
 
 /* ------------------------------------------------------------- findings -- */
 
-export interface Finding { severity: "error" | "warning" | "info"; rule: string; item: string; label: string; message: string }
+export interface Finding {
+  severity: "error" | "warning" | "info"; rule: string; item: string; label: string; message: string;
+  /** A house rule of DHC's practice: its version (schema/practice/practice.ttl). */
+  practice?: string;
+}
 
 const TEXT: Record<string, Record<"en" | "de" | "fr", string>> = {
   full: { en: "{label} holds {used} modules in {cap}.", de: "{label} hat {used} Teilungseinheiten auf {cap} Plätzen.", fr: "{label} compte {used} modules pour {cap} places." },
-  reserve: { en: "{label} has {free} of {cap} modules free; keep about a fifth ({need}) for later.", de: "{label} hat {free} von {cap} Teilungseinheiten frei; halten Sie etwa ein Fünftel ({need}) als Reserve.", fr: "{label} a {free} modules libres sur {cap} ; gardez environ un cinquième ({need}) en réserve." },
   noRcd: { en: "{label} is below no RCD.", de: "{label} liegt hinter keinem FI-Schutzschalter.", fr: "{label} n'est protégé par aucun différentiel." },
   rcdCount: { en: "{n} circuits are below {label}; a 30 mA RCD takes at most {max}.", de: "{n} Stromkreise liegen hinter {label}; ein 30-mA-FI nimmt höchstens {max}.", fr: "{n} circuits sont en aval de {label} ; un différentiel 30 mA en prend au plus {max}." },
   unfed: { en: "{label} is fed by no circuit.", de: "{label} wird von keinem Stromkreis gespeist.", fr: "{label} n'est alimenté par aucun circuit." },
-  noSpd: { en: "{label} has no surge protector.", de: "{label} hat keinen Überspannungsschutz.", fr: "{label} n'a pas de parafoudre." },
   unplaced: { en: "{label} has {n} item(s) not placed on a row yet.", de: "{label} hat {n} Gerät(e), die noch keinem Platz zugeordnet sind.", fr: "{label} a {n} appareil(s) pas encore placé(s)." },
   toVerify: { en: "{label}: a value was not read; the checks cannot speak to it.", de: "{label}: ein Wert wurde nicht erfasst; die Prüfungen können dazu nichts sagen.", fr: "{label} : une valeur n'a pas été relevée ; les contrôles ne peuvent rien en dire." },
   noCabinet: { en: "There is no meter cabinet yet (VDE-AR-N 4100).", de: "Es gibt noch keinen Zählerschrank (VDE-AR-N 4100).", fr: "Il n'y a pas encore d'armoire de comptage (VDE-AR-N 4100)." },
 };
-const say = (key: string, lang: "en" | "de" | "fr", kw: Record<string, string | number>) =>
-  TEXT[key][lang].replace(/\{(\w+)\}/g, (_, k) => String(kw[k] ?? ""));
+const fill = (text: string, kw: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k) => String(kw[k] ?? ""));
+const say = (key: string, lang: "en" | "de" | "fr", kw: Record<string, string | number>) => fill(TEXT[key][lang], kw);
 
 /**
- * The structural findings of a home's boards, besides the norm's shapes
- * (which the caller runs): a board over capacity or without a reserve, a
- * circuit without an RCD, an RCD with too many circuits (France), a sub-board
- * without its feed, no surge protector, items not placed, values to verify,
- * and in Germany a missing meter cabinet once there is a board.
+ * The findings of a home's boards besides the norm's shapes (which the caller
+ * runs). Structural: a board over capacity, a circuit without an RCD, an RCD
+ * with more circuits than NF C 15-100 allows (France), a sub-board without its
+ * feed, items not placed, values to verify, and in Germany a missing meter
+ * cabinet once there is a board. Then DHC's house rules (practice.ttl), as
+ * warnings: their numbers and words come from the practice in force.
  */
 export function boardFindings(ttl: string, lang: "en" | "de" | "fr" = "en", country = ""): Finding[] {
   const b = readBoards(ttl);
@@ -714,10 +717,6 @@ export function boardFindings(ttl: string, lang: "en" | "de" | "fr" = "en", coun
     const isSub = Boolean(board.fedBy);
     if (!isSub && board !== main) add("error", "sub-board-feed", board.id, board.label, "unfed");
     if (board.used > board.capacity) add("error", "board-full", board.id, board.label, "full", { used: board.used, cap: board.capacity });
-    else if (board.capacity && (board.capacity - board.used) / board.capacity < RESERVE) {
-      add("warning", "board-reserve", board.id, board.label, "reserve", { free: board.capacity - board.used, cap: board.capacity, need: Math.ceil(RESERVE * board.capacity) });
-    }
-    if (board.items.length && !board.items.some((i) => i.kind === "surge_protector") && !isSub) add("warning", "board-spd", board.id, board.label, "noSpd");
     const unplaced = board.items.filter((i) => !i.row && i.modules > 0).length;
     if (unplaced) add("info", "unplaced", board.id, board.label, "unplaced", { n: unplaced });
   }
@@ -732,6 +731,52 @@ export function boardFindings(ttl: string, lang: "en" | "de" | "fr" = "en", coun
   }
   if (country === "DE" && b.boards.some((x) => x.kind === "board") && !b.boards.some((x) => x.kind === "cabinet")) {
     add("info", "meter-cabinet", "", "", "noCabinet");
+  }
+  out.push(...practiceFindings(b, lang));
+  return out;
+}
+
+/** DHC's house rules over a home's boards: warnings, with the practice's version. */
+export function practiceFindings(b: Boards, lang: "en" | "de" | "fr" = "en", practice = PRACTICE): Finding[] {
+  const out: Finding[] = [];
+  const boards = b.boards.filter((x) => x.kind === "board");
+  for (const r of practice.rules) {
+    const warn = (item: string, label: string, kw: Record<string, string | number> = {}) =>
+      out.push({ severity: "warning", rule: `dhe:${r.id}`, item, label, message: fill(r.message[lang], { label, ...kw }), practice: practice.version });
+    switch (r.check) {
+      case "spareModules": {
+        const min = r.params.minFraction ?? 0.2;
+        for (const x of boards) {
+          const free = x.capacity - x.used;
+          if (x.capacity && free >= 0 && free / x.capacity < min) warn(x.id, x.label, { free, cap: x.capacity, need: Math.ceil(min * x.capacity) });
+        }
+        break;
+      }
+      case "surgeProtector":
+        for (const x of boards) if (x.items.length && !x.items.some((i) => i.kind === "surge_protector")) warn(x.id, x.label);
+        break;
+      case "rcdCircuits": {
+        const max = r.params.max ?? 8;
+        for (const rcd of b.rcds) if (rcd.circuits.length > max) warn(rcd.id, rcd.label, { n: rcd.circuits.length, max });
+        break;
+      }
+      case "lightingSpread":
+        for (const x of boards) {
+          const rcds = b.rcds.filter((rcd) => x.items.some((i) => i.id === rcd.id));
+          const lights = b.circuits.filter((c) => c.board === x.id && c.type === "lighting" && c.rcd);
+          const on = new Set(lights.map((c) => c.rcd));
+          if (rcds.length > 1 && lights.length > 1 && on.size === 1) warn(x.id, x.label, { rcd: rcds.find((rcd) => on.has(rcd.id))?.label ?? "" });
+        }
+        break;
+      case "boardCircuits": {
+        const max = r.params.max ?? 24;
+        for (const x of boards) {
+          const n = b.circuits.filter((c) => c.board === x.id).length;
+          if (n > max) warn(x.id, x.label, { n, max });
+        }
+        break;
+      }
+    }
   }
   return out;
 }

@@ -561,7 +561,7 @@ export const TOOLS: Tool[] = [
   {
     name: "boards",
     title: "A home's distribution boards",
-    description: "The home's boards (the main board, sub-boards fed by a circuit, the German meter cabinet), what sits on each in rows and slots (RCDs, breakers, devices), every circuit with its RCD, and the findings: the norm of the home's country as errors (NF C 15-100 in France, RGIE in Belgium, VDE 0100 / DIN 18015 in Germany; illustrative where marked unverified) and DHC's checks (spare modules, a surge protector, circuits per RCD) as warnings. Use it before changing a board: it gives each item's id.",
+    description: "The home's boards (the main board, sub-boards fed by a circuit, the German meter cabinet), what sits on each in rows and slots (RCDs, breakers, devices), every circuit with its RCD, and the findings: the norm of the home's country as errors (NF C 15-100 in France, RGIE in Belgium, VDE 0100 / DIN 18015 in Germany; illustrative where marked unverified) and DHC's house rules (its practice, versioned: spare modules, a surge protector per board, circuits per RCD and per board, lighting on more than one RCD) as warnings with the practice version. Use it before changing a board: it gives each item's id.",
     inputSchema: obj({ home: HOME, version: VERSION }, ["home"]),
     annotations: READ,
     async run(a, port) {
@@ -573,7 +573,7 @@ export const TOOLS: Tool[] = [
   {
     name: "board_types",
     title: "What a board may hold, and its templates",
-    description: "The circuit types, board devices, RCD types and sensitivities, meter cabinet fields and catalogue classes change_board takes, and the board templates of the home's norm edition (T1–T6 in France, DIN 18015 equipment levels in Germany, RGIE in Belgium) for apply_template.",
+    description: "The circuit types, board devices, RCD types and sensitivities, meter cabinet fields and catalogue classes change_board takes, and the board templates of the home's norm edition (T1–T6 in France, DIN 18015 equipment levels in Germany, RGIE in Belgium) for apply_template. A template in a DHC template pack names its pack and is locked for whoever is not in DHC Professional.",
     inputSchema: obj({ home: HOME }, ["home"]),
     annotations: READ,
     async run(a, port) {
@@ -632,7 +632,7 @@ export const TOOLS: Tool[] = [
   {
     name: "bom",
     title: "Bill of materials",
-    description: "A bill of materials for the home's boards: each enclosure and item with an article on offer in the home's country, from the sellers named (all when none), keeping a board on one mounting system. An article already assigned is kept when it fits; what finds none is listed with why.",
+    description: "A bill of materials for the home's boards: each enclosure and item with an article on offer in the home's country, from the sellers named (all when none), keeping a board on one mounting system. DHC's preferred articles are chosen first. An article already assigned is kept when it fits; one not sold in the country is replaced by an equivalent of DHC's practice when there is one (equivalentOf names it); what finds none is listed with why.",
     inputSchema: obj({ home: HOME, version: VERSION, sellers: { type: "array", items: { type: "string" } } }, ["home"]),
     annotations: READ,
     async run(a, port) {

@@ -11,6 +11,7 @@
 import { FAMILY_CLASS, FAMILIES, RANGES } from "../market-shared/market.generated";
 import type { Article } from "../market-shared/articles";
 import type { Board, Boards, Item } from "./board";
+import { PRACTICE } from "./practice.generated";
 
 const DHC = "https://digitalhome.cloud/ontology#";
 const local = (iri: string) => iri.replace(/^.*[#/]/, "");
@@ -110,35 +111,54 @@ export interface Line {
   article?: { seller: string; reference: string; label: string; unverified?: boolean };
   /** Why there is none, or why the one assigned does not do. */
   problem?: string; alternatives?: number;
+  /** The assigned article this one stands in for (DHC's equivalences), e.g. "hager/MFN716" not sold in the country. */
+  equivalentOf?: string;
+  /** Chosen as DHC's preferred article. */
+  preferred?: boolean;
 }
+/** What the BOM takes from DHC's practice: equivalent articles and preferred ones, as "seller/reference". */
+export interface BomPractice { equivalent: Record<string, string[]>; preferred: string[] }
+const keyOf = (o: { seller: string; reference: string }) => `${o.seller}/${o.reference}`;
 
 /**
  * A bill of materials for the home's boards: each enclosure and item with its
  * article. An article assigned to an item is kept when it is on offer in the
- * country and fits; otherwise the best match of the sellers asked for. On one
- * board, the mounting system of its first article is preferred for the rest.
+ * country and fits; when it is not sold there, an equivalent of DHC's practice
+ * that is sold and fits stands in for it. Otherwise the best match of the
+ * sellers asked for: on one board the mounting system of its first article,
+ * then DHC's preferred articles.
  */
-export function bom(b: Boards, offers: Offer[], country: string, sellers?: string[]): { lines: Line[]; unmatched: number } {
+export function bom(b: Boards, offers: Offer[], country: string, sellers?: string[], practice: BomPractice = PRACTICE): { lines: Line[]; unmatched: number } {
+  const preferred = new Set(practice.preferred);
   const pool = offers.filter((o) => availableIn(o, country) && (!sellers?.length || sellers.includes(o.seller)));
   const lines: Line[] = [];
   const phaseOf = new Map(b.circuits.map((c) => [c.id, c.phase]));
   for (const board of b.boards) {
     let system: string | undefined;
-    const pick = (n: Need | null, assigned?: { seller: string; reference: string }): Pick<Line, "article" | "problem" | "alternatives"> => {
+    const pick = (n: Need | null, assigned?: { seller: string; reference: string }): Pick<Line, "article" | "problem" | "alternatives" | "equivalentOf" | "preferred"> => {
       if (!n) return { problem: "not a catalogue item" };
       if (assigned) {
         const o = offers.find((x) => x.seller === assigned.seller && x.reference === assigned.reference);
         if (!o) return { problem: `${assigned.seller} ${assigned.reference} is no article on offer` };
-        if (!availableIn(o, country)) return { problem: `${o.reference} is not sold in ${country}` };
+        if (!availableIn(o, country)) {
+          const stand = (practice.equivalent[keyOf(o)] ?? []).map((k) => offers.find((x) => keyOf(x) === k))
+            .find((x): x is Offer => Boolean(x && availableIn(x, country) && matches(x, n)));
+          if (!stand) return { problem: `${o.reference} is not sold in ${country}` };
+          system ??= stand.mountsOn;
+          return { article: { seller: stand.seller, reference: stand.reference, label: stand.label, ...(stand.unverified ? { unverified: true } : {}) }, equivalentOf: keyOf(o) };
+        }
         if (!matches(o, n)) return { problem: `${o.reference} does not fit (${o.cls}${o.rating ? ` ${o.rating} A` : ""})` };
         system ??= o.mountsOn;
         return { article: { seller: o.seller, reference: o.reference, label: o.label, ...(o.unverified ? { unverified: true } : {}) } };
       }
       const all = search(pool, country, n, 200);
       if (!all.length) return { problem: "no article on offer" };
-      const best = all.find((o) => system && o.mountsOn === system) ?? all[0];
+      const inSystem = system ? all.filter((o) => o.mountsOn === system) : all;
+      const from = inSystem.length ? inSystem : all;
+      const best = from.find((o) => preferred.has(keyOf(o))) ?? from[0];
       system ??= best.mountsOn;
-      return { article: { seller: best.seller, reference: best.reference, label: best.label, ...(best.unverified ? { unverified: true } : {}) }, alternatives: all.length - 1 };
+      return { article: { seller: best.seller, reference: best.reference, label: best.label, ...(best.unverified ? { unverified: true } : {}) },
+        alternatives: all.length - 1, ...(preferred.has(keyOf(best)) ? { preferred: true } : {}) };
     };
     // the items first, so the enclosure follows their mounting system
     const items: Line[] = board.items.filter((i) => i.modules > 0 || i.kind === "main_breaker").map((it) => {

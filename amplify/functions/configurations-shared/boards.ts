@@ -17,6 +17,7 @@ import { normFindings } from "../templates-shared/validate";
 import { store as templates } from "../templates-shared/store";
 import { listSellers, readGraph } from "../market-shared/store";
 import { articles, parse } from "../market-shared/articles";
+import { PACK_SELLER, packOf, packRefusal, packsOf, type Pack } from "../board-shared/packs";
 
 type Args = Record<string, unknown>;
 type Lang = "en" | "de" | "fr";
@@ -36,13 +37,21 @@ export const BOARD_TYPES = {
     "moveCircuit", "place", "remove", "assignArticle", "fromTemplate", "layout"],
 };
 
+/** A template's pack (ADR 0028): its name, its preferred seller, and whether this person may build from it. */
+const packFields = (packs: Pack[], template: string, groups: string[]) => {
+  const p = packOf(packs, template);
+  return p ? { pack: { reference: p.reference, label: p.label, preferredSeller: p.preferredSeller ?? null, practiceVersion: p.practiceVersion ?? null },
+    locked: Boolean(packRefusal(packs, template, groups)) } : {};
+};
+
 /** The board templates of the home's edition (ADR 0017), to start a board from. */
-export async function templatesFor(country: string, lang: Lang) {
+export async function templatesFor(country: string, lang: Lang, groups: string[] = []) {
   const edition = editionFor(country);
   if (!edition) return { edition: null, templates: [] };
   const row = await templates().get(edition);
   if (!row) return { edition, templates: [] };
   const g = new N3.Store(new N3.Parser().parse(await templates().read(row)));
+  const packs = await allPacks();
   const DHT = "https://digitalhome.cloud/templates#";
   const one = (s: string, p: string) => g.getObjects(s, p, null)[0]?.value;
   const tail = (iri: string) => iri.replace(/^.*[#/]/, "");
@@ -53,7 +62,8 @@ export async function templatesFor(country: string, lang: Lang) {
   const list = g.getSubjects("http://www.w3.org/1999/02/22-rdf-syntax-ns#type", DHT + "BoardTemplate", null).map((t) => t.value)
     .sort((x, y) => Number(one(x, DHT + "position") ?? 0) - Number(one(y, DHT + "position") ?? 0))
     .map((t) => ({
-      id: tail(t), label: label(t), dwelling: one(t, DHT + "dwelling") ?? null,
+      id: tail(t), iri: t, label: label(t), dwelling: one(t, DHT + "dwelling") ?? null,
+      ...packFields(packs, t, groups),
       equipmentLevel: one(t, DHT + "equipmentLevel") ? tail(one(t, DHT + "equipmentLevel")!) : null,
       electricHeating: one(t, DHT + "electricHeating") === "true", verified: one(t, DHT + "verified") === "true",
       rows: Number(one(t, DHT + "rows") ?? 0), modulesPerRow: Number(one(t, DHT + "modulesPerRow") ?? 0),
@@ -78,29 +88,41 @@ export async function findings(ttl: string, country: string, lang: Lang): Promis
 }
 
 /** The boards of a version or option (the live one when no id), with their findings. */
-export async function boards(home: string, smartHomeId: string | undefined, a: Args) {
+export async function boards(home: string, smartHomeId: string | undefined, a: Args, groups: string[] = []) {
   const g = await graphOf(home, a.id);
   const country = countryOf(smartHomeId);
   return {
     id: g.id, kind: g.kind, version: g.version, country, edition: editionFor(country) ?? null,
     ...readBoards(g.ttl), findings: await findings(g.ttl, country, langOf(a.lang)),
-    ...(a.types ? { types: { ...BOARD_TYPES, ...(await templatesFor(country, langOf(a.lang))) } } : {}),
+    ...(a.types ? { types: { ...BOARD_TYPES, ...(await templatesFor(country, langOf(a.lang), groups)) } } : {}),
   };
 }
 
 /* ------------------------------------------------------------- the catalogue -- */
 
-let cache: { at: number; offers: Offer[] } | null = null;
+let cache: { at: number; offers: Offer[]; packs: Pack[] } | null = null;
 /** Every seller's electrical articles as offers, kept a minute (a save elsewhere shows within it). */
 export async function allOffers(): Promise<Offer[]> {
-  if (cache && Date.now() - cache.at < 60_000) return cache.offers;
-  const out: Offer[] = [];
+  return (await market()).offers;
+}
+/** The template packs the platform seller offers. */
+export async function allPacks(): Promise<Pack[]> {
+  return (await market()).packs;
+}
+async function market() {
+  if (cache && Date.now() - cache.at < 60_000) return cache;
+  const offers: Offer[] = [];
+  let packs: Pack[] = [];
   for (const s of await listSellers()) {
     if (!s.version) continue;
-    try { out.push(...offersOf(s.id, articles(parse(await readGraph(s))))); } catch { /* a seller whose graph can't be read offers nothing */ }
+    try {
+      const ttl = await readGraph(s);
+      offers.push(...offersOf(s.id, articles(parse(ttl))));
+      if (s.id === PACK_SELLER) packs = packsOf(ttl);
+    } catch { /* a seller whose graph can't be read offers nothing */ }
   }
-  cache = { at: Date.now(), offers: out };
-  return out;
+  cache = { at: Date.now(), offers, packs };
+  return cache;
 }
 
 const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : v === undefined || v === null || v === "" ? undefined : [String(v)]);
@@ -135,13 +157,26 @@ export async function boardBom(home: string, smartHomeId: string | undefined, a:
  * { op: "layout", boards? } places every unplaced item; assignArticle is
  * checked against the catalogue (on offer in the home's country, and fitting).
  */
-export async function changeBoards(home: string, smartHomeId: string | undefined, a: Args, by: string) {
+export async function changeBoards(home: string, smartHomeId: string | undefined, a: Args, by: string, groups: string[] = []) {
   const c = store();
   const country = countryOf(smartHomeId);
   const lang = langOf(a.lang);
   let ops: Array<Op | { op: "fromTemplate"; template: string; edition?: string; board?: string; room?: string } | { op: "layout"; boards?: string[] }>;
   try { ops = (typeof a.ops === "string" ? JSON.parse(a.ops) : a.ops) as typeof ops; } catch { throw new BadRequest("ops is a list of changes"); }
   if (!Array.isArray(ops) || !ops.length) throw new BadRequest("ops is a list of changes");
+  const templateIri = (op: { template: string; edition?: string }) => {
+    const edition = String(op.edition ?? editionFor(country) ?? "");
+    return /^https?:/.test(op.template) ? op.template : `https://digitalhome.cloud/id/templates/${edition}/${op.template}`;
+  };
+  // a pack's templates are for its group (ADR 0028): refused before anything is made
+  if (ops.some((o) => o?.op === "fromTemplate")) {
+    const packs = await allPacks();
+    for (const o of ops) {
+      if (o?.op !== "fromTemplate") continue;
+      const why = packRefusal(packs, templateIri(o as { template: string; edition?: string }), groups);
+      if (why) throw new BadRequest(why);
+    }
+  }
 
   let row;
   if (a.option) {
@@ -184,7 +219,7 @@ export async function changeBoards(home: string, smartHomeId: string | undefined
       const tRow = await templates().get(edition);
       if (!tRow) { problems.push(`The ${edition} templates are not written yet.`); break; }
       const tTtl = await templates().read(tRow);
-      const iri = /^https?:/.test(op.template) ? op.template : `https://digitalhome.cloud/id/templates/${edition}/${op.template}`;
+      const iri = templateIri({ ...op, edition });
       try { run = templateOps(tTtl, iri, lang, op.board, op.room); } catch (e) { problems.push((e as Error).message); break; }
       const made = readBoards(ttl).boards.map((b) => b.id);
       flush();

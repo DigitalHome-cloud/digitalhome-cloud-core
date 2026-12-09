@@ -88,3 +88,11 @@ dhp:Article dhp:articleProperty
 dhp:status a owl:DatatypeProperty ; rdfs:domain dhp:Article ; rdfs:range xsd:string ;
     rdfs:label "status"@en , "Status"@de , "statut"@fr ;
     rdfs:comment "Absent for an article the seller stands behind. \"unverified\": seeded from public catalogue knowledge, not yet checked against the vendor's data. \"proposed\": compiled by an assistant and waiting for a seller's editor to accept it; a bill of materials never uses a proposal."@en .
+
+# ── Template packs (darkfactory ADR 0028) ───────────────────────────────────
+#
+# The platform seller (digitalhome-cloud) sells DHC's verified board templates
+# of a country as an article typed dhe:TemplatePack (schema/practice/
+# practice.ttl), with dhe:packTemplate, dhe:packCountry, dhe:preferredSeller
+# and dhe:practiceVersion. Who may build from a pack's templates is a Cognito
+# group (board-shared/packs.ts); prices stay off the graph.
