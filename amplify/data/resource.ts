@@ -5,6 +5,7 @@ import { edgeDeviceApproval } from "../functions/edgeDeviceApproval/resource";
 import { adminDebug } from "../functions/adminDebug/resource";
 import { market } from "../functions/market/resource";
 import { templates } from "../functions/templates/resource";
+import { terms } from "../functions/terms/resource";
 import { configurations } from "../functions/configurations/resource";
 import { homeVault } from "../functions/homeVault/resource";
 import { inventory } from "../functions/inventory/resource";
@@ -562,6 +563,23 @@ const schema = a.schema({
     .returns(a.boolean())
     .handler(a.handler.function(market))
     .authorization((allow) => [allow.group("dhc-admins")]),
+
+  // ─── proposals of new T-Box terms (the terms Lambda; ADR 0026) ──────────
+  // Checked and kept under ontology/proposals/; never written into the
+  // T-Box. The Lambda decides who: modelers, professional plans and admins
+  // propose (also from claude.ai); each sees their own, admins and modelers all.
+  proposeTerms: a
+    .mutation()
+    .arguments({ turtle: a.string().required(), why: a.string().required() })
+    .returns(a.json())
+    .handler(a.handler.function(terms))
+    .authorization((allow) => [allow.authenticated()]),
+
+  termProposals: a
+    .query()
+    .returns(a.json())
+    .handler(a.handler.function(terms))
+    .authorization((allow) => [allow.authenticated()]),
 
   // ─── board templates (backed by the templates Lambda; ADR-0017) ─────────
   // One template graph per norm edition (Turtle in S3, a version in

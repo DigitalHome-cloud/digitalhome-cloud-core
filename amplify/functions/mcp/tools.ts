@@ -64,6 +64,8 @@ const Q = {
   saveOption: `mutation S($homeId: String!, $option: String!, $baseVersion: Int!, $key: String) { saveHomeConfigOption(homeId: $homeId, option: $option, baseVersion: $baseVersion, key: $key) { status key url version triples currentVersion problems } }`,
   promote: `mutation P($homeId: String!, $option: String!) { promoteHomeConfigOption(homeId: $homeId, option: $option) { status id version summary live problems } }`,
   spaces: `query SP($homeId: String!, $id: String) { homeSpaces(homeId: $homeId, id: $id) }`,
+  proposeTerms: `mutation PT($turtle: String!, $why: String!) { proposeTerms(turtle: $turtle, why: $why) }`,
+  termProposals: `query TP { termProposals }`,
   changeSpaces: `mutation CS($homeId: String!, $option: String, $ops: AWSJSON!, $label: String) { changeHomeSpaces(homeId: $homeId, option: $option, ops: $ops, label: $label) }`,
 };
 
@@ -513,6 +515,32 @@ export const TOOLS: Tool[] = [
       const h = await homeOf(port, a.home);
       if (!Array.isArray(a.changes) || !a.changes.length) throw new Error("changes is a list of changes.");
       return changeSpacesOf(port, h.homeId, a.option, a.changes as Op[], a.label);
+    },
+  },
+  {
+    name: "propose_terms",
+    title: "Propose new terms for the ontology",
+    description: "CHANGES the list of proposals to the ontology, never the ontology itself: sends a PROPOSAL of new dhc: terms (classes, properties, individuals) to the people who keep it, who add them after review. Use it only when the ontology lacks a term the person needs (look first with concept). The Turtle declares new dhc: terms only, each with an rdf:type, an English rdfs:label (German and French labels welcome), a class with rdfs:subClassOf an existing class, a property with rdfs:range. Show the person the terms and why, and send only after their yes. For modelers, professional plans and admins.",
+    inputSchema: obj({
+      turtle: { type: "string", description: "Turtle with @prefix lines (dhc: <https://digitalhome.cloud/ontology#>, rdfs:, owl:, xsd:, rec: …), about new dhc: terms only." },
+      why: { type: "string", description: "What the person needs these terms for, in a few sentences." },
+    }, ["turtle", "why"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run(a, port) {
+      const r = unwrap((await port.gql<{ proposeTerms: unknown }>(Q.proposeTerms, { turtle: str(a.turtle, "The Turtle"), why: str(a.why, "Why") })).proposeTerms) as
+        { status: string; problems?: string[]; proposal?: { id: string; terms: unknown[] } };
+      if (r.status !== "ok") return { status: r.status, problems: r.problems, next: "Fix the Turtle and propose again." };
+      return { status: "ok", proposal: r.proposal, next: "The ontology's keepers review it; nothing is usable until they add it. term_proposals shows where it stands." };
+    },
+  },
+  {
+    name: "term_proposals",
+    title: "Proposals of new terms",
+    description: "The proposals of new ontology terms this person sent (all of them for admins and modelers), newest first, with their status: open, pulled (being added) or declined.",
+    inputSchema: obj({}),
+    annotations: READ,
+    async run(_a, port) {
+      return { proposals: unwrap((await port.gql<{ termProposals: unknown }>(Q.termProposals)).termProposals) };
     },
   },
   {

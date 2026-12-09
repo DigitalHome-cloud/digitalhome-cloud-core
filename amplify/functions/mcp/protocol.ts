@@ -150,6 +150,9 @@ export const INSTRUCTIONS =
   "Spaces (buildings, outdoor areas, levels, rooms): read them with spaces, ask spatial_types what may " +
   "go where, and change them with add_space, change_space, remove_space or change_spaces (a whole house " +
   "at once). These follow the ontology's rules; never write rooms as Turtle with save_option.\n\n" +
+  "The ontology: when the person needs a term it lacks (look with concept first), draft the new terms " +
+  "as Turtle and, after their yes, send them with propose_terms. That is a proposal to the people who " +
+  "keep the ontology, not a change: never use a proposed term in a configuration until it is added.\n\n" +
   'When the person writes "dhc hello": call hello and greet them by their first name, then say in one ' +
   'sentence what you can do with their homes. When they write "dhc setup": call setup and walk ' +
   "through its steps one at a time.\n\n" +

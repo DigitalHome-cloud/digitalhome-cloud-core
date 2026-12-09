@@ -44,6 +44,7 @@ import { edgeHomes } from "./functions/edgeHomes/resource";
 import { edgeMarket } from "./functions/edgeMarket/resource";
 import { market } from "./functions/market/resource";
 import { templates } from "./functions/templates/resource";
+import { terms } from "./functions/terms/resource";
 import { edgeTemplates } from "./functions/edgeTemplates/resource";
 import { configurations } from "./functions/configurations/resource";
 import { edgeConfigurations } from "./functions/edgeConfigurations/resource";
@@ -81,6 +82,7 @@ const backend = defineBackend({
   edgeMarket,
   market,
   templates,
+  terms,
   edgeTemplates,
   configurations,
   edgeConfigurations,
@@ -588,6 +590,21 @@ templatesFn.addToRolePolicy(new PolicyStatement({
 backend.templates.addEnvironment("NORM_TEMPLATES_TABLE_NAME", normTemplatesTable.tableName);
 backend.templates.addEnvironment("STORAGE_BUCKET_NAME", bucket.bucketName);
 backend.templates.addEnvironment("USER_POOL_ID", backend.auth.resources.userPool.userPoolId);
+// ─── Proposals of new T-Box terms (ADR 0026) ───────────────────────────────
+// ontology/proposals/<id>.ttl + .json, written once (If-None-Match), listed.
+const termsFn = backend.terms.resources.lambda;
+termsFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["s3:GetObject", "s3:PutObject"],
+  resources: [`${bucket.bucketArn}/ontology/proposals/*`],
+}));
+termsFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["s3:ListBucket"],
+  resources: [bucket.bucketArn],
+  conditions: { StringLike: { "s3:prefix": ["ontology/proposals/*"] } },
+}));
+backend.terms.addEnvironment("STORAGE_BUCKET_NAME", bucket.bucketName);
 // edgeTemplates: verify the token, read the rows, sign GETs of the graphs.
 edgeTemplatesFn.addToRolePolicy(new PolicyStatement({
   effect: Effect.ALLOW,
@@ -1208,7 +1225,7 @@ backend.mcp.resources.cfnResources.cfnFunction.reservedConcurrentExecutions = 10
 // organisations allow a chat only what the tools do; the resolvers no tool
 // uses refuse claude.ai's token outright. Each looks the token's client up.
 for (const fn of [
-  backend.configurations, backend.inventory, backend.organisations, backend.market, backend.templates,
+  backend.configurations, backend.inventory, backend.organisations, backend.market, backend.templates, backend.terms,
   backend.homeVault, backend.createDigitalHome, backend.edgeDeviceApproval, backend.adminDebug, backend.dhcDesignStorageProxy,
   backend.labels,
 ]) {

@@ -152,6 +152,11 @@ function fakePort(groups = []) {
       if (query.includes("saveHomeConfigOption(")) {
         return { saveHomeConfigOption: variables.key ? { status: "ok", version: 2, triples: 20 } : { status: "ready", key: "k", url: "https://bucket.s3.eu-central-1.amazonaws.com/s" } };
       }
+      if (query.includes("proposeTerms(")) {
+        const { checkProposal } = await import("../../amplify/functions/terms-shared/terms.ts");
+        const c = checkProposal(variables.turtle);
+        return { proposeTerms: JSON.parse(enc(c.ok ? { status: "ok", proposal: { id: "tp-20261209-0a1b2c3d", terms: c.terms, why: variables.why } } : { status: "invalid", problems: c.problems })) };
+      }
       if (query.includes("promoteHomeConfigOption(")) return { promoteHomeConfigOption: { status: "ok", version: "0003-0000" } };
       // the configurations function's spaces, on the fake twin (ADR 0025)
       if (query.includes("homeSpaces(")) {
@@ -177,7 +182,7 @@ describe("tools", () => {
   it("lists every tool with a closed schema, and marks the changes", () => {
     for (const t of toolList()) expect(t.inputSchema.additionalProperties).toBe(false);
     const writes = TOOLS.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort();
-    expect(writes).toEqual(["add_device", "add_space", "change_space", "change_spaces", "link_devices", "promote_option", "put_in", "remove_space", "save_option", "take_out"]);
+    expect(writes).toEqual(["add_device", "add_space", "change_space", "change_spaces", "link_devices", "promote_option", "propose_terms", "put_in", "remove_space", "save_option", "take_out"]);
     for (const t of TOOLS.filter((x) => !x.annotations.readOnlyHint)) expect(t.description).toMatch(/^CHANGES/);
   });
   it("finds a home by SmartHome ID and summarises its twin", async () => {
@@ -205,6 +210,19 @@ describe("tools", () => {
     expect(port.puts).toEqual([TTL.trim()]);
     expect(port.calls.some((c) => c.query.includes("promoteHomeConfigOption"))).toBe(false);
     expect((await call("save_option", { home: "h-example01", turtle: "this is not turtle {" })).error).toBeTruthy();
+  });
+  it("proposes new ontology terms, and says nothing changed yet", async () => {
+    const port = fakePort(["dhc-professional"]);
+    const ttl = `@prefix dhc: <https://digitalhome.cloud/ontology#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+dhc:HeatPumpCircuitX a owl:Class ; rdfs:label "Heat pump circuit"@en ; rdfs:subClassOf dhc:Circuit .`;
+    const ok = (await call("propose_terms", { turtle: ttl, why: "A home with a heat pump needs its own circuit kind." }, port)).out;
+    expect(ok).toMatchObject({ status: "ok", proposal: { id: "tp-20261209-0a1b2c3d", terms: [{ term: "dhc:HeatPumpCircuitX", kind: "class" }] } });
+    expect(ok.next).toMatch(/nothing is usable until/);
+    const bad = (await call("propose_terms", { turtle: ttl.replace("HeatPumpCircuitX", "Circuit"), why: "x" }, port)).out;
+    expect(bad.status).toBe("invalid");
+    expect(bad.problems.join(" ")).toMatch(/already in the T-Box/);
+    expect(INSTRUCTIONS).toMatch(/propose_terms/);
   });
   it("builds spaces by the ontology's rules, by name, into an option", async () => {
     const port = fakePort();
