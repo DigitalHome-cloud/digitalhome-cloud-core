@@ -21,7 +21,13 @@ export const LISTS = ["capability", "usableIn", "approvedFor", "conformsTo", "co
 const NUMBERS = new Set(["voltageV", "currentA", "powerW"]);
 
 export type Article = { reference: string } & Partial<Record<(typeof SINGLE)[number], string | number>>
-  & Partial<Record<(typeof LISTS)[number], string[]>>;
+  & Partial<Record<(typeof LISTS)[number], string[]>> & { catalogue?: Catalogue };
+/**
+ * An article's catalogue facts (ADR 0026), for reading: its vendor family and
+ * its dhc: values, by local name ("poles": ["1P+N"], "availableIn":
+ * ["Country_FR"]). Not edited through applyEdit, which keeps them as they are.
+ */
+export interface Catalogue { family?: string; values: Record<string, Array<string | number>> }
 
 const pred = (k: string) => (k === "label" ? LABEL : DHP + k);
 const keyOf = (iri: string) => (iri === LABEL ? "label" : iri.startsWith(DHP) ? iri.slice(DHP.length) : null);
@@ -57,6 +63,19 @@ export function toArticle(quads: N3.Quad[]): Article | null {
     else if ((SINGLE as readonly string[]).includes(k)) a[k] = a[k] === undefined ? v : a[k];
   }
   for (const k of LISTS) if (Array.isArray(a[k])) (a[k] as string[]).sort();
+  const cat = quads.filter(isCatalogueFact);
+  if (cat.length) {
+    const c: Catalogue = { values: {} };
+    for (const q of cat) {
+      if (q.predicate.value === RDF_TYPE) { c.family ??= q.object.value; continue; }
+      const k = q.predicate.value.slice(NORM.length);
+      const lit = q.object.termType === "Literal" ? (q.object as N3.Literal) : null;
+      const num = lit && /#(decimal|integer|double)$/.test(lit.datatype.value);
+      (c.values[k] ??= []).push(num ? Number(lit!.value) : q.object.termType === "NamedNode" ? q.object.value.replace(/^.*[#/]/, "") : q.object.value);
+    }
+    for (const v of Object.values(c.values)) v.sort();
+    a.catalogue = c;
+  }
   return a as Article;
 }
 

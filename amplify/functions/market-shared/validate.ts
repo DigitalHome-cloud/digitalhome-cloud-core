@@ -4,7 +4,7 @@
 import N3 from "n3";
 import rdf from "@zazuko/env-node";
 import SHACLValidator from "rdf-validate-shacl";
-import { SHAPES } from "./market.generated";
+import { SHAPES, FAMILIES, RANGES } from "./market.generated";
 import { MAX_GRAPH_BYTES, articlePrefix } from "./rules";
 
 export interface Verdict { ok: boolean; problems: string[]; triples: number; articles: number }
@@ -30,7 +30,9 @@ export async function validateListing(ttl: string, seller: string): Promise<Verd
   const typed = new Set(quads.filter((q) => q.predicate.value === RDF_TYPE && q.object.value === ARTICLE).map((q) => q.subject.value));
   const untyped = [...subjects].find((s) => !typed.has(s));
   if (untyped) problems.push(`${untyped} is not a dhp:Article`);
-  // Other types (a vendor family class of schema/vendors) are the shapes' to check.
+  // Other types (a vendor family class of schema/vendors) are the shapes' to
+  // check; how a family's article relates to its range is checked here.
+  problems.push(...rangeProblems(quads, prefix));
   if (problems.length) return bad(problems, quads.length);
 
   shapes ??= (() => { const d = rdf.dataset(); d.addAll(new N3.Parser().parse(SHAPES)); return d; })();
@@ -45,4 +47,36 @@ export async function validateListing(ttl: string, seller: string): Promise<Verd
     return r.path?.value ? `${where}: ${what} (${short(r.path.value)})` : `${where}: ${what}`;
   }))] as string[];
   return { ok: report.conforms, problems: found.slice(0, 50), triples: quads.length, articles: typed.size };
+}
+
+const DHC = "https://digitalhome.cloud/ontology#";
+const name = (iri: string) => iri.replace(/^.*[#/]/, "");
+const KNOWN = new Set(Object.values(RANGES).flatMap((r) => r.countries));
+
+/**
+ * An article of a vendor family (ADR 0026): one family at most, in its
+ * family's range, sold only where that range is sold (an article may narrow
+ * the range's countries, never widen them), and mounted on the range's system.
+ */
+export function rangeProblems(quads: N3.Quad[], prefix = ""): string[] {
+  const problems: string[] = [];
+  const by = new Map<string, N3.Quad[]>();
+  for (const q of quads) (by.get(q.subject.value) ?? by.set(q.subject.value, []).get(q.subject.value)!).push(q);
+  for (const [s, qs] of by) {
+    const where = s.slice(prefix.length);
+    const of = (p: string) => qs.filter((q) => q.predicate.value === p).map((q) => q.object.value);
+    const families = of(RDF_TYPE).filter((t) => FAMILIES[t]);
+    if (families.length > 1) { problems.push(`${where}: one vendor family at most, not ${families.map(name).join(" and ")}`); continue; }
+    if (!families.length) continue;
+    const range = FAMILIES[families[0]];
+    const stated = of(DHC + "inRange");
+    if (stated.some((r) => r !== range)) problems.push(`${where}: a ${name(families[0])} is in ${name(range)}, not ${stated.filter((r) => r !== range).map(name).join(", ")}`);
+    const r = RANGES[range];
+    // a country no range knows is the shapes' to refuse, with their message
+    const outside = of(DHC + "availableIn").filter((c) => KNOWN.has(c) && !r.countries.includes(c));
+    if (outside.length) problems.push(`${where}: ${name(range)} is not sold in ${outside.map(name).join(", ")} (only ${r.countries.map(name).join(", ")})`);
+    const foreign = r.mountsOn.length ? of(DHC + "mountsOn").filter((m) => !r.mountsOn.includes(m)) : [];
+    if (foreign.length) problems.push(`${where}: ${name(range)} mounts on ${r.mountsOn.map(name).join(", ")}, not ${foreign.map(name).join(", ")}`);
+  }
+  return problems;
 }

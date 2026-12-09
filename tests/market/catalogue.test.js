@@ -253,3 +253,46 @@ describe("catalogue: editing an article in the Portal keeps its catalogue facts"
 it("ships the seeds in the repo, not the vendor's own data (no EAN, image or datasheet)", () => {
   for (const s of SEEDS) expect(fs.readFileSync(`${repoRoot}/schema/market/seed/${s}.ttl`, "utf8")).not.toMatch(/dhp:(ean|image|datasheet)/);
 });
+
+describe("catalogue: an article stays within its family's range", async () => {
+  const { FAMILIES, RANGES } = await import("../../amplify/functions/market-shared/market.generated.ts");
+  const { ranges } = await import("../../scripts/catalogue-shapes.mjs");
+  const { articles, parse: parseTtl } = await import("../../amplify/functions/market-shared/articles.ts");
+  const HEAD = `@prefix dhc: <https://digitalhome.cloud/ontology#> .
+@prefix dhp: <https://digitalhome.cloud/pro#> .
+@prefix hager: <https://digitalhome.cloud/vendor/hager#> .
+@prefix a: <https://digitalhome.cloud/id/market/hager/> .
+`;
+  const FR = `a:F1 a dhp:Article , hager:ResidentialFR_MiniatureCircuitBreaker ; dhp:reference "F1" ;
+  dhc:poles "1P+N" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "C" ; dhc:moduleWidth 1.0 .
+`;
+  const problems = async (from, to) => (await validateListing(HEAD + FR.replace(from, to), "hager")).problems.join(" ");
+
+  it("carries each family's range and each range's countries (run scripts/sync-market-shapes.mjs)", () => {
+    const now = ranges();
+    expect(FAMILIES).toEqual(now.families);
+    expect(RANGES).toEqual(now.ranges);
+    expect(FAMILIES[`${VENDOR}hager#ResidentialFR_MiniatureCircuitBreaker`]).toBe(`${VENDOR}hager#Range_ResidentialFR`);
+  });
+  it("accepts an article that keeps to its range, or narrows its countries", async () => {
+    expect(await problems("", "")).toBe("");
+    expect(await problems(" .\n", " ; dhc:availableIn dhc:Country_FR .\n")).toBe("");
+  });
+  it("refuses a country the range is not sold in", async () => {
+    expect(await problems(" .\n", " ; dhc:availableIn dhc:Country_DE .\n")).toMatch(/Range_ResidentialFR is not sold in Country_DE \(only Country_FR\)/);
+  });
+  it("refuses two families, another range, and another mounting system", async () => {
+    expect(await problems("hager:ResidentialFR_MiniatureCircuitBreaker", "hager:ResidentialFR_MiniatureCircuitBreaker , hager:InstallationDE_MiniatureCircuitBreaker"))
+      .toMatch(/one vendor family at most/);
+    expect(await problems(" .\n", " ; dhc:inRange hager:Range_InstallationDE .\n")).toMatch(/is in Range_ResidentialFR, not Range_InstallationDE/);
+    expect(await problems(" .\n", " ; dhc:mountsOn hager:System_CombDE .\n")).toMatch(/mounts on System_CombFR, not System_CombDE/);
+  });
+  it("passes every seed article", async () => {
+    for (const s of SEEDS) expect((await validateListing(fs.readFileSync(`${repoRoot}/schema/market/seed/${s}.ttl`, "utf8"), s)).problems).toEqual([]);
+  });
+  it("shows an article's catalogue facts in its JSON, read-only", () => {
+    const [a] = articles(parseTtl(HEAD + FR));
+    expect(a.catalogue).toEqual({ family: `${VENDOR}hager#ResidentialFR_MiniatureCircuitBreaker`,
+      values: { moduleWidth: [1], poles: ["1P+N"], ratedCurrent: [16], tripCurve: ["C"] } });
+  });
+});

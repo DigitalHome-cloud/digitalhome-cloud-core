@@ -133,3 +133,22 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const { shapes, families } = catalogue();
   console.log(`  wrote schema/market/market.shapes.ttl (${shapes.length} article properties, ${families.length} vendor families)`);
 }
+
+/**
+ * What a seller's save is checked against beyond the shapes (validate.ts):
+ * each vendor family's range, and each range's countries and mounting
+ * systems. SHACL alone does not join an article to its family's range.
+ */
+export function ranges() {
+  const vendors = new N3.Store(vendorFiles().flatMap((f) => parse(`schema/vendors/${f}`)));
+  const objs = (s, p) => vendors.getObjects(s, p, null).map((t) => t.value).sort();
+  const out = { families: {}, ranges: {} };
+  for (const r of vendors.getSubjects(RDF + "type", DHC + "ProductRange", null).map((t) => t.value).sort())
+    out.ranges[r] = { countries: objs(r, DHC + "availableIn"), mountsOn: objs(r, DHC + "mountsOn") };
+  for (const f of catalogue().families) {
+    const r = objs(f, DHC + "inRange")[0];
+    if (!r || !out.ranges[r]) throw new Error(`${f} names no range of its vendor T-Box`);
+    out.families[f] = r;
+  }
+  return out;
+}
