@@ -289,10 +289,73 @@ brick:Space rdfs:label "Raum"@de,
         "Espace"@fr ;
     dhc:designView "spatial" .
 
+dhc:AnimalRun rdfs:label "Auslauf"@de,
+        "Enclos"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:AnimalShelter rdfs:label "Tierstall"@de,
+        "Abri pour animaux"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "rec:Building" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
 dhc:Barbecue rdfs:label "Grill"@de,
         "Barbecue"@fr ;
     dhc:blocklyDisposition "variable" ;
     dhc:designView "spatial" .
+
+dhc:Barn rdfs:label "Scheune"@de,
+        "Grange"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "rec:Building" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Carport rdfs:label "Carport"@de,
+        "Carport"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "rec:Building" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:CompostArea rdfs:label "Kompostplatz"@de,
+        "Aire de compostage"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Courtyard rdfs:label "Hof"@de,
+        "Cour"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:DetachedGarage rdfs:label "Garage (freistehend)"@de,
+        "Garage indépendant"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "rec:Building" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
 
 dhc:DetachedHouse rdfs:label "Freistehendes Haus"@de,
         "Maison isolée"@fr ;
@@ -312,10 +375,55 @@ dhc:DigitalHome rdfs:label "Digitales Zuhause"@de,
     dhc:isInstantiated true ;
     dhc:offeredInSpaces true .
 
+dhc:Driveway rdfs:label "Zufahrt"@de,
+        "Allée d'accès"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:FoodForest rdfs:label "Waldgarten"@de,
+        "Forêt comestible"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
 dhc:Garden rdfs:label "Garten"@de,
         "Jardin"@fr ;
     dhc:appMode "private" ;
     dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:GardenBed rdfs:label "Beet"@de,
+        "Planche de culture"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:GardenPath rdfs:label "Gartenweg"@de,
+        "Allée de jardin"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:GardenShed rdfs:label "Gartenhaus"@de,
+        "Abri de jardin"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "rec:Building" ;
     dhc:blocklyDisposition "block" ;
     dhc:designView "spatial" ;
     dhc:isInstantiated true ;
@@ -329,10 +437,73 @@ dhc:GrandTownhouse rdfs:label "Stadtpalais"@de,
     dhc:isInstantiated true ;
     dhc:offeredInSpaces true .
 
+dhc:Greenhouse rdfs:label "Gewächshaus"@de,
+        "Serre"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "rec:Building" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:HerbSpiral rdfs:label "Kräuterspirale"@de,
+        "Spirale aromatique"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
 dhc:Kitchen rdfs:label "Küche"@de,
         "Kitchen"@en,
         "Cuisine"@fr ;
     dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+dhc:KitchenGarden rdfs:label "Gemüsegarten"@de,
+        "Potager"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Lawn rdfs:label "Rasen"@de,
+        "Pelouse"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Meadow rdfs:label "Wiese"@de,
+        "Prairie"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Orchard rdfs:label "Obstgarten"@de,
+        "Verger"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Outbuilding rdfs:label "Nebengebäude"@de,
+        "Dépendance"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "rec:Building" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
     dhc:offeredInSpaces true .
 
 dhc:OutdoorArea rdfs:label "Außenbereich"@de,
@@ -342,8 +513,71 @@ dhc:OutdoorArea rdfs:label "Außenbereich"@de,
     dhc:isInstantiated false ;
     dhc:offeredInSpaces true .
 
+dhc:ParkingArea rdfs:label "Stellplatz"@de,
+        "Aire de stationnement"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
 dhc:Patio rdfs:label "Innenhof"@de,
         "Patio"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:PermacultureGarden rdfs:label "Permakulturgarten"@de,
+        "Jardin en permaculture"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:PlayArea rdfs:label "Spielbereich"@de,
+        "Aire de jeux"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Pond rdfs:label "Teich"@de,
+        "Mare"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:PoolArea rdfs:label "Poolbereich"@de,
+        "Espace piscine"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:PoolHouse rdfs:label "Poolhaus"@de,
+        "Pool house"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "rec:Building" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:RaisedBed rdfs:label "Hochbeet"@de,
+        "Bac surélevé"@fr ;
     dhc:appMode "private" ;
     dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
     dhc:blocklyDisposition "block" ;
@@ -362,6 +596,42 @@ dhc:RowHouse rdfs:label "Reihenhaus"@de,
 dhc:SemiDetachedHouse rdfs:label "Doppelhaushälfte"@de,
         "Maison jumelée"@fr ;
     dhc:blocklyBlockTemplate "rec:Building" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Swale rdfs:label "Versickerungsmulde"@de,
+        "Baissière"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:SwimmingPool rdfs:label "Schwimmbecken"@de,
+        "Piscine"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:WaterBody rdfs:label "Gewässer"@de,
+        "Plan d'eau"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Woodland rdfs:label "Gehölz"@de,
+        "Bois"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
     dhc:blocklyDisposition "block" ;
     dhc:designView "spatial" ;
     dhc:isInstantiated true ;
@@ -394,9 +664,30 @@ dhc:hasVehicle rdfs:label "hat Fahrzeug"@de,
     dhc:designView "spatial" ;
     dhc:isInstantiated true .
 
+dhc:heated rdfs:label "Beheizt"@de,
+        "Chauffée"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyFieldType "checkbox" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true .
+
+dhc:irrigated rdfs:label "Bewässert"@de,
+        "Irrigué"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyFieldType "checkbox" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true .
+
 dhc:levelNumber rdfs:label "Geschossnummer"@de,
         "Numéro de niveau"@fr ;
     dhc:designView "spatial" .
+
+dhc:permacultureZone rdfs:label "Permakultur-Zone (0–5)"@de,
+        "Zone de permaculture (0–5)"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyFieldType "number" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true .
 
 dhc:placeId rdfs:label "Orts-ID"@de,
         "identifiant du lieu"@fr ;
@@ -422,10 +713,24 @@ dhc:planPosition rdfs:label "Position im Grundriss"@de,
         "Position sur le plan"@fr ;
     dhc:designView "spatial" .
 
+dhc:sunExposure rdfs:label "Besonnung"@de,
+        "Ensoleillement"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyFieldType "dropdown" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true .
+
 dhc:surfaceType rdfs:label "Bodenbelag"@de,
         "Type de surface"@fr ;
     dhc:appMode "private" ;
     dhc:blocklyFieldType "dropdown" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true .
+
+dhc:waterVolumeM3 rdfs:label "Wasservolumen (m³)"@de,
+        "Volume d'eau (m³)"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyFieldType "number" ;
     dhc:designView "spatial" ;
     dhc:isInstantiated true .
 

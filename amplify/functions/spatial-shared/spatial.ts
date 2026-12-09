@@ -1,6 +1,7 @@
 /**
  * A home's spaces in its configuration graph (darkfactory ADR 0025): the
- * site, its buildings and outdoor areas, their levels and the rooms on them.
+ * site, its buildings and outdoor areas (an area holding its zones), the
+ * buildings' levels and the rooms on them.
  *
  * Pure (n3 only), for the configurations function (the Portal's spaces page)
  * and the MCP's spatial tools, so a person and a chat follow the same rules,

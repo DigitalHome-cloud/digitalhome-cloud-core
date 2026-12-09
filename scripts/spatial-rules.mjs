@@ -23,7 +23,7 @@ export const KIND_ROOTS = [
   ["outdoor", REC + "OutdoorSpace"], ["room", REC + "Room"],
 ];
 /** What may be added under what. */
-export const UNDER = { site: ["building", "outdoor"], building: ["level"], level: ["room"], outdoor: [], room: [] };
+export const UNDER = { site: ["building", "outdoor"], building: ["level"], level: ["room"], outdoor: ["outdoor"], room: [] };
 /** Drawn on the plan, never typed into the form. */
 const PLAN_ONLY = new Set([DHC + "planGeometry"]);
 
@@ -64,7 +64,9 @@ export function rules() {
       .filter((p) => kind !== "site")             // the home's own facts are the Portal's, not the plan's
       .sort()
       .map((p) => ({ iri: p, type: range(store.getObjects(p, RDFS + "range", null)[0]?.value), label: labels(p), ...(PLAN_ONLY.has(p) ? { plan: true } : {}) }));
-    classes[iri] = { kind, label: labels(iri), fields };
+    // the nearest offered superclass, to group the pickers (an outbuilding's kinds, a garden's)
+    const group = chain.slice(1).find((c) => offered.includes(c));
+    classes[iri] = { kind, label: labels(iri), ...(group ? { group } : {}), fields };
   }
   return { under: UNDER, classes };
 }
@@ -75,7 +77,7 @@ export const generated = () =>
   `export type FieldType = "string" | "boolean" | "integer" | "decimal" | "json";\n` +
   `export interface Labels { en: string; de: string; fr: string }\n` +
   `export interface Field { iri: string; type: FieldType; label: Labels; plan?: true }\n` +
-  `export interface SpaceClass { kind: Kind; label: Labels; fields: Field[] }\n` +
+  `export interface SpaceClass { kind: Kind; label: Labels; group?: string; fields: Field[] }\n` +
   `export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, SpaceClass> } = ${JSON.stringify(rules(), null, 1)};\n`;
 
 if (import.meta.url === `file://${process.argv[1]}`) {

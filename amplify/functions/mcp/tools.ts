@@ -441,7 +441,7 @@ export const TOOLS: Tool[] = [
   {
     name: "spatial_types",
     title: "What may go where",
-    description: "The types of space that may be added under a space (or at the top), from the DHC ontology, with their names in English, German and French and their fields. Only these may be added: a home holds buildings and outdoor areas, a building levels, a level rooms.",
+    description: "The types of space that may be added under a space (or at the top), from the DHC ontology, with their names in English, German and French and their fields. Only these may be added: a home holds buildings (houses and outbuildings such as a garden shed, greenhouse or pool house) and outdoor areas, a building levels, a level rooms, and an outdoor area its zones (outdoor areas inside it: a permaculture garden's beds, pond and compost area, a pool area's pool).",
     inputSchema: obj({ home: HOME, version: VERSION, under: { type: "string", description: "A space's id or name; the top when left out." } }, ["home"]),
     annotations: READ,
     async run(a, port) {
@@ -454,7 +454,7 @@ export const TOOLS: Tool[] = [
   {
     name: "add_space",
     title: "Add a space",
-    description: "CHANGES a planning option, never the live configuration: adds a building or outdoor area to the home, a level to a building, or a room to a level. type is one spatial_types offers there.",
+    description: "CHANGES a planning option, never the live configuration: adds a building or outdoor area to the home, a level to a building, a room to a level, or a zone (an outdoor area) to an outdoor area. type is one spatial_types offers there.",
     inputSchema: obj({
       home: HOME, option: OPTION, parent: { type: "string", description: "The space it goes in (id or name); none only for the home's site itself." },
       type: { type: "string", description: "e.g. rec:Level, dhc:Kitchen, rec:Bedroom, dhc:Garden" }, name: { type: "string" }, fields: SPACE_FIELDS,

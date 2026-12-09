@@ -128,6 +128,38 @@ describe("spatial", () => {
     expect(find(readSpatial(gone), "room-kitchen1").openings).toHaveLength(1);
     expect(triples(gone).getQuads(r.refs.d, null, null, null)).toHaveLength(0);
   });
+  it("holds several buildings and large outdoor areas with their zones", () => {
+    const site = `${I}/site/site-aaaaaaaa`;
+    const D = "https://digitalhome.cloud/ontology#";
+    expect(RULES.under.outdoor).toEqual(["outdoor"]);
+    expect(RULES.classes[D + "Greenhouse"]).toMatchObject({ kind: "building", group: D + "Outbuilding" });
+    expect(RULES.classes[D + "PermacultureGarden"]).toMatchObject({ kind: "outdoor", group: D + "Garden" });
+    expect(RULES.classes[D + "SwimmingPool"].fields.map((f) => f.iri.split("#")[1])).toEqual(expect.arrayContaining(["heated", "waterVolumeM3", "permacultureZone"]));
+    const ttl = ok(applySpatial(TTL, [
+      { op: "add", parent: site, cls: "dhc:Greenhouse", label: "Greenhouse", ref: "gh" },
+      { op: "add", parent: site, cls: "dhc:PoolHouse", label: "Pool house" },
+      { op: "add", parent: site, cls: "dhc:PermacultureGarden", label: "Food garden", ref: "pg" },
+      { op: "geometry", iri: "$pg", points: [[0, 0], [60, 0], [60, 40], [0, 40]] },
+      { op: "add", parent: "$pg", cls: "dhc:HerbSpiral", label: "Herb spiral", fields: { "dhc:permacultureZone": 1, "dhc:sunExposure": "full sun" } },
+      { op: "add", parent: "$pg", cls: "dhc:Pond", label: "Pond", fields: { "dhc:waterVolumeM3": 12.5 }, ref: "pond" },
+      { op: "add", parent: site, cls: "dhc:PoolArea", label: "Pool area", ref: "pa" },
+      { op: "add", parent: "$pa", cls: "dhc:SwimmingPool", label: "Pool", fields: { "dhc:heated": true } },
+    ], { homeId: H }));
+    const t = readSpatial(ttl);
+    expect(t.site.children.filter((c) => c.kind === "building").map((c) => c.label)).toEqual(expect.arrayContaining(["House", "Greenhouse", "Pool house"]));
+    const garden = t.site.children.find((c) => c.label === "Food garden");
+    expect(garden.fields["dhc:floorAreaM2"]).toBe(2400);
+    expect(garden.children.map((c) => c.label).sort()).toEqual(["Herb spiral", "Pond"]);
+    // a zone may move to another area, but an area never into its own zone; a building never into an area
+    const pond = garden.children.find((c) => c.label === "Pond").iri;
+    expect(applySpatial(ttl, [{ op: "move", iri: garden.iri, parent: pond }], { homeId: H }).problems[0]).toMatch(/inside what it holds/);
+    const gh = t.site.children.find((c) => c.label === "Greenhouse").iri;
+    expect(applySpatial(ttl, [{ op: "move", iri: gh, parent: garden.iri }], { homeId: H }).problems[0]).toMatch(/can't go in/);
+    const pool = t.site.children.find((c) => c.label === "Pool area").iri;
+    expect(readSpatial(ok(applySpatial(ttl, [{ op: "move", iri: pond, parent: pool }], { homeId: H }))).site.children
+      .find((c) => c.label === "Pool area").children.map((c) => c.label).sort()).toEqual(["Pond", "Pool"]);
+  });
+
   it("starts a home from nothing", () => {
     const r = applySpatial("", [
       { op: "add", cls: "dhc:DigitalHome", label: "Home", ref: "s" },

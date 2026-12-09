@@ -3,7 +3,7 @@ export type Kind = "site" | "building" | "outdoor" | "level" | "room";
 export type FieldType = "string" | "boolean" | "integer" | "decimal" | "json";
 export interface Labels { en: string; de: string; fr: string }
 export interface Field { iri: string; type: FieldType; label: Labels; plan?: true }
-export interface SpaceClass { kind: Kind; label: Labels; fields: Field[] }
+export interface SpaceClass { kind: Kind; label: Labels; group?: string; fields: Field[] }
 export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, SpaceClass> } = {
  "under": {
   "site": [
@@ -16,10 +16,330 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
   "level": [
    "room"
   ],
-  "outdoor": [],
+  "outdoor": [
+   "outdoor"
+  ],
   "room": []
  },
  "classes": {
+  "https://digitalhome.cloud/ontology#AnimalRun": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Animal Run",
+    "de": "Auslauf",
+    "fr": "Enclos"
+   },
+   "group": "https://digitalhome.cloud/ontology#OutdoorArea",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#AnimalShelter": {
+   "kind": "building",
+   "label": {
+    "en": "Animal Shelter",
+    "de": "Tierstall",
+    "fr": "Abri pour animaux"
+   },
+   "group": "https://digitalhome.cloud/ontology#Outbuilding",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#Barn": {
+   "kind": "building",
+   "label": {
+    "en": "Barn",
+    "de": "Scheune",
+    "fr": "Grange"
+   },
+   "group": "https://digitalhome.cloud/ontology#Outbuilding",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#Carport": {
+   "kind": "building",
+   "label": {
+    "en": "Carport",
+    "de": "Carport",
+    "fr": "Carport"
+   },
+   "group": "https://digitalhome.cloud/ontology#Outbuilding",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#CompostArea": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Compost Area",
+    "de": "Kompostplatz",
+    "fr": "Aire de compostage"
+   },
+   "group": "https://digitalhome.cloud/ontology#OutdoorArea",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#Courtyard": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Courtyard",
+    "de": "Hof",
+    "fr": "Cour"
+   },
+   "group": "https://digitalhome.cloud/ontology#OutdoorArea",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#DetachedGarage": {
+   "kind": "building",
+   "label": {
+    "en": "Detached Garage",
+    "de": "Garage (freistehend)",
+    "fr": "Garage indépendant"
+   },
+   "group": "https://digitalhome.cloud/ontology#Outbuilding",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    }
+   ]
+  },
   "https://digitalhome.cloud/ontology#DetachedHouse": {
    "kind": "building",
    "label": {
@@ -58,42 +378,14 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
    },
    "fields": []
   },
-  "https://digitalhome.cloud/ontology#ElectricalTechnicalSpace": {
-   "kind": "room",
-   "label": {
-    "en": "Electrical Technical Space",
-    "de": "Elektro-Technikraum",
-    "fr": "Espace technique électrique"
-   },
-   "fields": [
-    {
-     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
-     "type": "decimal",
-     "label": {
-      "en": "Floor area (m²)",
-      "de": "Wohnfläche (m²)",
-      "fr": "Surface (m²)"
-     }
-    },
-    {
-     "iri": "https://digitalhome.cloud/ontology#planGeometry",
-     "type": "json",
-     "label": {
-      "en": "Plan geometry",
-      "de": "Grundrissgeometrie",
-      "fr": "Géométrie du plan"
-     },
-     "plan": true
-    }
-   ]
-  },
-  "https://digitalhome.cloud/ontology#Garden": {
+  "https://digitalhome.cloud/ontology#Driveway": {
    "kind": "outdoor",
    "label": {
-    "en": "Garden",
-    "de": "Garten",
-    "fr": "Jardin"
+    "en": "Driveway",
+    "de": "Zufahrt",
+    "fr": "Allée d'accès"
    },
+   "group": "https://digitalhome.cloud/ontology#OutdoorArea",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#fenced",
@@ -114,6 +406,15 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
      }
     },
     {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
      "iri": "https://digitalhome.cloud/ontology#planGeometry",
      "type": "json",
      "label": {
@@ -122,6 +423,15 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
       "fr": "Géométrie du plan"
      },
      "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
     },
     {
      "iri": "https://digitalhome.cloud/ontology#surfaceType",
@@ -134,13 +444,14 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     }
    ]
   },
-  "https://digitalhome.cloud/ontology#GrandTownhouse": {
-   "kind": "building",
+  "https://digitalhome.cloud/ontology#ElectricalTechnicalSpace": {
+   "kind": "room",
    "label": {
-    "en": "Grand Townhouse",
-    "de": "Stadtpalais",
-    "fr": "Grande maison de ville"
+    "en": "Electrical Technical Space",
+    "de": "Elektro-Technikraum",
+    "fr": "Espace technique électrique"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -163,12 +474,771 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     }
    ]
   },
+  "https://digitalhome.cloud/ontology#FoodForest": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Food Forest",
+    "de": "Waldgarten",
+    "fr": "Forêt comestible"
+   },
+   "group": "https://digitalhome.cloud/ontology#Garden",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#irrigated",
+     "type": "boolean",
+     "label": {
+      "en": "Irrigated",
+      "de": "Bewässert",
+      "fr": "Irrigué"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#Garden": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Garden",
+    "de": "Garten",
+    "fr": "Jardin"
+   },
+   "group": "https://digitalhome.cloud/ontology#OutdoorArea",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#irrigated",
+     "type": "boolean",
+     "label": {
+      "en": "Irrigated",
+      "de": "Bewässert",
+      "fr": "Irrigué"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#GardenBed": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Garden Bed",
+    "de": "Beet",
+    "fr": "Planche de culture"
+   },
+   "group": "https://digitalhome.cloud/ontology#OutdoorArea",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#GardenPath": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Garden Path",
+    "de": "Gartenweg",
+    "fr": "Allée de jardin"
+   },
+   "group": "https://digitalhome.cloud/ontology#OutdoorArea",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#GardenShed": {
+   "kind": "building",
+   "label": {
+    "en": "Garden Shed",
+    "de": "Gartenhaus",
+    "fr": "Abri de jardin"
+   },
+   "group": "https://digitalhome.cloud/ontology#Outbuilding",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#GrandTownhouse": {
+   "kind": "building",
+   "label": {
+    "en": "Grand Townhouse",
+    "de": "Stadtpalais",
+    "fr": "Grande maison de ville"
+   },
+   "group": "https://digitalhome.cloud/ontology#RowHouse",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#Greenhouse": {
+   "kind": "building",
+   "label": {
+    "en": "Greenhouse",
+    "de": "Gewächshaus",
+    "fr": "Serre"
+   },
+   "group": "https://digitalhome.cloud/ontology#Outbuilding",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#HerbSpiral": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Herb Spiral",
+    "de": "Kräuterspirale",
+    "fr": "Spirale aromatique"
+   },
+   "group": "https://digitalhome.cloud/ontology#GardenBed",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
   "https://digitalhome.cloud/ontology#Kitchen": {
    "kind": "room",
    "label": {
     "en": "Kitchen",
     "de": "Küche",
     "fr": "Cuisine"
+   },
+   "group": "https://w3id.org/rec#Room",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#KitchenGarden": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Vegetable Garden",
+    "de": "Gemüsegarten",
+    "fr": "Potager"
+   },
+   "group": "https://digitalhome.cloud/ontology#Garden",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#irrigated",
+     "type": "boolean",
+     "label": {
+      "en": "Irrigated",
+      "de": "Bewässert",
+      "fr": "Irrigué"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#Lawn": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Lawn",
+    "de": "Rasen",
+    "fr": "Pelouse"
+   },
+   "group": "https://digitalhome.cloud/ontology#Garden",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#irrigated",
+     "type": "boolean",
+     "label": {
+      "en": "Irrigated",
+      "de": "Bewässert",
+      "fr": "Irrigué"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#Meadow": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Meadow",
+    "de": "Wiese",
+    "fr": "Prairie"
+   },
+   "group": "https://digitalhome.cloud/ontology#OutdoorArea",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#Orchard": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Orchard",
+    "de": "Obstgarten",
+    "fr": "Verger"
+   },
+   "group": "https://digitalhome.cloud/ontology#Garden",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#irrigated",
+     "type": "boolean",
+     "label": {
+      "en": "Irrigated",
+      "de": "Bewässert",
+      "fr": "Irrigué"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#Outbuilding": {
+   "kind": "building",
+   "label": {
+    "en": "Outbuilding",
+    "de": "Nebengebäude",
+    "fr": "Dépendance"
    },
    "fields": [
     {
@@ -219,6 +1289,15 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
      }
     },
     {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
      "iri": "https://digitalhome.cloud/ontology#planGeometry",
      "type": "json",
      "label": {
@@ -227,6 +1306,15 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
       "fr": "Géométrie du plan"
      },
      "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
     },
     {
      "iri": "https://digitalhome.cloud/ontology#surfaceType",
@@ -239,13 +1327,14 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     }
    ]
   },
-  "https://digitalhome.cloud/ontology#Patio": {
+  "https://digitalhome.cloud/ontology#ParkingArea": {
    "kind": "outdoor",
    "label": {
-    "en": "Patio",
-    "de": "Innenhof",
-    "fr": "Patio"
+    "en": "Parking Area",
+    "de": "Stellplatz",
+    "fr": "Aire de stationnement"
    },
+   "group": "https://digitalhome.cloud/ontology#OutdoorArea",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#fenced",
@@ -266,6 +1355,15 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
      }
     },
     {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
      "iri": "https://digitalhome.cloud/ontology#planGeometry",
      "type": "json",
      "label": {
@@ -274,6 +1372,459 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
       "fr": "Géométrie du plan"
      },
      "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#Patio": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Patio",
+    "de": "Innenhof",
+    "fr": "Patio"
+   },
+   "group": "https://digitalhome.cloud/ontology#OutdoorArea",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#PermacultureGarden": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Permaculture Garden",
+    "de": "Permakulturgarten",
+    "fr": "Jardin en permaculture"
+   },
+   "group": "https://digitalhome.cloud/ontology#Garden",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#irrigated",
+     "type": "boolean",
+     "label": {
+      "en": "Irrigated",
+      "de": "Bewässert",
+      "fr": "Irrigué"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#PlayArea": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Play Area",
+    "de": "Spielbereich",
+    "fr": "Aire de jeux"
+   },
+   "group": "https://digitalhome.cloud/ontology#OutdoorArea",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#Pond": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Pond",
+    "de": "Teich",
+    "fr": "Mare"
+   },
+   "group": "https://digitalhome.cloud/ontology#WaterBody",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#waterVolumeM3",
+     "type": "decimal",
+     "label": {
+      "en": "Water volume (m³)",
+      "de": "Wasservolumen (m³)",
+      "fr": "Volume d'eau (m³)"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#PoolArea": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Pool Area",
+    "de": "Poolbereich",
+    "fr": "Espace piscine"
+   },
+   "group": "https://digitalhome.cloud/ontology#OutdoorArea",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#PoolHouse": {
+   "kind": "building",
+   "label": {
+    "en": "Pool House",
+    "de": "Poolhaus",
+    "fr": "Pool house"
+   },
+   "group": "https://digitalhome.cloud/ontology#Outbuilding",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#RaisedBed": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Raised Bed",
+    "de": "Hochbeet",
+    "fr": "Bac surélevé"
+   },
+   "group": "https://digitalhome.cloud/ontology#GardenBed",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
     },
     {
      "iri": "https://digitalhome.cloud/ontology#surfaceType",
@@ -344,6 +1895,297 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     }
    ]
   },
+  "https://digitalhome.cloud/ontology#Swale": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Swale",
+    "de": "Versickerungsmulde",
+    "fr": "Baissière"
+   },
+   "group": "https://digitalhome.cloud/ontology#OutdoorArea",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#SwimmingPool": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Swimming Pool",
+    "de": "Schwimmbecken",
+    "fr": "Piscine"
+   },
+   "group": "https://digitalhome.cloud/ontology#WaterBody",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#heated",
+     "type": "boolean",
+     "label": {
+      "en": "Heated",
+      "de": "Beheizt",
+      "fr": "Chauffée"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#waterVolumeM3",
+     "type": "decimal",
+     "label": {
+      "en": "Water volume (m³)",
+      "de": "Wasservolumen (m³)",
+      "fr": "Volume d'eau (m³)"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#WaterBody": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Water Body",
+    "de": "Gewässer",
+    "fr": "Plan d'eau"
+   },
+   "group": "https://digitalhome.cloud/ontology#OutdoorArea",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#waterVolumeM3",
+     "type": "decimal",
+     "label": {
+      "en": "Water volume (m³)",
+      "de": "Wasservolumen (m³)",
+      "fr": "Volume d'eau (m³)"
+     }
+    }
+   ]
+  },
+  "https://digitalhome.cloud/ontology#Woodland": {
+   "kind": "outdoor",
+   "label": {
+    "en": "Woodland",
+    "de": "Gehölz",
+    "fr": "Bois"
+   },
+   "group": "https://digitalhome.cloud/ontology#OutdoorArea",
+   "fields": [
+    {
+     "iri": "https://digitalhome.cloud/ontology#fenced",
+     "type": "boolean",
+     "label": {
+      "en": "Fenced",
+      "de": "Eingezäunt",
+      "fr": "Clôturé"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
+     "type": "decimal",
+     "label": {
+      "en": "Floor area (m²)",
+      "de": "Wohnfläche (m²)",
+      "fr": "Surface (m²)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#permacultureZone",
+     "type": "integer",
+     "label": {
+      "en": "Permaculture zone (0–5)",
+      "de": "Permakultur-Zone (0–5)",
+      "fr": "Zone de permaculture (0–5)"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#planGeometry",
+     "type": "json",
+     "label": {
+      "en": "Plan geometry",
+      "de": "Grundrissgeometrie",
+      "fr": "Géométrie du plan"
+     },
+     "plan": true
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#sunExposure",
+     "type": "string",
+     "label": {
+      "en": "Sun exposure",
+      "de": "Besonnung",
+      "fr": "Ensoleillement"
+     }
+    },
+    {
+     "iri": "https://digitalhome.cloud/ontology#surfaceType",
+     "type": "string",
+     "label": {
+      "en": "Surface Type",
+      "de": "Bodenbelag",
+      "fr": "Type de surface"
+     }
+    }
+   ]
+  },
   "https://w3id.org/rec#BasementLevel": {
    "kind": "level",
    "label": {
@@ -351,6 +2193,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Untergeschoss",
     "fr": "Sous-sol"
    },
+   "group": "https://w3id.org/rec#Level",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#elevationM",
@@ -398,6 +2241,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Badezimmer",
     "fr": "Salle de bain"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -427,6 +2271,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Schlafzimmer",
     "fr": "Chambre"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -456,6 +2301,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Fahrradraum",
     "fr": "Local vélos"
    },
+   "group": "https://w3id.org/rec#Garage",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -485,6 +2331,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Heimkino",
     "fr": "Home cinéma"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -514,6 +2361,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Ankleidezimmer",
     "fr": "Dressing"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -543,6 +2391,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Eingang",
     "fr": "Entrée"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -572,6 +2421,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Fitnessraum",
     "fr": "Salle de sport"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -601,6 +2451,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Garage",
     "fr": "Garage"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -630,6 +2481,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Flur",
     "fr": "Couloir"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -659,6 +2511,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Waschküche",
     "fr": "Buanderie"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -735,6 +2588,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Bibliothek",
     "fr": "Bibliothèque"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -764,6 +2618,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Wohnzimmer",
     "fr": "Séjour"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -793,6 +2648,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Arbeitszimmer",
     "fr": "Bureau"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -822,6 +2678,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Dachgeschoss",
     "fr": "Combles"
    },
+   "group": "https://w3id.org/rec#Level",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#elevationM",
@@ -898,6 +2755,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Sauna",
     "fr": "Sauna"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -927,6 +2785,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Duschbad",
     "fr": "Salle d'eau"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -956,6 +2815,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Treppenhaus",
     "fr": "Cage d'escalier"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -985,6 +2845,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Abstellraum",
     "fr": "Rangement"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -1014,6 +2875,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "WC",
     "fr": "WC"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -1043,6 +2905,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Hauswirtschaftsraum",
     "fr": "Local technique"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",
@@ -1072,6 +2935,7 @@ export const RULES: { under: Record<Kind, Kind[]>; classes: Record<string, Space
     "de": "Werkstatt",
     "fr": "Atelier"
    },
+   "group": "https://w3id.org/rec#Room",
    "fields": [
     {
      "iri": "https://digitalhome.cloud/ontology#floorAreaM2",

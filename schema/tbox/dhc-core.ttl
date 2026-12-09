@@ -173,10 +173,45 @@ dhc:validTo a owl:DatatypeProperty ;
 # VIEW: spatial
 # ════════════════════════════════════════════════════════════
 
+dhc:AnimalRun a owl:Class ;
+    rdfs:label "Animal Run"@en ;
+    rdfs:comment "A fenced outdoor area for animals, such as a chicken run."@en ;
+    rdfs:subClassOf dhc:OutdoorArea .
+
+dhc:AnimalShelter a owl:Class ;
+    rdfs:label "Animal Shelter"@en ;
+    rdfs:comment "A shelter or house for animals, such as a chicken coop or a stable."@en ;
+    rdfs:subClassOf dhc:Outbuilding .
+
 dhc:Barbecue a owl:Class ;
     rdfs:label "Barbecue"@en ;
     rdfs:comment "A fixed or built-in outdoor cooking installation."@en ;
     rdfs:subClassOf dhc:OutdoorFurniture .
+
+dhc:Barn a owl:Class ;
+    rdfs:label "Barn"@en ;
+    rdfs:comment "An agricultural building for storage, machines or animals."@en ;
+    rdfs:subClassOf dhc:Outbuilding .
+
+dhc:Carport a owl:Class ;
+    rdfs:label "Carport"@en ;
+    rdfs:comment "A roofed, open-sided shelter for vehicles."@en ;
+    rdfs:subClassOf dhc:Outbuilding .
+
+dhc:CompostArea a owl:Class ;
+    rdfs:label "Compost Area"@en ;
+    rdfs:comment "An area for compost heaps or bins."@en ;
+    rdfs:subClassOf dhc:OutdoorArea .
+
+dhc:Courtyard a owl:Class ;
+    rdfs:label "Courtyard"@en ;
+    rdfs:comment "An open area enclosed by buildings or walls."@en ;
+    rdfs:subClassOf dhc:OutdoorArea .
+
+dhc:DetachedGarage a owl:Class ;
+    rdfs:label "Detached Garage"@en ;
+    rdfs:comment "A garage standing on its own on the site."@en ;
+    rdfs:subClassOf dhc:Outbuilding .
 
 dhc:DetachedHouse a owl:Class ;
     rdfs:label "Detached House"@en ;
@@ -188,30 +223,125 @@ dhc:DigitalHome a owl:Class ;
     rdfs:comment "The tenant boundary of a smart home digital twin. A physical property (house, apartment, land with buildings) managed as a single unit with shared IoT edge, power grid, and governance. Extends rec:Site."@en ;
     rdfs:subClassOf rec:Site .
 
+dhc:Driveway a owl:Class ;
+    rdfs:label "Driveway"@en ;
+    rdfs:comment "The way from the street to the buildings, for vehicles."@en ;
+    rdfs:subClassOf dhc:OutdoorArea .
+
+dhc:FoodForest a owl:Class ;
+    rdfs:label "Food Forest"@en ;
+    rdfs:comment "A layered planting of trees, shrubs and ground cover that yields food."@en ;
+    rdfs:subClassOf dhc:Garden .
+
 dhc:Garden a owl:Class ;
     rdfs:label "Garden"@en ;
     rdfs:comment "A cultivated outdoor area for growing plants, vegetables, or ornamental landscaping."@en ;
     rdfs:subClassOf dhc:OutdoorArea .
+
+dhc:GardenBed a owl:Class ;
+    rdfs:label "Garden Bed"@en ;
+    rdfs:comment "A bed of cultivated plants within a garden."@en ;
+    rdfs:subClassOf dhc:OutdoorArea .
+
+dhc:GardenPath a owl:Class ;
+    rdfs:label "Garden Path"@en ;
+    rdfs:comment "A path through a garden or between its zones."@en ;
+    rdfs:subClassOf dhc:OutdoorArea .
+
+dhc:GardenShed a owl:Class ;
+    rdfs:label "Garden Shed"@en ;
+    rdfs:comment "A small building for garden tools, storage or a workshop."@en ;
+    rdfs:subClassOf dhc:Outbuilding .
 
 dhc:GrandTownhouse a owl:Class ;
     rdfs:label "Grand Townhouse"@en ;
     rdfs:comment "An imposing, high-standard row house typical of Brussels, often featuring an enfilade of three rooms and a grand facade."@en ;
     rdfs:subClassOf dhc:RowHouse .
 
+dhc:Greenhouse a owl:Class ;
+    rdfs:label "Greenhouse"@en ;
+    rdfs:comment "A glazed building for growing plants."@en ;
+    rdfs:subClassOf dhc:Outbuilding .
+
+dhc:HerbSpiral a owl:Class ;
+    rdfs:label "Herb Spiral"@en ;
+    rdfs:comment "A spiral-shaped raised bed for herbs, with dry and moist niches."@en ;
+    rdfs:subClassOf dhc:GardenBed .
+
 dhc:Kitchen a owl:Class ;
     rdfs:label "Kitchen"@en ;
     rdfs:comment "The room of a home where meals are prepared. REC has no home kitchen (rec:FoodHandlingRoom is a commercial one)."@en ;
     rdfs:subClassOf rec:Room .
+
+dhc:KitchenGarden a owl:Class ;
+    rdfs:label "Vegetable Garden"@en ;
+    rdfs:comment "A garden for growing vegetables and herbs."@en ;
+    rdfs:subClassOf dhc:Garden .
+
+dhc:Lawn a owl:Class ;
+    rdfs:label "Lawn"@en ;
+    rdfs:comment "An area of mown grass."@en ;
+    rdfs:subClassOf dhc:Garden .
+
+dhc:Meadow a owl:Class ;
+    rdfs:label "Meadow"@en ;
+    rdfs:comment "An area of grass and wild flowers, mown rarely."@en ;
+    rdfs:subClassOf dhc:OutdoorArea .
+
+dhc:Orchard a owl:Class ;
+    rdfs:label "Orchard"@en ;
+    rdfs:comment "An area planted with fruit trees."@en ;
+    rdfs:subClassOf dhc:Garden .
+
+dhc:Outbuilding a owl:Class ;
+    rdfs:label "Outbuilding"@en ;
+    rdfs:comment "A secondary building on the home's site, apart from the main house."@en ;
+    rdfs:subClassOf rec:Building .
 
 dhc:OutdoorArea a owl:Class ;
     rdfs:label "Outdoor Area"@en ;
     rdfs:comment "A distinct outdoor zone of a residential property. May contain equipment (lighting, irrigation, EV charger) placed via rec:locatedIn."@en ;
     rdfs:subClassOf rec:OutdoorSpace .
 
+dhc:ParkingArea a owl:Class ;
+    rdfs:label "Parking Area"@en ;
+    rdfs:comment "An open area for parking vehicles."@en ;
+    rdfs:subClassOf dhc:OutdoorArea .
+
 dhc:Patio a owl:Class ;
     rdfs:label "Patio"@en ;
     rdfs:comment "A paved outdoor seating area, often enclosed on several sides by the building."@en ;
     rdfs:subClassOf dhc:OutdoorArea .
+
+dhc:PermacultureGarden a owl:Class ;
+    rdfs:label "Permaculture Garden"@en ;
+    rdfs:comment "A garden designed by permaculture principles, divided into zones (dhc:permacultureZone) that hold beds, water and animals."@en ;
+    rdfs:subClassOf dhc:Garden .
+
+dhc:PlayArea a owl:Class ;
+    rdfs:label "Play Area"@en ;
+    rdfs:comment "An area for children's play."@en ;
+    rdfs:subClassOf dhc:OutdoorArea .
+
+dhc:Pond a owl:Class ;
+    rdfs:label "Pond"@en ;
+    rdfs:comment "A natural or garden pond."@en ;
+    rdfs:subClassOf dhc:WaterBody .
+
+dhc:PoolArea a owl:Class ;
+    rdfs:label "Pool Area"@en ;
+    rdfs:comment "The area around a swimming pool, with its deck and surroundings; holds the pool itself."@en ;
+    rdfs:subClassOf dhc:OutdoorArea .
+
+dhc:PoolHouse a owl:Class ;
+    rdfs:label "Pool House"@en ;
+    rdfs:comment "A building beside a pool for changing, showers and the pool's technical equipment."@en ;
+    rdfs:subClassOf dhc:Outbuilding .
+
+dhc:RaisedBed a owl:Class ;
+    rdfs:label "Raised Bed"@en ;
+    rdfs:comment "A garden bed raised above the ground in a frame."@en ;
+    rdfs:subClassOf dhc:GardenBed .
 
 dhc:RowHouse a owl:Class ;
     rdfs:label "Row House"@en ;
@@ -222,6 +352,26 @@ dhc:SemiDetachedHouse a owl:Class ;
     rdfs:label "Semi-Detached House"@en ;
     rdfs:comment "An end-of-row or paired building with three facades, sharing one sidewall."@en ;
     rdfs:subClassOf rec:Building .
+
+dhc:Swale a owl:Class ;
+    rdfs:label "Swale"@en ;
+    rdfs:comment "A shallow ditch dug on contour that holds rainwater and lets it soak in."@en ;
+    rdfs:subClassOf dhc:OutdoorArea .
+
+dhc:SwimmingPool a owl:Class ;
+    rdfs:label "Swimming Pool"@en ;
+    rdfs:comment "A pool for swimming."@en ;
+    rdfs:subClassOf dhc:WaterBody .
+
+dhc:WaterBody a owl:Class ;
+    rdfs:label "Water Body"@en ;
+    rdfs:comment "An area of standing water on the site."@en ;
+    rdfs:subClassOf dhc:OutdoorArea .
+
+dhc:Woodland a owl:Class ;
+    rdfs:label "Woodland"@en ;
+    rdfs:comment "An area of trees on the site."@en ;
+    rdfs:subClassOf dhc:OutdoorArea .
 
 dhc:elevationM a owl:DatatypeProperty ;
     rdfs:label "Elevation (m)"@en ;
@@ -253,10 +403,28 @@ dhc:hasVehicle a owl:ObjectProperty ;
     rdfs:domain dhc:DigitalHome ;
     rdfs:range dhc:Vehicle .
 
+dhc:heated a owl:DatatypeProperty ;
+    rdfs:label "Heated"@en ;
+    rdfs:comment "Whether the pool is heated."@en ;
+    rdfs:domain dhc:SwimmingPool ;
+    rdfs:range xsd:boolean .
+
+dhc:irrigated a owl:DatatypeProperty ;
+    rdfs:label "Irrigated"@en ;
+    rdfs:comment "Whether the garden is watered by an irrigation system."@en ;
+    rdfs:domain dhc:Garden ;
+    rdfs:range xsd:boolean .
+
 dhc:levelNumber a owl:DatatypeProperty ;
     rdfs:label "Level number"@en ;
     rdfs:comment "The level's number as the building counts it: 0 the ground floor, negative below ground."@en ;
     rdfs:domain rec:Level ;
+    rdfs:range xsd:integer .
+
+dhc:permacultureZone a owl:DatatypeProperty ;
+    rdfs:label "Permaculture zone (0–5)"@en ;
+    rdfs:comment "The area's permaculture zone, from 0 (the house) to 5 (wilderness), by how often it is visited."@en ;
+    rdfs:domain dhc:OutdoorArea ;
     rdfs:range xsd:integer .
 
 dhc:placeId a owl:DatatypeProperty ;
@@ -287,11 +455,23 @@ dhc:planPosition a owl:DatatypeProperty ;
     rdfs:comment "Where a device or point is drawn on the plan of the level its space is on: a JSON [x, y] in metres, on the level's grid (darkfactory ADR 0025)."@en ;
     rdfs:range rdf:JSON .
 
+dhc:sunExposure a owl:DatatypeProperty ;
+    rdfs:label "Sun exposure"@en ;
+    rdfs:comment "How much sun the area gets: full sun, part shade or shade."@en ;
+    rdfs:domain dhc:OutdoorArea ;
+    rdfs:range xsd:string .
+
 dhc:surfaceType a owl:DatatypeProperty ;
     rdfs:label "Surface Type"@en ;
     rdfs:comment "Primary ground surface: grass, gravel, paved, stone, natural, composite, water."@en ;
     rdfs:domain dhc:OutdoorArea ;
     rdfs:range xsd:string .
+
+dhc:waterVolumeM3 a owl:DatatypeProperty ;
+    rdfs:label "Water volume (m³)"@en ;
+    rdfs:comment "The volume of water the pool or pond holds, in cubic metres."@en ;
+    rdfs:domain dhc:WaterBody ;
+    rdfs:range xsd:decimal .
 
 
 # ════════════════════════════════════════════════════════════
