@@ -1,0 +1,70 @@
+@prefix dhc:     <https://digitalhome.cloud/ontology#> .
+@prefix sh:      <http://www.w3.org/ns/shacl#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix brick:   <https://brickschema.org/schema/Brick#> .
+@prefix tar:     <https://digitalhome.cloud/cbox/vdearn4100#> .
+
+# ═══════════════════════════════════════════════════════════════════════
+#  C-Box SHACL profile: VDE-AR-N 4100 (Germany), technical connection
+#  rules for low voltage — the meter cabinet, edition April 2019
+#  Binds to: dhc:Norm_VDEARN4100, edition dhc:NormEdition_VDEARN4100_2019
+#
+#  ⚠ ILLUSTRATIVE AND UNVERIFIED, as vde0100-2024.shapes.ttl.
+#
+#  What is here: the make-up of a meter cabinet (dhc:MeterCabinet), its
+#  fields held with brick:hasPart —
+#   1. one upper connection area (oberer Anschlussraum)
+#   2. at least one meter field
+#   3. at least one APZ field (Abschlusspunkt Zählerplatz)
+#
+#  What is NOT here: field sizes and heights, the selective main switch,
+#  the lower connection area, and anything about the grid operator's own
+#  rules, which vary.
+# ═══════════════════════════════════════════════════════════════════════
+
+tar:Profile
+  a owl:Ontology ;
+  rdfs:label "VDE-AR-N 4100 C-Box profile (ILLUSTRATIVE)"@en ;
+  rdfs:label "VDE-AR-N 4100 C-Box-Profil (BEISPIEL)"@de ;
+  rdfs:label "Profil C-Box VDE-AR-N 4100 (ILLUSTRATIF)"@fr ;
+  owl:versionInfo "0.1.0" ;
+  dhc:normId       "vdearn4100" ;
+  dhc:normCountry  "DE" ;
+  dhc:normVersion  "2019" ;
+  dhc:normDomain   "electrical" .
+
+tar:MeterCabinetShape
+  a sh:NodeShape ;
+  sh:targetClass dhc:MeterCabinet ;
+  dhc:normId "vdearn4100" ;
+  rdfs:label "Make-up of a meter cabinet (VDE-AR-N 4100, ILLUSTRATIVE)"@en ;
+  rdfs:label "Aufbau eines Zählerschranks (VDE-AR-N 4100, BEISPIEL)"@de ;
+  rdfs:label "Composition d'une armoire de comptage (VDE-AR-N 4100, ILLUSTRATIF)"@fr ;
+  sh:property [
+    sh:path brick:hasPart ;
+    sh:qualifiedValueShape [ sh:class dhc:UpperConnectionArea ] ;
+    sh:qualifiedMinCount 1 ;
+    sh:qualifiedMaxCount 1 ;
+    sh:message "VDE-AR-N 4100 (illustrative): a meter cabinet has one upper connection area."@en ;
+    sh:message "VDE-AR-N 4100 (Beispiel): ein Zählerschrank hat einen oberen Anschlussraum."@de ;
+    sh:message "VDE-AR-N 4100 (illustratif) : une armoire de comptage a une zone de raccordement supérieure."@fr ;
+  ] ;
+  sh:property [
+    sh:path brick:hasPart ;
+    sh:qualifiedValueShape [ sh:class dhc:MeterField ] ;
+    sh:qualifiedMinCount 1 ;
+    sh:message "VDE-AR-N 4100 (illustrative): a meter cabinet has at least one meter field."@en ;
+    sh:message "VDE-AR-N 4100 (Beispiel): ein Zählerschrank hat mindestens ein Zählerfeld."@de ;
+    sh:message "VDE-AR-N 4100 (illustratif) : une armoire de comptage a au moins un champ de compteur."@fr ;
+  ] ;
+  sh:property [
+    sh:path brick:hasPart ;
+    sh:qualifiedValueShape [ sh:class dhc:ApzField ] ;
+    sh:qualifiedMinCount 1 ;
+    sh:message "VDE-AR-N 4100 (illustrative): a meter cabinet has an APZ field."@en ;
+    sh:message "VDE-AR-N 4100 (Beispiel): ein Zählerschrank hat ein APZ-Feld."@de ;
+    sh:message "VDE-AR-N 4100 (illustratif) : une armoire de comptage a un champ APZ."@fr ;
+  ] .

@@ -14,6 +14,12 @@
 #   https://digitalhome.cloud/id/templates/<edition>/<template>/<part>
 # where <edition> is the graph's id, e.g. nfc15100-2024.
 #
+# A template may also hold more boards (darkfactory ADR 0027): sub-boards
+# (dhc:DistributionBoard) fed by a circuit of type dhc:CircuitType_SubBoardFeed,
+# and the German meter cabinet (dhc:MeterCabinet) with its fields held with
+# brick:hasPart. An RCD, or a feed, without dht:onBoard sits on the main
+# board, the template itself; a circuit sits where its RCD is.
+#
 # RCDs and circuits are described with the dhc: T-Box terms (dhc:RCD,
 # dhc:Circuit, dhc:ratedCurrent …), so the edition's own norm shapes check a
 # template exactly as they check a design: a template that breaks its edition
@@ -41,7 +47,25 @@ dht:forEdition a owl:ObjectProperty ; rdfs:domain dht:BoardTemplate ; rdfs:range
     rdfs:comment "The norm edition the template is made for; the graph's own edition."@en .
 dht:dwelling a owl:DatatypeProperty ; rdfs:domain dht:BoardTemplate ; rdfs:range xsd:string ;
     rdfs:label "dwelling"@en , "Wohnungstyp"@de , "type de logement"@fr ;
-    rdfs:comment "The dwelling case by its main rooms: T1 … T6 (T1 = one main room)."@en .
+    rdfs:comment "The dwelling case: in France and Belgium by its main rooms, T1 … T6 (T1 = one main room); in Germany flat or house, with dht:equipmentLevel."@en .
+dht:equipmentLevel a owl:ObjectProperty ; rdfs:domain dht:BoardTemplate ; rdfs:range dhc:EquipmentLevel ;
+    rdfs:label "equipment level"@en , "Ausstattungswert"@de , "niveau d'équipement"@fr ;
+    rdfs:comment "How generously the dwelling is equipped (Ausstattungswert, RAL-RG 678): dhc:EquipmentLevel_1 … _3."@en .
+dht:roomFunction a owl:ObjectProperty ; rdfs:domain dht:BoardTemplate ; rdfs:range dhc:RoomAutomationFunction ;
+    rdfs:label "room automation function"@en , "Raumautomationsfunktion"@de , "fonction d'automatisation"@fr ;
+    rdfs:comment "A VDI 3813 function the template prepares for (wiring, a bus, a spare row)."@en .
+dht:hasBoard a owl:ObjectProperty ; rdfs:domain dht:BoardTemplate ; rdfs:range dhc:DistributionBoard ;
+    rdfs:label "board"@en , "Verteiler"@de , "tableau"@fr ;
+    rdfs:comment "Another board of the template: a sub-board (a level's Unterverteilung, a tableau divisionnaire) or the meter cabinet. The template itself is the main board."@en .
+dht:fedBy a owl:ObjectProperty ; rdfs:domain dhc:DistributionBoard ; rdfs:range dhc:Circuit ;
+    rdfs:label "fed by"@en , "gespeist von"@de , "alimenté par"@fr ;
+    rdfs:comment "The circuit (dhc:CircuitType_SubBoardFeed) that feeds a sub-board."@en .
+dht:onBoard a owl:ObjectProperty ; rdfs:range dhc:DistributionBoard ;
+    rdfs:label "on board"@en , "im Verteiler"@de , "sur le tableau"@fr ;
+    rdfs:comment "The board an RCD or a feed sits on, when it is not the main board."@en .
+dht:level a owl:DatatypeProperty ; rdfs:domain dhc:DistributionBoard ; rdfs:range xsd:integer ;
+    rdfs:label "level"@en , "Geschoss"@de , "niveau"@fr ;
+    rdfs:comment "The level a sub-board is meant for, as dhc:levelNumber counts (0 = ground floor)."@en .
 dht:electricHeating a owl:DatatypeProperty ; rdfs:domain dht:BoardTemplate ; rdfs:range xsd:boolean ;
     rdfs:label "electric heating"@en , "elektrische Heizung"@de , "chauffage électrique"@fr .
 dht:rows a owl:DatatypeProperty ; rdfs:domain dht:BoardTemplate ; rdfs:range xsd:integer ;

@@ -1,0 +1,153 @@
+@prefix dhc:     <https://digitalhome.cloud/ontology#> .
+@prefix sh:      <http://www.w3.org/ns/shacl#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix vde:     <https://digitalhome.cloud/cbox/vde0100#> .
+
+# ═══════════════════════════════════════════════════════════════════════
+#  C-Box SHACL profile: DIN VDE 0100 (Germany), low-voltage installations
+#  in dwellings, the series as it stood in 2024
+#  Binds to: dhc:Norm_VDE0100, edition dhc:NormEdition_VDE0100_2024
+#  Activation pattern: P3 sh:or guard, as nfc15100-2015.shapes.ttl
+#
+#  ⚠ ILLUSTRATIVE AND UNVERIFIED. A few rules as they are commonly stated,
+#  not taken from the published parts. They exist so that German templates
+#  and designs have something real to be checked against; a "passes" here
+#  says nothing about the actual norm. Every shape's label says so.
+#
+#  What is here:
+#   1. every final circuit (anything but a sub-board feed) is below an RCD
+#      of at most 30 mA (-410: additional protection for final circuits)
+#   2. no RCD of type AC (-530)
+#   3. protection by conductor section, laying method B2 as commonly
+#      tabled (-520 / DIN VDE 0298-4): < 2.5 mm² ≤ 16 A, < 4 mm² ≤ 20 A,
+#      < 6 mm² ≤ 25 A, < 10 mm² ≤ 32 A
+#
+#  What is NOT here: the surge protector (-443/-534) and the bathroom
+#  zones (-701), which need the board and the rooms, and every derating.
+# ═══════════════════════════════════════════════════════════════════════
+
+vde:Profile
+  a owl:Ontology ;
+  rdfs:label "DIN VDE 0100 C-Box profile (ILLUSTRATIVE)"@en ;
+  rdfs:label "DIN VDE 0100 C-Box-Profil (BEISPIEL)"@de ;
+  rdfs:label "Profil C-Box DIN VDE 0100 (ILLUSTRATIF)"@fr ;
+  owl:versionInfo "0.1.0" ;
+  dhc:normId       "vde0100" ;
+  dhc:normCountry  "DE" ;
+  dhc:normVersion  "2024" ;
+  dhc:normDomain   "electrical" .
+
+# ── 1. Final circuits below a 30 mA RCD ─────────────────────────────────
+
+vde:FinalCircuitRCD30Shape
+  a sh:NodeShape ;
+  sh:targetClass dhc:Circuit ;
+  dhc:normId "vde0100" ;
+  rdfs:label "Final circuits below a 30 mA RCD (DIN VDE 0100, ILLUSTRATIVE)"@en ;
+  rdfs:label "Endstromkreise hinter einem 30-mA-FI (DIN VDE 0100, BEISPIEL)"@de ;
+  rdfs:label "Circuits terminaux derrière un différentiel 30 mA (DIN VDE 0100, ILLUSTRATIF)"@fr ;
+  sh:or (
+    [ sh:property [ sh:path dhc:hasCircuitType ; sh:hasValue dhc:CircuitType_SubBoardFeed ] ]
+    [ sh:property [
+        sh:path dhc:hasProtection ;
+        sh:qualifiedValueShape [ sh:class dhc:RCD ; sh:property [ sh:path dhc:sensitivityMA ; sh:minCount 1 ; sh:maxInclusive 30 ] ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "DIN VDE 0100 (illustrative): every final circuit of a dwelling is below an RCD of at most 30 mA."@en ;
+        sh:message "DIN VDE 0100 (Beispiel): jeder Endstromkreis einer Wohnung liegt hinter einem FI von höchstens 30 mA."@de ;
+        sh:message "DIN VDE 0100 (illustratif) : chaque circuit terminal d'un logement est en aval d'un différentiel d'au plus 30 mA."@fr ;
+    ] ]
+  ) .
+
+# ── 2. No RCD of type AC ────────────────────────────────────────────────
+
+vde:RCDTypeShape
+  a sh:NodeShape ;
+  sh:targetClass dhc:RCD ;
+  dhc:normId "vde0100" ;
+  rdfs:label "No RCD of type AC (DIN VDE 0100, ILLUSTRATIVE)"@en ;
+  rdfs:label "Kein FI vom Typ AC (DIN VDE 0100, BEISPIEL)"@de ;
+  rdfs:label "Pas de différentiel de type AC (DIN VDE 0100, ILLUSTRATIF)"@fr ;
+  sh:property [
+    sh:path dhc:rcdType ;
+    sh:not [ sh:in ( "AC" ) ] ;
+    sh:message "DIN VDE 0100 (illustrative): an RCD in Germany is of type A, F or B, not AC."@en ;
+    sh:message "DIN VDE 0100 (Beispiel): ein FI in Deutschland ist vom Typ A, F oder B, nicht AC."@de ;
+    sh:message "DIN VDE 0100 (illustratif) : un différentiel en Allemagne est de type A, F ou B, pas AC."@fr ;
+  ] .
+
+# ── 3. Protection by conductor section ──────────────────────────────────
+
+vde:Section15Shape
+  a sh:NodeShape ;
+  sh:targetClass dhc:Circuit ;
+  dhc:normId "vde0100" ;
+  rdfs:label "Below 2.5 mm²: protected at 16 A at most (DIN VDE 0100, ILLUSTRATIVE)"@en ;
+  rdfs:label "Unter 2,5 mm²: höchstens 16 A (DIN VDE 0100, BEISPIEL)"@de ;
+  rdfs:label "Moins de 2,5 mm² : 16 A au plus (DIN VDE 0100, ILLUSTRATIF)"@fr ;
+  sh:or (
+    [ sh:not [ sh:property [ sh:path dhc:crossSection ; sh:minCount 1 ; sh:maxExclusive 2.5 ] ] ]
+    [ sh:property [
+        sh:path dhc:ratedCurrent ;
+        sh:maxInclusive 16 ;
+        sh:message "DIN VDE 0100 (illustrative): conductors below 2.5 mm² are protected at 16 A or less."@en ;
+        sh:message "DIN VDE 0100 (Beispiel): Leiter unter 2,5 mm² sind mit höchstens 16 A abgesichert."@de ;
+        sh:message "DIN VDE 0100 (illustratif) : des conducteurs de moins de 2,5 mm² sont protégés à 16 A au plus."@fr ;
+    ] ]
+  ) .
+
+vde:Section25Shape
+  a sh:NodeShape ;
+  sh:targetClass dhc:Circuit ;
+  dhc:normId "vde0100" ;
+  rdfs:label "Below 4 mm²: protected at 20 A at most (DIN VDE 0100, ILLUSTRATIVE)"@en ;
+  rdfs:label "Unter 4 mm²: höchstens 20 A (DIN VDE 0100, BEISPIEL)"@de ;
+  rdfs:label "Moins de 4 mm² : 20 A au plus (DIN VDE 0100, ILLUSTRATIF)"@fr ;
+  sh:or (
+    [ sh:not [ sh:property [ sh:path dhc:crossSection ; sh:minCount 1 ; sh:maxExclusive 4 ] ] ]
+    [ sh:property [
+        sh:path dhc:ratedCurrent ;
+        sh:maxInclusive 20 ;
+        sh:message "DIN VDE 0100 (illustrative): conductors below 4 mm² are protected at 20 A or less."@en ;
+        sh:message "DIN VDE 0100 (Beispiel): Leiter unter 4 mm² sind mit höchstens 20 A abgesichert."@de ;
+        sh:message "DIN VDE 0100 (illustratif) : des conducteurs de moins de 4 mm² sont protégés à 20 A au plus."@fr ;
+    ] ]
+  ) .
+
+vde:Section4Shape
+  a sh:NodeShape ;
+  sh:targetClass dhc:Circuit ;
+  dhc:normId "vde0100" ;
+  rdfs:label "Below 6 mm²: protected at 25 A at most (DIN VDE 0100, ILLUSTRATIVE)"@en ;
+  rdfs:label "Unter 6 mm²: höchstens 25 A (DIN VDE 0100, BEISPIEL)"@de ;
+  rdfs:label "Moins de 6 mm² : 25 A au plus (DIN VDE 0100, ILLUSTRATIF)"@fr ;
+  sh:or (
+    [ sh:not [ sh:property [ sh:path dhc:crossSection ; sh:minCount 1 ; sh:maxExclusive 6 ] ] ]
+    [ sh:property [
+        sh:path dhc:ratedCurrent ;
+        sh:maxInclusive 25 ;
+        sh:message "DIN VDE 0100 (illustrative): conductors below 6 mm² are protected at 25 A or less."@en ;
+        sh:message "DIN VDE 0100 (Beispiel): Leiter unter 6 mm² sind mit höchstens 25 A abgesichert."@de ;
+        sh:message "DIN VDE 0100 (illustratif) : des conducteurs de moins de 6 mm² sont protégés à 25 A au plus."@fr ;
+    ] ]
+  ) .
+
+vde:Section6Shape
+  a sh:NodeShape ;
+  sh:targetClass dhc:Circuit ;
+  dhc:normId "vde0100" ;
+  rdfs:label "Below 10 mm²: protected at 32 A at most (DIN VDE 0100, ILLUSTRATIVE)"@en ;
+  rdfs:label "Unter 10 mm²: höchstens 32 A (DIN VDE 0100, BEISPIEL)"@de ;
+  rdfs:label "Moins de 10 mm² : 32 A au plus (DIN VDE 0100, ILLUSTRATIF)"@fr ;
+  sh:or (
+    [ sh:not [ sh:property [ sh:path dhc:crossSection ; sh:minCount 1 ; sh:maxExclusive 10 ] ] ]
+    [ sh:property [
+        sh:path dhc:ratedCurrent ;
+        sh:maxInclusive 32 ;
+        sh:message "DIN VDE 0100 (illustrative): conductors below 10 mm² are protected at 32 A or less."@en ;
+        sh:message "DIN VDE 0100 (Beispiel): Leiter unter 10 mm² sind mit höchstens 32 A abgesichert."@de ;
+        sh:message "DIN VDE 0100 (illustratif) : des conducteurs de moins de 10 mm² sont protégés à 32 A au plus."@fr ;
+    ] ]
+  ) .

@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { editionIdOf, editionIri, mayEditTemplates, templateIri } from "../../amplify/functions/templates-shared/rules.ts";
-import { editions, validateTemplates } from "../../amplify/functions/templates-shared/validate.ts";
+import { chainOf, editions, validateTemplates } from "../../amplify/functions/templates-shared/validate.ts";
 import { keepVerification, summary, verify } from "../../amplify/functions/templates-shared/verification.ts";
 import { NORM_SHAPES, TBOX, TEMPLATE_SHAPES } from "../../amplify/functions/templates-shared/templates.generated.ts";
 import * as templates from "../../amplify/functions/templates-shared/store.ts";
@@ -67,7 +67,7 @@ describe("templates: a graph is checked against its own edition", () => {
   it("accepts the unverified 2024 drafts", async () => {
     const v = await validateTemplates(SEED, "nfc15100-2024");
     expect(v.problems).toEqual([]);
-    expect(v.counts.templates).toBe(10);
+    expect(v.counts.templates).toBe(12);       // T1 … T6, each with and without electric heating
   });
 
   it("refuses a template that breaks a 2015 rule, naming the rule", async () => {
@@ -104,6 +104,72 @@ describe("templates: a graph is checked against its own edition", () => {
     for (const [rel, ttl] of Object.entries(NORM_SHAPES)) expect(ttl).toBe(fs.readFileSync(new URL(rel, schema), "utf8"));
     const claimed = [...TBOX.matchAll(/dhc:shapesFile "([^"]+)"/g)].map((m) => m[1]);
     expect(Object.keys(NORM_SHAPES).sort()).toEqual([...new Set(claimed)].sort());
+  });
+});
+
+// German and Belgian templates (darkfactory ADR 0027): DIN 18015-1 builds on
+// DIN VDE 0100 and VDE-AR-N 4100, so a German template is checked against all
+// three; a house has a sub-board fed from the main board and a meter cabinet.
+// Every rule below must CATCH something, or a "passes" would be vacuous.
+describe("templates: Germany and Belgium", () => {
+  const DE = fs.readFileSync(new URL("../../schema/templates/seed/din18015-2020.ttl", import.meta.url), "utf8");
+  const BE = fs.readFileSync(new URL("../../schema/templates/seed/rgie-2020.ttl", import.meta.url), "utf8");
+  const H = "https://digitalhome.cloud/id/templates/din18015-2020/house-aw1";
+  const problems = async (ttl, ed = "din18015-2020") => (await validateTemplates(ttl, ed)).problems.join("\n");
+
+  it("runs DIN 18015 with what it builds on", () => {
+    const ed = (id) => `https://digitalhome.cloud/ontology#NormEdition_${id}`;
+    expect(chainOf(ed("DIN18015_2020"))).toEqual([ed("DIN18015_2020"), ed("VDE0100_2024"), ed("VDEARN4100_2019")]);
+    expect(chainOf(ed("RGIE_2020"))).toEqual([ed("RGIE_2020"), ed("RGIE_1981")]);
+    const byId = Object.fromEntries(editions().map((e) => [e.id, e]));
+    expect(byId["din18015-2020"]).toMatchObject({ latest: true, norm: "https://digitalhome.cloud/ontology#Norm_DIN18015" });
+    expect(byId["rgie-2020"]).toMatchObject({ latest: true, supersedes: "rgie-1981" });
+    expect(byId["vdi3813-2011"]).toBeUndefined();          // functions, no shapes: no templates
+  });
+
+  it("accepts the unverified seeds: four German, two Belgian", async () => {
+    const de = await validateTemplates(DE, "din18015-2020");
+    expect(de.problems).toEqual([]);
+    expect(de.counts.templates).toBe(4);
+    const be = await validateTemplates(BE, "rgie-2020");
+    expect(be.problems).toEqual([]);
+    expect(be.counts.templates).toBe(2);
+  });
+
+  it("refuses what DIN VDE 0100 refuses: a type AC RCD, a final circuit behind 300 mA, 20 A on 1.5 mm²", async () => {
+    expect(await problems(DE.replace(`<${H}/rcd-1> a dhc:RCD ;\n    rdfs:label`, `<${H}/rcd-1> a dhc:RCD ;\n    rdfs:label`)
+      .replace(/(<[^>]+house-aw1\/rcd-1> a dhc:RCD ;\n[^\n]*\n[^\n]*)dhc:rcdType "A"/, '$1dhc:rcdType "AC"'))).toMatch(/house-aw1\/rcd-1: .*type A, F or B, not AC/);
+    expect(await problems(DE.replace(/(<[^>]+house-aw1\/rcd-2> a dhc:RCD ;\n[^\n]*\n\s*dhc:ratedCurrent 40\.0 ; dhc:sensitivityMA )30\.0/, "$1300.0")))
+      .toMatch(/house-aw1\/c-\d+: din18015-2020: breaks FinalCircuitRCD30Shape/);
+    expect(await problems(DE.replace(/(<[^>]+house-aw1\/c-2> a dhc:Circuit ;\n[^\n]*\n[^\n]*dhc:ratedCurrent )16\.0/, "$120.0")))
+      .toMatch(/house-aw1\/c-2: din18015-2020: .*(below 2\.5 mm²|Section15Shape)/);
+  });
+
+  it("refuses what DIN 18015-1 refuses: a single-phase range", async () => {
+    const one = DE.replace(/(<[^>]+house-aw1\/c-\d+> a dhc:Circuit ;\n[^\n]*Elektroherd[^\n]*\n[^\n]*\n\s*dhc:phase )3/, "$11");
+    expect(one).not.toBe(DE);
+    expect(await problems(one)).toMatch(/house-aw1\/c-\d+: din18015-2020: breaks CookingThreePhaseShape/);
+  });
+
+  it("refuses a meter cabinet without an APZ field (VDE-AR-N 4100)", async () => {
+    const noApz = DE.replace(` , <${H}/mc-apz> ;`, " ;").replace(new RegExp(`<${H}/mc-apz> a dhc:ApzField ;\\n[^\\n]*\\n`), "");
+    expect(noApz).not.toContain(`${H}/mc-apz`);
+    expect(await problems(noApz)).toMatch(/house-aw1\/mc: din18015-2020: .*APZ field/);
+  });
+
+  it("lets only a sub-board feed go without an RCD, and wants every sub-board fed", async () => {
+    expect(DE).toMatch(new RegExp(`<${H}/sb-og-feed> a dhc:Circuit ;[^.]*CircuitType_SubBoardFeed(?![^.]*hasProtection)`));
+    const bare = DE.replace(/(<[^>]+house-aw1\/c-2> a dhc:Circuit ;[\s\S]*?)dhc:hasProtection <[^>]+> ; /, "$1");
+    expect(await problems(bare)).toMatch(/house-aw1\/c-2: a circuit sits behind one RCD/);
+    const unfed = DE.replace(` dht:fedBy <${H}/sb-og-feed> ;`, "");
+    expect(await problems(unfed)).toMatch(/house-aw1\/sb-og: a sub-board names the circuit that feeds it/);
+  });
+
+  it("refuses a field its cabinet does not list, and a board in another template", async () => {
+    const stray = DE.replace(` , <${H}/mc-meter>`, "");
+    expect(await problems(stray)).toMatch(/house-aw1\/mc-meter: not listed by its template/);
+    const across = DE.replace(` dht:onBoard <${H}/sb-og> ;`, ` dht:onBoard <https://digitalhome.cloud/id/templates/din18015-2020/house-aw2/sb-og> ;`);
+    expect(await problems(across)).toMatch(/outside its own template/);
   });
 });
 
@@ -148,7 +214,7 @@ describe("templates: the store", () => {
   it("saves the drafts, refuses a stale save, and verifies one template", async () => {
     const row = await templates.rowOf("nfc15100-2024", "user:x");
     const r = await templates.store().write(row, SEED, "user:x");
-    expect(r).toMatchObject({ status: "ok", version: 1, counts: { templates: 10 } });
+    expect(r).toMatchObject({ status: "ok", version: 1, counts: { templates: 12 } });
     expect(f.rows.get("nfc15100-2024").s3Key).toMatch(/^templates\/graphs\/nfc15100-2024\/v1-/);
 
     const stale = await templates.store().write(row, SEED, "user:y");     // still at version 0

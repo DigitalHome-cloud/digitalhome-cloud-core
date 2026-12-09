@@ -18,18 +18,42 @@ describe('C-Box manifest', () => {
     expect(manifest.profiles.length).toBeGreaterThan(0);
   });
 
-  // France, and Belgium from RGIE 1981 (a draft). DIN VDE 0100 (DE) and
-  // BS 7671 (GB) were removed in v3.0.0 — shapes, tests, fixtures and Norm
-  // instances together — and return once dhc-core is released. Keeping a
+  // France; Belgium from RGIE 1981 (a draft) and 2020 (an empty delta);
+  // Germany from DIN VDE 0100, DIN 18015-1 and VDE-AR-N 4100 (illustrative,
+  // darkfactory ADR 0027). BS 7671 (GB) was removed in v3.0.0. Keeping a
   // profile whose shapes or Norm no longer exist is the dangling-reference
   // failure the guards tests exist to prevent.
-  it('contains the French and Belgian electrical profiles, one per edition', () => {
+  it('contains the French, Belgian and German electrical profiles, one per edition', () => {
     const ids = manifest.profiles.map(p => p.id);
-    expect(new Set(ids)).toEqual(new Set(['nfc15100-2015', 'nfc15100-2024', 'nfc14100-2008', 'rgie-1981']));
+    expect(new Set(ids)).toEqual(new Set(['nfc15100-2015', 'nfc15100-2024', 'nfc14100-2008', 'rgie-1981', 'rgie-2020',
+      'vde0100-2024', 'din18015-2020', 'vdearn4100-2019']));
   });
 
-  it('every profile is French or Belgian', () => {
-    for (const p of manifest.profiles) expect(['FR', 'BE']).toContain(p.country);
+  it('every profile is French, Belgian or German', () => {
+    for (const p of manifest.profiles) expect(['FR', 'BE', 'DE']).toContain(p.country);
+  });
+
+  // Nothing German here is taken from a published text; a person reading the
+  // profile list must see that, as for the RGIE draft.
+  it('the German profiles are marked illustrative and unverified', () => {
+    for (const p of manifest.profiles.filter(x => x.country === 'DE')) {
+      expect(p.unverified, p.id).toBeTruthy();
+      expect(p.label.en, p.id).toMatch(/ILLUSTRATIVE/);
+      expect(p.label.de, p.id).toMatch(/BEISPIEL/);
+      expect(p.label.fr, p.id).toMatch(/ILLUSTRATIF/);
+    }
+  });
+
+  // "buildsOn" mirrors the T-Box's dhc:buildsOn, which is what the template
+  // validator walks; two copies drift unless compared.
+  it('buildsOn agrees with the T-Box dhc:buildsOn', () => {
+    const DHC = 'https://digitalhome.cloud/ontology#';
+    const byEdition = Object.fromEntries(manifest.profiles.map(p => [p.edition.replace(/^dhc:/, DHC), p.id]));
+    for (const p of manifest.profiles) {
+      const tbox = [...tboxStore.match(namedNode(p.edition.replace(/^dhc:/, DHC)), namedNode(`${DHC}buildsOn`), null)]
+        .map(q => byEdition[q.object.value] ?? q.object.value).sort();
+      expect((p.buildsOn ?? []).slice().sort(), p.id).toEqual(tbox);
+    }
   });
 
   // A draft profile says so where a person reads it, not only in a comment.

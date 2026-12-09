@@ -42,23 +42,27 @@ describe('T-Box — dhc-core.ttl', () => {
   // removed in v3.0.0 — shapes, tests, fixtures, manifest profiles and Norm
   // instances together, so nothing dangles. They return once dhc-core is
   // released.
-  it('promotes Norm to a first-class class with exactly 3 instances (FR, BE)', () => {
+  it('promotes Norm to a first-class class with exactly 7 instances (FR, BE, DE)', () => {
     const normClass = subjects(namedNode(`${RDF}type`), namedNode(`${OWL}Class`))
       .filter(s => s === `${DHC}Norm`);
     expect(normClass).toHaveLength(1);
 
     const normInstances = subjects(namedNode(`${RDF}type`), namedNode(`${DHC}Norm`));
-    expect(normInstances).toHaveLength(3);
+    expect(normInstances).toHaveLength(7);
     expect(new Set(normInstances)).toEqual(new Set([
       `${DHC}Norm_NFC14100`,
       `${DHC}Norm_NFC15100`,
       `${DHC}Norm_RGIE`,
+      `${DHC}Norm_VDE0100`,      // DE (darkfactory ADR 0027), illustrative shapes
+      `${DHC}Norm_DIN18015`,
+      `${DHC}Norm_VDEARN4100`,
+      `${DHC}Norm_VDI3813`,      // functions, no shapes
     ]));
   });
 
-  it('declares exactly 8 CircuitType instances', () => {
+  it('declares exactly 9 CircuitType instances', () => {
     const types = subjects(namedNode(`${RDF}type`), namedNode(`${DHC}CircuitType`));
-    expect(types).toHaveLength(8);
+    expect(types).toHaveLength(9);
     expect(new Set(types)).toEqual(new Set([
       `${DHC}CircuitType_Lighting`,
       `${DHC}CircuitType_Socket`,
@@ -68,6 +72,7 @@ describe('T-Box — dhc-core.ttl', () => {
       `${DHC}CircuitType_WaterHeater`,
       `${DHC}CircuitType_IRVE`,
       `${DHC}CircuitType_FloorHeating`,
+      `${DHC}CircuitType_SubBoardFeed`,   // a sub-board's feed, not a final circuit (ADR 0027)
     ]));
   });
 

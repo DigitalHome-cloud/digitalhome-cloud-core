@@ -1,0 +1,74 @@
+@prefix dhc:     <https://digitalhome.cloud/ontology#> .
+@prefix sh:      <http://www.w3.org/ns/shacl#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix din:     <https://digitalhome.cloud/cbox/din18015#> .
+
+# ═══════════════════════════════════════════════════════════════════════
+#  C-Box SHACL profile: DIN 18015-1 (Germany), planning of electrical
+#  installations in residential buildings, edition 2020
+#  Binds to: dhc:Norm_DIN18015, edition dhc:NormEdition_DIN18015_2020
+#  Builds on (dhc:buildsOn): DIN VDE 0100 (2024) and VDE-AR-N 4100:2019 —
+#  what is checked against this edition is checked against those too.
+#
+#  ⚠ ILLUSTRATIVE AND UNVERIFIED, as vde0100-2024.shapes.ttl.
+#
+#  What is here:
+#   1. a cooking circuit (the electric range) is three-phase
+#   2. a dedicated appliance circuit (washing machine, dryer, dishwasher,
+#      oven) feeds that appliance alone
+#
+#  What is NOT here: the number of circuits, sockets and lighting points
+#  per room and equipment level (DIN 18015-2 / RAL-RG 678), and the
+#  board's reserve, which need the rooms and the board as a whole; DHC's
+#  house rules (practice.shapes.ttl) warn about the reserve.
+# ═══════════════════════════════════════════════════════════════════════
+
+din:Profile
+  a owl:Ontology ;
+  rdfs:label "DIN 18015-1 C-Box profile (ILLUSTRATIVE)"@en ;
+  rdfs:label "DIN 18015-1 C-Box-Profil (BEISPIEL)"@de ;
+  rdfs:label "Profil C-Box DIN 18015-1 (ILLUSTRATIF)"@fr ;
+  owl:versionInfo "0.1.0" ;
+  dhc:normId       "din18015" ;
+  dhc:normCountry  "DE" ;
+  dhc:normVersion  "2020" ;
+  dhc:normDomain   "electrical" .
+
+din:CookingThreePhaseShape
+  a sh:NodeShape ;
+  sh:targetClass dhc:Circuit ;
+  dhc:normId "din18015" ;
+  rdfs:label "Cooking circuit is three-phase (DIN 18015-1, ILLUSTRATIVE)"@en ;
+  rdfs:label "Herdanschluss dreiphasig (DIN 18015-1, BEISPIEL)"@de ;
+  rdfs:label "Circuit de cuisson triphasé (DIN 18015-1, ILLUSTRATIF)"@fr ;
+  sh:or (
+    [ sh:not [ sh:property [ sh:path dhc:hasCircuitType ; sh:hasValue dhc:CircuitType_Cooking ] ] ]
+    [ sh:property [
+        sh:path dhc:phase ;
+        sh:hasValue 3 ;
+        sh:message "DIN 18015-1 (illustrative): the cooking circuit of a dwelling is a three-phase connection."@en ;
+        sh:message "DIN 18015-1 (Beispiel): der Herdanschluss einer Wohnung ist ein Drehstromanschluss."@de ;
+        sh:message "DIN 18015-1 (illustratif) : le circuit de cuisson d'un logement est triphasé."@fr ;
+    ] ]
+  ) .
+
+din:DedicatedApplianceShape
+  a sh:NodeShape ;
+  sh:targetClass dhc:Circuit ;
+  dhc:normId "din18015" ;
+  rdfs:label "An appliance circuit is dedicated (DIN 18015-1, ILLUSTRATIVE)"@en ;
+  rdfs:label "Gerätestromkreis nur für ein Gerät (DIN 18015-1, BEISPIEL)"@de ;
+  rdfs:label "Circuit d'appareil dédié (DIN 18015-1, ILLUSTRATIF)"@fr ;
+  sh:or (
+    [ sh:not [ sh:property [ sh:path dhc:hasCircuitType ; sh:hasValue dhc:CircuitType_DedicatedAppliance ] ] ]
+    [ sh:property [
+        sh:path dhc:dedicated ;
+        sh:hasValue true ;
+        sh:message "DIN 18015-1 (illustrative): a washing machine, dryer, dishwasher or oven has a circuit of its own."@en ;
+        sh:message "DIN 18015-1 (Beispiel): Waschmaschine, Trockner, Geschirrspüler und Backofen haben je einen eigenen Stromkreis."@de ;
+        sh:message "DIN 18015-1 (illustratif) : lave-linge, sèche-linge, lave-vaisselle et four ont chacun leur circuit."@fr ;
+    ] ]
+  ) .

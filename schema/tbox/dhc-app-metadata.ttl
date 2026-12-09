@@ -832,6 +832,10 @@ dhc:CircuitType_Socket rdfs:label "Steckdose"@de,
         "Prise de courant"@fr ;
     dhc:designView "electrical" .
 
+dhc:CircuitType_SubBoardFeed rdfs:label "Zuleitung Unterverteilung"@de,
+        "Alimentation de tableau divisionnaire"@fr ;
+    dhc:designView "electrical" .
+
 dhc:CircuitType_WaterHeater rdfs:label "Warmwasserbereiter"@de,
         "Chauffe-eau"@fr ;
     dhc:designView "electrical" .
@@ -892,6 +896,26 @@ dhc:EnergyDelivery rdfs:label "Energieeinspeisung"@de,
 
 dhc:EnergyMeter rdfs:label "Stromzähler"@de,
         "Compteur d'énergie"@fr ;
+    dhc:designView "electrical" .
+
+dhc:EquipmentLevel rdfs:label "Ausstattungswert"@de,
+        "Niveau d'équipement"@fr ;
+    dhc:designView "electrical" .
+
+dhc:EquipmentLevel_1 rdfs:label "Ausstattungswert 1 (Mindestausstattung)"@de,
+        "Niveau 1 (minimum)"@fr ;
+    dhc:designView "electrical" .
+
+dhc:EquipmentLevel_1plus rdfs:label "Ausstattungswert 1 plus"@de,
+        "Niveau 1 plus"@fr ;
+    dhc:designView "electrical" .
+
+dhc:EquipmentLevel_2 rdfs:label "Ausstattungswert 2 (Standard)"@de,
+        "Niveau 2 (standard)"@fr ;
+    dhc:designView "electrical" .
+
+dhc:EquipmentLevel_3 rdfs:label "Ausstattungswert 3 (Komfort)"@de,
+        "Niveau 3 (confort)"@fr ;
     dhc:designView "electrical" .
 
 dhc:EquipotentialBonding rdfs:label "Potentialausgleich"@de,
@@ -1790,6 +1814,38 @@ brick:Zone_Air_Temperature_Setpoint rdfs:label "Zonentemperatur-Sollwert"@de,
         "Consigne de température d'air de zone"@fr ;
     dhc:designView "automation" .
 
+dhc:RoomAutomationFunction rdfs:label "Raumautomationsfunktion"@de,
+        "Fonction d'automatisation de pièce"@fr ;
+    dhc:designView "automation" .
+
+dhc:RoomAutomationFunction_ConstantLight rdfs:label "Konstantlichtregelung"@de,
+        "Régulation d'éclairage constant"@fr ;
+    dhc:designView "automation" .
+
+dhc:RoomAutomationFunction_LightDimming rdfs:label "Licht dimmen"@de,
+        "Variation de l'éclairage"@fr ;
+    dhc:designView "automation" .
+
+dhc:RoomAutomationFunction_LightSwitching rdfs:label "Licht schalten"@de,
+        "Commutation de l'éclairage"@fr ;
+    dhc:designView "automation" .
+
+dhc:RoomAutomationFunction_Presence rdfs:label "Präsenzerkennung"@de,
+        "Détection de présence"@fr ;
+    dhc:designView "automation" .
+
+dhc:RoomAutomationFunction_RoomTemperature rdfs:label "Raumtemperaturregelung"@de,
+        "Régulation de la température"@fr ;
+    dhc:designView "automation" .
+
+dhc:RoomAutomationFunction_SunShading rdfs:label "Sonnenschutz"@de,
+        "Protection solaire"@fr ;
+    dhc:designView "automation" .
+
+dhc:RoomAutomationFunction_WindowMonitoring rdfs:label "Fensterüberwachung"@de,
+        "Surveillance des fenêtres"@fr ;
+    dhc:designView "automation" .
+
 rec:TemperatureObservation rdfs:label "Temperaturmessung"@de,
         "Observation de température"@fr ;
     dhc:designView "automation" .
@@ -1805,6 +1861,10 @@ dhc:Norm rdfs:label "Norm"@de,
 
 dhc:NormEdition rdfs:label "Normausgabe"@de,
         "Édition de norme"@fr ;
+    dhc:designView "compliance" .
+
+dhc:NormEdition_DIN18015_2020 rdfs:label "DIN 18015-1:2020"@de,
+        "DIN 18015-1:2020"@fr ;
     dhc:designView "compliance" .
 
 dhc:NormEdition_NFC14100_2008 rdfs:label "NF C 14-100:2008"@de,
@@ -1843,6 +1903,22 @@ dhc:NormEdition_RGIE_2020 rdfs:label "AREI / RGIE Buch 1 (2020)"@de,
         "RGIE / AREI Livre 1 (2020)"@fr ;
     dhc:designView "compliance" .
 
+dhc:NormEdition_VDE0100_2024 rdfs:label "DIN VDE 0100 (Stand 2024)"@de,
+        "DIN VDE 0100 (état 2024)"@fr ;
+    dhc:designView "compliance" .
+
+dhc:NormEdition_VDEARN4100_2019 rdfs:label "VDE-AR-N 4100:2019"@de,
+        "VDE-AR-N 4100:2019"@fr ;
+    dhc:designView "compliance" .
+
+dhc:NormEdition_VDI3813_2011 rdfs:label "VDI 3813 Blatt 2:2011"@de,
+        "VDI 3813 partie 2:2011"@fr ;
+    dhc:designView "compliance" .
+
+dhc:Norm_DIN18015 rdfs:label "DIN 18015"@de,
+        "DIN 18015"@fr ;
+    dhc:designView "compliance" .
+
 dhc:Norm_NFC14100 rdfs:label "NF C 14-100"@de,
         "NF C 14-100"@fr ;
     dhc:designView "compliance" .
@@ -1853,6 +1929,22 @@ dhc:Norm_NFC15100 rdfs:label "NF C 15-100"@de,
 
 dhc:Norm_RGIE rdfs:label "AREI / RGIE"@de,
         "RGIE / AREI"@fr ;
+    dhc:designView "compliance" .
+
+dhc:Norm_VDE0100 rdfs:label "DIN VDE 0100"@de,
+        "DIN VDE 0100"@fr ;
+    dhc:designView "compliance" .
+
+dhc:Norm_VDEARN4100 rdfs:label "VDE-AR-N 4100"@de,
+        "VDE-AR-N 4100"@fr ;
+    dhc:designView "compliance" .
+
+dhc:Norm_VDI3813 rdfs:label "VDI 3813"@de,
+        "VDI 3813"@fr ;
+    dhc:designView "compliance" .
+
+dhc:buildsOn rdfs:label "baut auf"@de,
+        "s'appuie sur"@fr ;
     dhc:designView "compliance" .
 
 dhc:builtUnder rdfs:label "errichtet nach"@de,

@@ -385,6 +385,10 @@ dhc:EnergyMeter a owl:Class ;
     rdfs:comment "The billing meter at the delivery point (e.g. Linky). Subclasses brick:Electrical_Meter rather than s223:ElectricityMeter: the 223P class mandates at least one contained VoltageSensor and ElectricCurrentSensor, which is telemetry the design model does not carry. Referenced by nfc14100:EnergyMeterGovernanceShape."@en ;
     rdfs:subClassOf brick:Electrical_Meter .
 
+dhc:EquipmentLevel a owl:Class ;
+    rdfs:label "Equipment Level"@en ;
+    rdfs:comment "How generously a dwelling is equipped (Ausstattungswert, RAL-RG 678): the number of sockets, lighting points and circuits per room. Level 1 is the minimum of DIN 18015-2. Instances are used as dropdown values."@en .
+
 dhc:EquipotentialBonding a owl:Class ;
     rdfs:label "Equipotential Bonding"@en ;
     rdfs:comment "A protective conductor that connects exposed conductive parts and extraneous conductive parts to the earthing system, ensuring they remain at the same potential. Known as liaison équipotentielle (FR), Potentialausgleich (DE). Required in bathrooms (NF C 15-100 Part 7-701), pool areas (Part 7-702), and as main bonding at the distribution board."@en ;
@@ -492,6 +496,10 @@ dhc:CircuitType_Lighting a dhc:CircuitType ;
 dhc:CircuitType_Socket a dhc:CircuitType ;
     rdfs:label "Socket"@en .
 
+dhc:CircuitType_SubBoardFeed a dhc:CircuitType ;
+    rdfs:label "Sub-board feed"@en ;
+    rdfs:comment "The circuit from a board to a sub-board (Unterverteilung, tableau divisionnaire). Not a final circuit: the sub-board's own RCDs protect what it feeds."@en .
+
 dhc:CircuitType_WaterHeater a dhc:CircuitType ;
     rdfs:label "Water Heater"@en .
 
@@ -506,6 +514,22 @@ dhc:Country_DE a dhc:Country ;
 dhc:Country_FR a dhc:Country ;
     rdfs:label "France"@en ;
     dhc:countryCode "FR" .
+
+dhc:EquipmentLevel_1 a dhc:EquipmentLevel ;
+    rdfs:label "Level 1 (minimum)"@en ;
+    rdfs:comment "Ausstattungswert 1: the minimum of DIN 18015-2."@en .
+
+dhc:EquipmentLevel_1plus a dhc:EquipmentLevel ;
+    rdfs:label "Level 1 plus"@en ;
+    rdfs:comment "Ausstattungswert 1 plus: level 1 with the building automation preparations of DIN 18015-4."@en .
+
+dhc:EquipmentLevel_2 a dhc:EquipmentLevel ;
+    rdfs:label "Level 2 (standard)"@en ;
+    rdfs:comment "Ausstattungswert 2: standard equipment, more sockets and circuits than the minimum."@en .
+
+dhc:EquipmentLevel_3 a dhc:EquipmentLevel ;
+    rdfs:label "Level 3 (comfort)"@en ;
+    rdfs:comment "Ausstattungswert 3: comfort equipment, with building automation."@en .
 
 dhc:Mark_CEBEC a dhc:CertificationMark ;
     rdfs:label "CEBEC"@en ;
@@ -712,6 +736,31 @@ dhc:wiring a owl:DatatypeProperty ;
 # VIEW: automation
 # ════════════════════════════════════════════════════════════
 
+dhc:RoomAutomationFunction a owl:Class ;
+    rdfs:label "Room Automation Function"@en ;
+    rdfs:comment "A function of a room's automation as VDI 3813-2 names it. A board template may list the functions it prepares for (wiring, a bus, a spare row). Instances are used as dropdown values."@en .
+
+dhc:RoomAutomationFunction_ConstantLight a dhc:RoomAutomationFunction ;
+    rdfs:label "Constant light control"@en .
+
+dhc:RoomAutomationFunction_LightDimming a dhc:RoomAutomationFunction ;
+    rdfs:label "Light dimming"@en .
+
+dhc:RoomAutomationFunction_LightSwitching a dhc:RoomAutomationFunction ;
+    rdfs:label "Light switching"@en .
+
+dhc:RoomAutomationFunction_Presence a dhc:RoomAutomationFunction ;
+    rdfs:label "Presence detection"@en .
+
+dhc:RoomAutomationFunction_RoomTemperature a dhc:RoomAutomationFunction ;
+    rdfs:label "Room temperature control"@en .
+
+dhc:RoomAutomationFunction_SunShading a dhc:RoomAutomationFunction ;
+    rdfs:label "Sun shading"@en .
+
+dhc:RoomAutomationFunction_WindowMonitoring a dhc:RoomAutomationFunction ;
+    rdfs:label "Window monitoring"@en .
+
 
 # ════════════════════════════════════════════════════════════
 # VIEW: compliance
@@ -724,6 +773,15 @@ dhc:Norm a owl:Class ;
 dhc:NormEdition a owl:Class ;
     rdfs:label "Norm Edition"@en ;
     rdfs:comment "A specific version/revision of a Norm (e.g. NF C 15-100:2015, NF C 15-100:2024). Each edition has a corresponding C-Box SHACL shape file. New editions are not retroactive — existing installations remain governed by the edition they were built under."@en .
+
+dhc:NormEdition_DIN18015_2020 a dhc:NormEdition ;
+    rdfs:label "DIN 18015-1:2020"@en ;
+    rdfs:comment "DIN 18015-1 of 2020. Builds on DIN VDE 0100 and, for the meter cabinet, VDE-AR-N 4100: a template for this edition is checked against all three. Its shapes are ILLUSTRATIVE and UNVERIFIED (see cbox/electrical/din18015-2020.shapes.ttl)."@en ;
+    dhc:buildsOn dhc:NormEdition_VDE0100_2024,
+        dhc:NormEdition_VDEARN4100_2019 ;
+    dhc:editionOf dhc:Norm_DIN18015 ;
+    dhc:editionYear "2020"^^xsd:gYear ;
+    dhc:shapesFile "cbox/electrical/din18015-2020.shapes.ttl" .
 
 dhc:NormEdition_NFC14100_2008 a dhc:NormEdition ;
     rdfs:label "NF C 14-100:2008"@en ;
@@ -786,11 +844,43 @@ dhc:NormEdition_RGIE_1981 a dhc:NormEdition ;
 
 dhc:NormEdition_RGIE_2020 a dhc:NormEdition ;
     rdfs:label "RGIE / AREI Book 1 (2020)"@en ;
-    rdfs:comment "Book 1 of the new RGIE (low and very-low voltage installations), in force from 1 June 2020, and dhc:latestEdition. No dhc:shapesFile: no shapes have been authored for it."@en ;
+    rdfs:comment "Book 1 of the new RGIE (low and very-low voltage installations), in force from 1 June 2020, and dhc:latestEdition. Its dhc:shapesFile is an EMPTY delta over the 1981 DRAFT: what Book 1 changed for a dwelling is not encoded yet, so checking against 2020 is checking against the 1981 draft rules. It exists so that templates can be kept for the edition in force."@en ;
     dhc:editionEffectiveDate "2020-06-01"^^xsd:date ;
     dhc:editionOf dhc:Norm_RGIE ;
     dhc:editionYear "2020"^^xsd:gYear ;
+    dhc:shapesFile "cbox/electrical/rgie-2020.shapes.ttl" ;
     dhc:supersedes dhc:NormEdition_RGIE_1981 .
+
+dhc:NormEdition_VDE0100_2024 a dhc:NormEdition ;
+    rdfs:label "DIN VDE 0100 (as of 2024)"@en ;
+    rdfs:comment "The DIN VDE 0100 series as it stood in 2024. Its shapes are ILLUSTRATIVE and UNVERIFIED: a few rules as commonly stated (30 mA RCD for final circuits, no type AC, protection by conductor section), not taken from the published parts. See the header of cbox/electrical/vde0100-2024.shapes.ttl."@en ;
+    dhc:editionOf dhc:Norm_VDE0100 ;
+    dhc:editionYear "2024"^^xsd:gYear ;
+    dhc:shapesFile "cbox/electrical/vde0100-2024.shapes.ttl" .
+
+dhc:NormEdition_VDEARN4100_2019 a dhc:NormEdition ;
+    rdfs:label "VDE-AR-N 4100:2019"@en ;
+    rdfs:comment "The edition of April 2019. Its shapes are ILLUSTRATIVE and UNVERIFIED: the make-up of a meter cabinet as commonly stated (see cbox/electrical/vdearn4100-2019.shapes.ttl)."@en ;
+    dhc:editionEffectiveDate "2019-04-01"^^xsd:date ;
+    dhc:editionOf dhc:Norm_VDEARN4100 ;
+    dhc:editionYear "2019"^^xsd:gYear ;
+    dhc:shapesFile "cbox/electrical/vdearn4100-2019.shapes.ttl" .
+
+dhc:NormEdition_VDI3813_2011 a dhc:NormEdition ;
+    rdfs:label "VDI 3813 Part 2:2011"@en ;
+    rdfs:comment "VDI 3813 part 2 of 2011, the room automation functions. No dhc:shapesFile."@en ;
+    dhc:editionOf dhc:Norm_VDI3813 ;
+    dhc:editionYear "2011"^^xsd:gYear .
+
+dhc:Norm_DIN18015 a dhc:Norm ;
+    rdfs:label "DIN 18015"@en ;
+    rdfs:comment "DIN 18015: electrical installations in residential buildings — planning (-1), extent of equipment (-2), wiring zones (-3), building automation (-4). Planning rules on top of DIN VDE 0100: circuits per dwelling, dedicated appliance circuits, the size of the distribution board and its reserve."@en ;
+    dhc:latestEdition dhc:NormEdition_DIN18015_2020 ;
+    dhc:normCategory "Standard" ;
+    dhc:normCountry "DE" ;
+    dhc:normDomain "electrical" ;
+    dhc:normId "din18015" ;
+    dhc:normWeight 1.0 .
 
 dhc:Norm_NFC14100 a dhc:Norm ;
     rdfs:label "NF C 14-100"@en ;
@@ -821,6 +911,42 @@ dhc:Norm_RGIE a dhc:Norm ;
     dhc:normDomain "electrical" ;
     dhc:normId "rgie" ;
     dhc:normWeight 1.0 .
+
+dhc:Norm_VDE0100 a dhc:Norm ;
+    rdfs:label "DIN VDE 0100"@en ;
+    rdfs:comment "DIN VDE 0100 (IEC 60364 in Germany): erection of low-voltage installations — protection (-410), selection of RCDs (-530), wiring and current-carrying capacity (-520), surge protection (-443/-534), special locations (-701 bathrooms). A series of parts with their own dates; DHC keeps it as one norm whose edition is the state of the series it encodes."@en ;
+    dhc:latestEdition dhc:NormEdition_VDE0100_2024 ;
+    dhc:normCategory "Regulation" ;
+    dhc:normCountry "DE" ;
+    dhc:normDomain "electrical" ;
+    dhc:normId "vde0100" ;
+    dhc:normWeight 1.0 .
+
+dhc:Norm_VDEARN4100 a dhc:Norm ;
+    rdfs:label "VDE-AR-N 4100"@en ;
+    rdfs:comment "VDE-AR-N 4100: technical connection rules for low voltage (TAR Niederspannung) — the house connection and the meter cabinet (Zählerschrank): upper connection area, meter fields, the APZ field, the distribution field below."@en ;
+    dhc:latestEdition dhc:NormEdition_VDEARN4100_2019 ;
+    dhc:normCategory "Regulation" ;
+    dhc:normCountry "DE" ;
+    dhc:normDomain "electrical" ;
+    dhc:normId "vdearn4100" ;
+    dhc:normWeight 1.0 .
+
+dhc:Norm_VDI3813 a dhc:Norm ;
+    rdfs:label "VDI 3813"@en ;
+    rdfs:comment "VDI 3813: room automation — the functions a room's automation offers (part 2: lighting, sun shading, presence, room climate …). A template may name the functions it prepares for; the guideline has no shapes, it names functions rather than limits."@en ;
+    dhc:latestEdition dhc:NormEdition_VDI3813_2011 ;
+    dhc:normCategory "BestPractice" ;
+    dhc:normCountry "DE" ;
+    dhc:normDomain "building" ;
+    dhc:normId "vdi3813" ;
+    dhc:normWeight 0.5 .
+
+dhc:buildsOn a owl:ObjectProperty ;
+    rdfs:label "builds on"@en ;
+    rdfs:comment "An edition of another norm that this edition presupposes: what is checked against this edition is also checked against that one (with its own dhc:supersedes chain). DIN 18015-1 builds on DIN VDE 0100 and VDE-AR-N 4100. Unlike dhc:supersedes it crosses norms and replaces nothing."@en ;
+    rdfs:domain dhc:NormEdition ;
+    rdfs:range dhc:NormEdition .
 
 dhc:builtUnder a owl:ObjectProperty ;
     rdfs:label "built under"@en ;

@@ -11,6 +11,7 @@
 @prefix dht:   <https://digitalhome.cloud/templates#> .
 @prefix dhtsh: <https://digitalhome.cloud/shapes/templates#> .
 @prefix dhc:   <https://digitalhome.cloud/ontology#> .
+@prefix brick: <https://brickschema.org/schema/Brick#> .
 @prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix sh:    <http://www.w3.org/ns/shacl#> .
@@ -28,8 +29,14 @@ dhtsh:BoardTemplateShape a sh:NodeShape ;
         [ sh:path dht:forEdition ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ;
           sh:pattern "^https://digitalhome\\.cloud/ontology#NormEdition_" ;
           sh:message "a template is for one norm edition (dhc:NormEdition_…)" ] ,
-        [ sh:path dht:dwelling ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "T1" "T2" "T3" "T4" "T5" "T6" ) ;
-          sh:message "dwelling: T1, T2, T3, T4, T5 or T6" ] ,
+        [ sh:path dht:dwelling ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "T1" "T2" "T3" "T4" "T5" "T6" "flat" "house" ) ;
+          sh:message "dwelling: T1 … T6, flat or house" ] ,
+        [ sh:path dht:equipmentLevel ; sh:maxCount 1 ; sh:class dhc:EquipmentLevel ;
+          sh:message "at most one equipment level (dhc:EquipmentLevel_…)" ] ,
+        [ sh:path dht:roomFunction ; sh:maxCount 12 ; sh:class dhc:RoomAutomationFunction ;
+          sh:message "room functions are dhc:RoomAutomationFunction_…, at most 12" ] ,
+        [ sh:path dht:hasBoard ; sh:maxCount 12 ; sh:class dhc:DistributionBoard ;
+          sh:message "a template has at most 12 more boards (sub-boards, the meter cabinet)" ] ,
         [ sh:path dht:electricHeating ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
           sh:message "electric heating: true or false" ] ,
         [ sh:path dht:rows ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ;
@@ -62,7 +69,9 @@ dhtsh:TemplateRCDShape a sh:NodeShape ;
         [ sh:path dhc:rcdType ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "AC" "A" "F" "B" ) ;
           sh:message "an RCD's type is AC, A, F or B" ] ,
         [ sh:path dht:position ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ;
-          sh:message "an RCD has one position" ] .
+          sh:message "an RCD has one position" ] ,
+        [ sh:path dht:onBoard ; sh:maxCount 1 ; sh:class dhc:DistributionBoard ;
+          sh:message "an RCD sits on at most one board of its template" ] .
 
 dhtsh:TemplateCircuitShape a sh:NodeShape ;
     sh:targetClass dhc:Circuit ;
@@ -85,11 +94,64 @@ dhtsh:TemplateCircuitShape a sh:NodeShape ;
           sh:message "dedicated: true or false" ] ,
         [ sh:path dhc:powerRating ; sh:maxCount 1 ; sh:datatype xsd:decimal ; sh:minInclusive 0 ;
           sh:message "at most one power rating in W (a decimal)" ] ,
-        [ sh:path dhc:hasProtection ; sh:minCount 1 ; sh:maxCount 1 ; sh:class dhc:RCD ;
+        [ sh:path dhc:hasProtection ; sh:maxCount 1 ; sh:class dhc:RCD ;
           sh:message "a circuit sits behind one RCD of its template" ] ,
+        [ sh:path dht:onBoard ; sh:maxCount 1 ; sh:class dhc:DistributionBoard ;
+          sh:message "a feed sits on at most one board of its template" ] ,
         [ sh:path dhc:governedBy ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ;
           sh:message "a circuit is governed by its edition's norm" ] ,
         [ sh:path dht:appliance ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:maxLength 120 ;
           sh:message "at most one appliance, up to 120 characters" ] ,
         [ sh:path dht:position ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ;
           sh:message "a circuit has one position" ] .
+
+# A final circuit sits behind an RCD; only a feed to a sub-board may not.
+dhtsh:CircuitProtectionShape a sh:NodeShape ;
+    sh:targetClass dhc:Circuit ;
+    sh:or (
+        [ sh:property [ sh:path dhc:hasCircuitType ; sh:hasValue dhc:CircuitType_SubBoardFeed ] ]
+        [ sh:property [ sh:path dhc:hasProtection ; sh:minCount 1 ] ]
+    ) ;
+    sh:message "a circuit sits behind one RCD of its template (only a sub-board feed may not)" .
+
+# A sub-board or the meter cabinet. Closed like the rest.
+dhtsh:TemplateBoardShape a sh:NodeShape ;
+    sh:targetClass dhc:DistributionBoard ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property
+        [ sh:path rdfs:label ; sh:minCount 1 ; sh:datatype rdf:langString ; sh:uniqueLang true ; sh:maxLength 120 ;
+          sh:message "a board has a label, one per language" ] ,
+        [ sh:path dht:rows ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ;
+          sh:minInclusive 1 ; sh:maxInclusive 8 ; sh:message "a board has 1 to 8 rows" ] ,
+        [ sh:path dht:modulesPerRow ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ;
+          sh:minInclusive 4 ; sh:maxInclusive 40 ; sh:message "a row has 4 to 40 modules" ] ,
+        [ sh:path dht:fedBy ; sh:maxCount 1 ; sh:class dhc:Circuit ;
+          sh:message "a sub-board is fed by one circuit of its template" ] ,
+        [ sh:path dht:level ; sh:maxCount 1 ; sh:datatype xsd:integer ;
+          sh:message "at most one level, an integer" ] ,
+        [ sh:path brick:hasPart ; sh:maxCount 12 ; sh:class dhc:MeterCabinetField ;
+          sh:message "a meter cabinet holds at most 12 fields (dhc:MeterCabinetField)" ] ,
+        [ sh:path dht:position ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ;
+          sh:message "a board has one position" ] .
+
+# A sub-board is fed: every board but the meter cabinet names its feed.
+dhtsh:SubBoardFeedShape a sh:NodeShape ;
+    sh:targetClass dhc:DistributionBoard ;
+    sh:or (
+        [ sh:class dhc:MeterCabinet ]
+        [ sh:property [ sh:path dht:fedBy ; sh:minCount 1 ] ]
+    ) ;
+    sh:message "a sub-board names the circuit that feeds it (dht:fedBy)" .
+
+dhtsh:TemplateFieldShape a sh:NodeShape ;
+    sh:targetClass dhc:MeterCabinetField ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property
+        [ sh:path rdfs:label ; sh:minCount 1 ; sh:datatype rdf:langString ; sh:uniqueLang true ; sh:maxLength 120 ;
+          sh:message "a field has a label, one per language" ] ,
+        [ sh:path dht:rows ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 8 ;
+          sh:message "a field has at most 8 rows" ] ,
+        [ sh:path dht:position ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ;
+          sh:message "a field has one position" ] .

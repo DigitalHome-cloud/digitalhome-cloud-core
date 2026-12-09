@@ -115,7 +115,10 @@ describe('the edition→shapes binding', () => {
         return !latest || objectsOf(latest, 'shapesFile').length === 0;
       })
       .map(short);
-    expect(bad, 'norm whose edition in force has no shapes — nothing under it can be proven current').toEqual(['dhc:Norm_NFC14100', 'dhc:Norm_RGIE']);
+    // RGIE 2020 left this list when it got a shapes file — an EMPTY delta over
+    // the 1981 draft, said so in its label, its manifest entry and its T-Box
+    // comment, so that templates can be kept for the edition in force.
+    expect(bad, 'norm whose edition in force has no shapes — nothing under it can be proven current').toEqual(['dhc:Norm_NFC14100']);
   });
 
   it('every edition that declares shapes resolves to a norm with a latestEdition', () => {
