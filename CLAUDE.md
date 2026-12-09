@@ -93,7 +93,21 @@ schema/
   market/
     market.ttl                ← Marketplace vocabulary (dhp: articles of a seller's catalogue; no prices)
     market.shapes.ttl         ← Closed SHACL shapes every saved seller catalogue must pass
-                                (copied into the Lambdas by scripts/sync-market-shapes.mjs)
+                                (copied into the Lambdas by scripts/sync-market-shapes.mjs).
+                                The part between its GENERATED markers is written by
+                                scripts/catalogue-shapes.mjs: the dhc: properties an article
+                                may carry (dhp:Article dhp:articleProperty in market.ttl) and
+                                the vendor family classes it may be typed with
+    seed/{schneider,hager}.ttl ← UNVERIFIED seed article graphs (darkfactory ADR 0026), written
+                                once to stage as seller graphs; the source then is the cloud
+  vendors/
+    <seller>.ttl              ← One T-Box per vendor (schneider, hager, legrand, abb, siemens),
+                                namespace https://digitalhome.cloud/vendor/<seller>#: its
+                                ranges (dhc:ProductRange: countries, marks, mounting system)
+                                and families (subclasses of the agnostic dhc: classes).
+                                UNVERIFIED. Hand-written; ontology_explorer.py does not touch
+                                them. After a change: node scripts/catalogue-shapes.mjs, then
+                                node scripts/sync-market-shapes.mjs (tests/market/catalogue.test.js)
   templates/
     templates.ttl             ← Board template vocabulary (dht:): a board, its RCDs and circuits
     templates.shapes.ttl      ← Closed SHACL shapes every saved template graph must pass

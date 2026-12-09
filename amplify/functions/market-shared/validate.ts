@@ -30,15 +30,15 @@ export async function validateListing(ttl: string, seller: string): Promise<Verd
   const typed = new Set(quads.filter((q) => q.predicate.value === RDF_TYPE && q.object.value === ARTICLE).map((q) => q.subject.value));
   const untyped = [...subjects].find((s) => !typed.has(s));
   if (untyped) problems.push(`${untyped} is not a dhp:Article`);
-  const wrongType = quads.find((q) => q.predicate.value === RDF_TYPE && q.object.value !== ARTICLE);
-  if (wrongType) problems.push(`only dhp:Article is allowed as a type, not ${wrongType.object.value}`);
+  // Other types (a vendor family class of schema/vendors) are the shapes' to check.
   if (problems.length) return bad(problems, quads.length);
 
   shapes ??= (() => { const d = rdf.dataset(); d.addAll(new N3.Parser().parse(SHAPES)); return d; })();
   const data = rdf.dataset();
   data.addAll(quads);
   const report = await new SHACLValidator(shapes, { factory: rdf as any }).validate(data);
-  const short = (iri: string) => iri.replace("https://digitalhome.cloud/pro#", "dhp:");
+  const short = (iri: string) => iri.replace("https://digitalhome.cloud/pro#", "dhp:").replace("https://digitalhome.cloud/ontology#", "dhc:")
+    .replace("http://www.w3.org/1999/02/22-rdf-syntax-ns#type", "rdf:type");
   const found = [...new Set(report.results.map((r: any) => {
     const where = r.focusNode?.value?.slice(prefix.length) ?? "?";
     const what = r.message?.[0]?.value ?? "invalid";

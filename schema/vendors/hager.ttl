@@ -1,0 +1,157 @@
+# Hager — vendor T-Box (darkfactory ADR 0026).
+#
+# ⚠ UNVERIFIED. Ranges, families and their country, mark and mounting facts
+# were compiled from public catalogue knowledge on 2026-12-09 and have not
+# been checked against Hager's own documentation. Spot-check before
+# anything is built on them.
+#
+# What is here: the vendor's ranges (dhc:ProductRange) with the countries they
+# are sold in, the marks they carry and the mounting system they use, and the
+# vendor's families as subclasses of the vendor-agnostic classes
+# (schema/tbox/dhc-core.ttl). NOT here: articles. Those live in the seller's
+# marketplace graph (ADR 0016), typed with a family class below; the seeds are
+# schema/market/seed/<seller>.ttl. After changing this file run
+# node scripts/catalogue-shapes.mjs (the market shapes list every family).
+
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix dhc:  <https://digitalhome.cloud/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix hager: <https://digitalhome.cloud/vendor/hager#> .
+
+<https://digitalhome.cloud/vendor/hager> a owl:Ontology ;
+    rdfs:label "Hager catalogue T-Box"@en ;
+    dcterms:description "UNVERIFIED: Hager's ranges and families, from public catalogue knowledge; not checked against the vendor's documentation."@en ;
+    owl:imports <https://digitalhome.cloud/ontology> ;
+    owl:versionInfo "0.1.0" .
+
+hager:System_CombFR a dhc:MountingSystem ;
+    rdfs:label "Hager comb system (FR, 1P+N 1 module)"@en , "Hager Kammsystem (FR)"@de , "système à peigne Hager (FR)"@fr .
+
+# ── Hager résidentiel (FR) ──
+
+hager:Range_ResidentialFR a dhc:ProductRange ;
+    rdfs:label "Hager résidentiel (FR)"@en , "Hager résidentiel (FR)"@de , "Hager résidentiel (FR)"@fr ;
+    rdfs:comment "French residential devices (MF… circuit breakers, CD…F RCDs, AD…F RCBOs) and gamma enclosures."@en ;
+    dhc:availableIn dhc:Country_FR ;
+    dhc:certificationMark dhc:Mark_NF ;
+    dhc:mountsOn hager:System_CombFR .
+
+hager:ResidentialFR_MiniatureCircuitBreaker a owl:Class ;
+    rdfs:subClassOf dhc:MiniatureCircuitBreaker ;
+    rdfs:label "Hager résidentiel (FR) circuit breaker"@en , "Hager résidentiel (FR) Leitungsschutzschalter"@de , "Hager résidentiel (FR) disjoncteur"@fr ;
+    dhc:inRange hager:Range_ResidentialFR .
+
+hager:ResidentialFR_RCD a owl:Class ;
+    rdfs:subClassOf dhc:RCD ;
+    rdfs:label "Hager résidentiel (FR) residual current device"@en , "Hager résidentiel (FR) FI-Schutzschalter"@de , "Hager résidentiel (FR) interrupteur différentiel"@fr ;
+    dhc:inRange hager:Range_ResidentialFR .
+
+hager:ResidentialFR_RCBO a owl:Class ;
+    rdfs:subClassOf dhc:RCBO ;
+    rdfs:label "Hager résidentiel (FR) RCBO"@en , "Hager résidentiel (FR) FI/LS-Schalter"@de , "Hager résidentiel (FR) disjoncteur différentiel"@fr ;
+    dhc:inRange hager:Range_ResidentialFR .
+
+hager:ResidentialFR_SurgeProtector a owl:Class ;
+    rdfs:subClassOf dhc:SurgeProtector ;
+    rdfs:label "Hager résidentiel (FR) surge protector"@en , "Hager résidentiel (FR) Überspannungsschutz"@de , "Hager résidentiel (FR) parafoudre"@fr ;
+    dhc:inRange hager:Range_ResidentialFR .
+
+hager:ResidentialFR_Enclosure a owl:Class ;
+    rdfs:subClassOf dhc:Enclosure ;
+    rdfs:label "Hager résidentiel (FR) enclosure"@en , "Hager résidentiel (FR) Verteiler"@de , "Hager résidentiel (FR) coffret"@fr ;
+    dhc:inRange hager:Range_ResidentialFR .
+
+hager:ResidentialFR_CombBusbar a owl:Class ;
+    rdfs:subClassOf dhc:CombBusbar ;
+    rdfs:label "Hager résidentiel (FR) comb busbar"@en , "Hager résidentiel (FR) Phasenschiene"@de , "Hager résidentiel (FR) peigne"@fr ;
+    dhc:inRange hager:Range_ResidentialFR .
+
+hager:ResidentialFR_IsolatorSwitch a owl:Class ;
+    rdfs:subClassOf dhc:IsolatorSwitch ;
+    rdfs:label "Hager résidentiel (FR) main switch"@en , "Hager résidentiel (FR) Hauptschalter"@de , "Hager résidentiel (FR) interrupteur-sectionneur"@fr ;
+    dhc:inRange hager:Range_ResidentialFR .
+
+hager:System_CombDE a dhc:MountingSystem ;
+    rdfs:label "Hager comb busbar system (DE)"@en , "Hager Phasenschienensystem (DE)"@de , "système à peigne Hager (DE)"@fr .
+
+# ── Hager Installationsgeräte (DE) ──
+
+hager:Range_InstallationDE a dhc:ProductRange ;
+    rdfs:label "Hager Installationsgeräte (DE)"@en , "Hager Installationsgeräte (DE)"@de , "Hager Installationsgeräte (DE)"@fr ;
+    rdfs:comment "German installation devices (MBN/MCN/MLN circuit breakers, CDA…D RCDs), volta small distribution boards and univers meter cabinets."@en ;
+    dhc:availableIn dhc:Country_DE ;
+    dhc:certificationMark dhc:Mark_VDE ;
+    dhc:mountsOn hager:System_CombDE .
+
+hager:InstallationDE_MiniatureCircuitBreaker a owl:Class ;
+    rdfs:subClassOf dhc:MiniatureCircuitBreaker ;
+    rdfs:label "Hager Installationsgeräte (DE) circuit breaker"@en , "Hager Installationsgeräte (DE) Leitungsschutzschalter"@de , "Hager Installationsgeräte (DE) disjoncteur"@fr ;
+    dhc:inRange hager:Range_InstallationDE .
+
+hager:InstallationDE_RCD a owl:Class ;
+    rdfs:subClassOf dhc:RCD ;
+    rdfs:label "Hager Installationsgeräte (DE) residual current device"@en , "Hager Installationsgeräte (DE) FI-Schutzschalter"@de , "Hager Installationsgeräte (DE) interrupteur différentiel"@fr ;
+    dhc:inRange hager:Range_InstallationDE .
+
+hager:InstallationDE_RCBO a owl:Class ;
+    rdfs:subClassOf dhc:RCBO ;
+    rdfs:label "Hager Installationsgeräte (DE) RCBO"@en , "Hager Installationsgeräte (DE) FI/LS-Schalter"@de , "Hager Installationsgeräte (DE) disjoncteur différentiel"@fr ;
+    dhc:inRange hager:Range_InstallationDE .
+
+hager:InstallationDE_SurgeProtector a owl:Class ;
+    rdfs:subClassOf dhc:SurgeProtector ;
+    rdfs:label "Hager Installationsgeräte (DE) surge protector"@en , "Hager Installationsgeräte (DE) Überspannungsschutz"@de , "Hager Installationsgeräte (DE) parafoudre"@fr ;
+    dhc:inRange hager:Range_InstallationDE .
+
+hager:InstallationDE_Enclosure a owl:Class ;
+    rdfs:subClassOf dhc:Enclosure ;
+    rdfs:label "Hager Installationsgeräte (DE) enclosure"@en , "Hager Installationsgeräte (DE) Verteiler"@de , "Hager Installationsgeräte (DE) coffret"@fr ;
+    dhc:inRange hager:Range_InstallationDE .
+
+hager:InstallationDE_CombBusbar a owl:Class ;
+    rdfs:subClassOf dhc:CombBusbar ;
+    rdfs:label "Hager Installationsgeräte (DE) comb busbar"@en , "Hager Installationsgeräte (DE) Phasenschiene"@de , "Hager Installationsgeräte (DE) peigne"@fr ;
+    dhc:inRange hager:Range_InstallationDE .
+
+hager:InstallationDE_IsolatorSwitch a owl:Class ;
+    rdfs:subClassOf dhc:IsolatorSwitch ;
+    rdfs:label "Hager Installationsgeräte (DE) main switch"@en , "Hager Installationsgeräte (DE) Hauptschalter"@de , "Hager Installationsgeräte (DE) interrupteur-sectionneur"@fr ;
+    dhc:inRange hager:Range_InstallationDE .
+
+hager:InstallationDE_MeterCabinet a owl:Class ;
+    rdfs:subClassOf dhc:MeterCabinet ;
+    rdfs:label "Hager Installationsgeräte (DE) meter cabinet"@en , "Hager Installationsgeräte (DE) Zählerschrank"@de , "Hager Installationsgeräte (DE) armoire de comptage"@fr ;
+    dhc:inRange hager:Range_InstallationDE .
+
+hager:System_CombBE a dhc:MountingSystem ;
+    rdfs:label "Hager comb system (BE)"@en , "Hager Kammsystem (BE)"@de , "système à peigne Hager (BE)"@fr .
+
+# ── Hager (BE) ──
+
+hager:Range_InstallationBE a dhc:ProductRange ;
+    rdfs:label "Hager (BE)"@en , "Hager (BE)"@de , "Hager (BE)"@fr ;
+    rdfs:comment "Devices for the Belgian market (6 kA circuit breakers, RCDs to RGIE)."@en ;
+    dhc:availableIn dhc:Country_BE ;
+    dhc:certificationMark dhc:Mark_CEBEC ;
+    dhc:mountsOn hager:System_CombBE .
+
+hager:InstallationBE_MiniatureCircuitBreaker a owl:Class ;
+    rdfs:subClassOf dhc:MiniatureCircuitBreaker ;
+    rdfs:label "Hager (BE) circuit breaker"@en , "Hager (BE) Leitungsschutzschalter"@de , "Hager (BE) disjoncteur"@fr ;
+    dhc:inRange hager:Range_InstallationBE .
+
+hager:InstallationBE_RCD a owl:Class ;
+    rdfs:subClassOf dhc:RCD ;
+    rdfs:label "Hager (BE) residual current device"@en , "Hager (BE) FI-Schutzschalter"@de , "Hager (BE) interrupteur différentiel"@fr ;
+    dhc:inRange hager:Range_InstallationBE .
+
+hager:InstallationBE_Enclosure a owl:Class ;
+    rdfs:subClassOf dhc:Enclosure ;
+    rdfs:label "Hager (BE) enclosure"@en , "Hager (BE) Verteiler"@de , "Hager (BE) coffret"@fr ;
+    dhc:inRange hager:Range_InstallationBE .
+
+hager:InstallationBE_CombBusbar a owl:Class ;
+    rdfs:subClassOf dhc:CombBusbar ;
+    rdfs:label "Hager (BE) comb busbar"@en , "Hager (BE) Phasenschiene"@de , "Hager (BE) peigne"@fr ;
+    dhc:inRange hager:Range_InstallationBE .

@@ -1,0 +1,87 @@
+# ABB — vendor T-Box (darkfactory ADR 0026).
+#
+# ⚠ UNVERIFIED. Ranges, families and their country, mark and mounting facts
+# were compiled from public catalogue knowledge on 2026-12-09 and have not
+# been checked against ABB's own documentation. Spot-check before
+# anything is built on them.
+#
+# What is here: the vendor's ranges (dhc:ProductRange) with the countries they
+# are sold in, the marks they carry and the mounting system they use, and the
+# vendor's families as subclasses of the vendor-agnostic classes
+# (schema/tbox/dhc-core.ttl). NOT here: articles. Those live in the seller's
+# marketplace graph (ADR 0016), typed with a family class below; the seeds are
+# schema/market/seed/<seller>.ttl. After changing this file run
+# node scripts/catalogue-shapes.mjs (the market shapes list every family).
+
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix dhc:  <https://digitalhome.cloud/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix abb: <https://digitalhome.cloud/vendor/abb#> .
+
+<https://digitalhome.cloud/vendor/abb> a owl:Ontology ;
+    rdfs:label "ABB catalogue T-Box"@en ;
+    dcterms:description "UNVERIFIED: ABB's ranges and families, from public catalogue knowledge; not checked against the vendor's documentation."@en ;
+    owl:imports <https://digitalhome.cloud/ontology> ;
+    owl:versionInfo "0.1.0" .
+
+abb:System_SystemProM a dhc:MountingSystem ;
+    rdfs:label "System pro M busbar system"@en , "System pro M Sammelschienensystem"@de , "système de peignes System pro M"@fr .
+
+# ── System pro M compact ──
+
+abb:Range_SystemProM a dhc:ProductRange ;
+    rdfs:label "System pro M compact"@en , "System pro M compact"@de , "System pro M compact"@fr ;
+    rdfs:comment "Modular devices (S200 circuit breakers, F200 RCDs, DS201 RCBOs, OVR SPDs)."@en ;
+    dhc:availableIn dhc:Country_DE , dhc:Country_FR , dhc:Country_BE ;
+    dhc:certificationMark dhc:Mark_VDE ;
+    dhc:mountsOn abb:System_SystemProM .
+
+abb:SystemProM_MiniatureCircuitBreaker a owl:Class ;
+    rdfs:subClassOf dhc:MiniatureCircuitBreaker ;
+    rdfs:label "System pro M compact circuit breaker"@en , "System pro M compact Leitungsschutzschalter"@de , "System pro M compact disjoncteur"@fr ;
+    dhc:inRange abb:Range_SystemProM .
+
+abb:SystemProM_RCD a owl:Class ;
+    rdfs:subClassOf dhc:RCD ;
+    rdfs:label "System pro M compact residual current device"@en , "System pro M compact FI-Schutzschalter"@de , "System pro M compact interrupteur différentiel"@fr ;
+    dhc:inRange abb:Range_SystemProM .
+
+abb:SystemProM_RCBO a owl:Class ;
+    rdfs:subClassOf dhc:RCBO ;
+    rdfs:label "System pro M compact RCBO"@en , "System pro M compact FI/LS-Schalter"@de , "System pro M compact disjoncteur différentiel"@fr ;
+    dhc:inRange abb:Range_SystemProM .
+
+abb:SystemProM_SurgeProtector a owl:Class ;
+    rdfs:subClassOf dhc:SurgeProtector ;
+    rdfs:label "System pro M compact surge protector"@en , "System pro M compact Überspannungsschutz"@de , "System pro M compact parafoudre"@fr ;
+    dhc:inRange abb:Range_SystemProM .
+
+abb:SystemProM_CombBusbar a owl:Class ;
+    rdfs:subClassOf dhc:CombBusbar ;
+    rdfs:label "System pro M compact comb busbar"@en , "System pro M compact Phasenschiene"@de , "System pro M compact peigne"@fr ;
+    dhc:inRange abb:Range_SystemProM .
+
+abb:SystemProM_IsolatorSwitch a owl:Class ;
+    rdfs:subClassOf dhc:IsolatorSwitch ;
+    rdfs:label "System pro M compact main switch"@en , "System pro M compact Hauptschalter"@de , "System pro M compact interrupteur-sectionneur"@fr ;
+    dhc:inRange abb:Range_SystemProM .
+
+# ── Striebel & John ──
+
+abb:Range_StriebelJohn a dhc:ProductRange ;
+    rdfs:label "Striebel & John"@en , "Striebel & John"@de , "Striebel & John"@fr ;
+    rdfs:comment "Small distribution boards and meter cabinets for the German market."@en ;
+    dhc:availableIn dhc:Country_DE ;
+    dhc:certificationMark dhc:Mark_VDE ;
+    dhc:mountsOn abb:System_SystemProM .
+
+abb:StriebelJohn_Enclosure a owl:Class ;
+    rdfs:subClassOf dhc:Enclosure ;
+    rdfs:label "Striebel & John enclosure"@en , "Striebel & John Verteiler"@de , "Striebel & John coffret"@fr ;
+    dhc:inRange abb:Range_StriebelJohn .
+
+abb:StriebelJohn_MeterCabinet a owl:Class ;
+    rdfs:subClassOf dhc:MeterCabinet ;
+    rdfs:label "Striebel & John meter cabinet"@en , "Striebel & John Zählerschrank"@de , "Striebel & John armoire de comptage"@fr ;
+    dhc:inRange abb:Range_StriebelJohn .

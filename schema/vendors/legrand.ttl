@@ -1,0 +1,73 @@
+# Legrand — vendor T-Box (darkfactory ADR 0026).
+#
+# ⚠ UNVERIFIED. Ranges, families and their country, mark and mounting facts
+# were compiled from public catalogue knowledge on 2026-12-09 and have not
+# been checked against Legrand's own documentation. Spot-check before
+# anything is built on them.
+#
+# What is here: the vendor's ranges (dhc:ProductRange) with the countries they
+# are sold in, the marks they carry and the mounting system they use, and the
+# vendor's families as subclasses of the vendor-agnostic classes
+# (schema/tbox/dhc-core.ttl). NOT here: articles. Those live in the seller's
+# marketplace graph (ADR 0016), typed with a family class below; the seeds are
+# schema/market/seed/<seller>.ttl. After changing this file run
+# node scripts/catalogue-shapes.mjs (the market shapes list every family).
+
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix dhc:  <https://digitalhome.cloud/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix legrand: <https://digitalhome.cloud/vendor/legrand#> .
+
+<https://digitalhome.cloud/vendor/legrand> a owl:Ontology ;
+    rdfs:label "Legrand catalogue T-Box"@en ;
+    dcterms:description "UNVERIFIED: Legrand's ranges and families, from public catalogue knowledge; not checked against the vendor's documentation."@en ;
+    owl:imports <https://digitalhome.cloud/ontology> ;
+    owl:versionInfo "0.1.0" .
+
+legrand:System_DX3 a dhc:MountingSystem ;
+    rdfs:label "DX³ comb system"@en , "DX³ Kammsystem"@de , "système à peigne DX³"@fr .
+
+# ── DX³ ──
+
+legrand:Range_DX3 a dhc:ProductRange ;
+    rdfs:label "DX³"@en , "DX³"@de , "DX³"@fr ;
+    rdfs:comment "Modular protection range (circuit breakers, RCDs, RCBOs) with Drivia enclosures."@en ;
+    dhc:availableIn dhc:Country_FR , dhc:Country_BE ;
+    dhc:certificationMark dhc:Mark_NF , dhc:Mark_CEBEC ;
+    dhc:mountsOn legrand:System_DX3 .
+
+legrand:DX3_MiniatureCircuitBreaker a owl:Class ;
+    rdfs:subClassOf dhc:MiniatureCircuitBreaker ;
+    rdfs:label "DX³ circuit breaker"@en , "DX³ Leitungsschutzschalter"@de , "DX³ disjoncteur"@fr ;
+    dhc:inRange legrand:Range_DX3 .
+
+legrand:DX3_RCD a owl:Class ;
+    rdfs:subClassOf dhc:RCD ;
+    rdfs:label "DX³ residual current device"@en , "DX³ FI-Schutzschalter"@de , "DX³ interrupteur différentiel"@fr ;
+    dhc:inRange legrand:Range_DX3 .
+
+legrand:DX3_RCBO a owl:Class ;
+    rdfs:subClassOf dhc:RCBO ;
+    rdfs:label "DX³ RCBO"@en , "DX³ FI/LS-Schalter"@de , "DX³ disjoncteur différentiel"@fr ;
+    dhc:inRange legrand:Range_DX3 .
+
+legrand:DX3_SurgeProtector a owl:Class ;
+    rdfs:subClassOf dhc:SurgeProtector ;
+    rdfs:label "DX³ surge protector"@en , "DX³ Überspannungsschutz"@de , "DX³ parafoudre"@fr ;
+    dhc:inRange legrand:Range_DX3 .
+
+legrand:DX3_Enclosure a owl:Class ;
+    rdfs:subClassOf dhc:Enclosure ;
+    rdfs:label "DX³ enclosure"@en , "DX³ Verteiler"@de , "DX³ coffret"@fr ;
+    dhc:inRange legrand:Range_DX3 .
+
+legrand:DX3_CombBusbar a owl:Class ;
+    rdfs:subClassOf dhc:CombBusbar ;
+    rdfs:label "DX³ comb busbar"@en , "DX³ Phasenschiene"@de , "DX³ peigne"@fr ;
+    dhc:inRange legrand:Range_DX3 .
+
+legrand:DX3_IsolatorSwitch a owl:Class ;
+    rdfs:subClassOf dhc:IsolatorSwitch ;
+    rdfs:label "DX³ main switch"@en , "DX³ Hauptschalter"@de , "DX³ interrupteur-sectionneur"@fr ;
+    dhc:inRange legrand:Range_DX3 .

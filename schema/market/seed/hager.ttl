@@ -1,0 +1,271 @@
+# Hager — SEED of the seller graph "hager" (darkfactory ADR 0026).
+#
+# ⚠ UNVERIFIED. 33 articles written by hand from public catalogue knowledge on
+# 2026-12-09, each with dhp:status "unverified". 20 of the references (marked
+# "# ✓ listing") were seen in a vendor or shop listing with the same rating; the
+# others follow the vendor's numbering and may not exist or may differ. No EANs,
+# images or datasheets: those come from the vendor's own data (BMEcat/ETIM).
+#
+# This is a seed, not the source: the seller graph lives in the cloud (ADR 0016),
+# written once to stage with scripts/market.mjs or the Portal's import, then
+# edited there. It must pass schema/market/market.shapes.ttl
+# (tests/market/catalogue.test.js).
+
+@prefix dhc:  <https://digitalhome.cloud/ontology#> .
+@prefix dhp:  <https://digitalhome.cloud/pro#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix hager: <https://digitalhome.cloud/vendor/hager#> .
+@prefix a:    <https://digitalhome.cloud/id/market/hager/> .
+
+# ── ResidentialFR · circuit breaker ──
+
+a:MFN710 a dhp:Article , hager:ResidentialFR_MiniatureCircuitBreaker ;
+    dhp:partner "hager" ; dhp:reference "MFN710" ; dhp:brand "Hager" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P+N C10 3 kA"@en , "Leitungsschutzschalter 1P+N C10 3 kA"@de , "disjoncteur 1P+N C10 3 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 10.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 3.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:MFN716 a dhp:Article , hager:ResidentialFR_MiniatureCircuitBreaker ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "MFN716" ; dhp:brand "Hager" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P+N C16 3 kA"@en , "Leitungsschutzschalter 1P+N C16 3 kA"@de , "disjoncteur 1P+N C16 3 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 3.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:MFN720 a dhp:Article , hager:ResidentialFR_MiniatureCircuitBreaker ;
+    dhp:partner "hager" ; dhp:reference "MFN720" ; dhp:brand "Hager" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P+N C20 3 kA"@en , "Leitungsschutzschalter 1P+N C20 3 kA"@de , "disjoncteur 1P+N C20 3 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 20.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 3.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:MFN732 a dhp:Article , hager:ResidentialFR_MiniatureCircuitBreaker ;
+    dhp:partner "hager" ; dhp:reference "MFN732" ; dhp:brand "Hager" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P+N C32 3 kA"@en , "Leitungsschutzschalter 1P+N C32 3 kA"@de , "disjoncteur 1P+N C32 3 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 32.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 3.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+# ── ResidentialFR · RCD ──
+
+a:CDA749F a dhp:Article , hager:ResidentialFR_RCD ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "CDA749F" ; dhp:brand "Hager" ; dhp:deviceType "RCD" ;
+    rdfs:label "RCD 2P 40 A 30 mA type A"@en , "FI-Schutzschalter 2P 40 A 30 mA type A"@de , "interrupteur différentiel 2P 40 A 30 mA type A"@fr ;
+    dhc:poles "2P" ; dhc:ratedCurrent 40.0 ; dhc:rcdType "A" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61008-1" ;
+    dhp:status "unverified" .
+
+a:CDS740F a dhp:Article , hager:ResidentialFR_RCD ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "CDS740F" ; dhp:brand "Hager" ; dhp:deviceType "RCD" ;
+    rdfs:label "RCD 2P 40 A 30 mA type F"@en , "FI-Schutzschalter 2P 40 A 30 mA type F"@de , "interrupteur différentiel 2P 40 A 30 mA type F"@fr ;
+    dhc:poles "2P" ; dhc:ratedCurrent 40.0 ; dhc:rcdType "F" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61008-1" ;
+    dhp:status "unverified" .
+
+a:CDA763F a dhp:Article , hager:ResidentialFR_RCD ;
+    dhp:partner "hager" ; dhp:reference "CDA763F" ; dhp:brand "Hager" ; dhp:deviceType "RCD" ;
+    rdfs:label "RCD 2P 63 A 30 mA type A"@en , "FI-Schutzschalter 2P 63 A 30 mA type A"@de , "interrupteur différentiel 2P 63 A 30 mA type A"@fr ;
+    dhc:poles "2P" ; dhc:ratedCurrent 63.0 ; dhc:rcdType "A" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61008-1" ;
+    dhp:status "unverified" .
+
+# ── ResidentialFR · RCBO ──
+
+a:ADF716F a dhp:Article , hager:ResidentialFR_RCBO ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "ADF716F" ; dhp:brand "Hager" ; dhp:deviceType "RCBO" ;
+    rdfs:label "RCBO 1P+N C16 30 mA type F 3 kA"@en , "FI/LS-Schalter 1P+N C16 30 mA type F 3 kA"@de , "disjoncteur différentiel 1P+N C16 30 mA type F 3 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 3.0 ; dhc:rcdType "F" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61009-1" ;
+    dhp:status "unverified" .
+
+a:ADC716F a dhp:Article , hager:ResidentialFR_RCBO ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "ADC716F" ; dhp:brand "Hager" ; dhp:deviceType "RCBO" ;
+    rdfs:label "RCBO 1P+N C16 30 mA type AC 3 kA"@en , "FI/LS-Schalter 1P+N C16 30 mA type AC 3 kA"@de , "disjoncteur différentiel 1P+N C16 30 mA type AC 3 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 3.0 ; dhc:rcdType "AC" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61009-1" ;
+    dhp:status "unverified" .
+
+# ── ResidentialFR · surge protector ──
+
+a:SPN215R a dhp:Article , hager:ResidentialFR_SurgeProtector ;
+    dhp:partner "hager" ; dhp:reference "SPN215R" ; dhp:brand "Hager" ; dhp:deviceType "SPD" ;
+    rdfs:label "surge protector 1P+N"@en , "Überspannungsschutz 1P+N"@de , "parafoudre 1P+N"@fr ;
+    dhc:poles "1P+N" ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61643-11" ;
+    dhp:status "unverified" .
+
+# ── ResidentialFR · comb busbar ──
+
+a:KB163P a dhp:Article , hager:ResidentialFR_CombBusbar ;
+    dhp:partner "hager" ; dhp:reference "KB163P" ; dhp:brand "Hager" ; dhp:deviceType "COMB" ;
+    rdfs:label "comb busbar 1P+N"@en , "Phasenschiene 1P+N"@de , "peigne 1P+N"@fr ;
+    dhc:poles "1P+N" ;
+    dhp:status "unverified" .
+
+# ── ResidentialFR · enclosure ──
+
+a:GD113A a dhp:Article , hager:ResidentialFR_Enclosure ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "GD113A" ; dhp:brand "Hager" ; dhp:deviceType "ENC" ;
+    rdfs:label "enclosure 1 × 13"@en , "Kleinverteiler 1 × 13"@de , "coffret 1 × 13"@fr ;
+    dhc:rows 1 ; dhc:modulesPerRow 13 ;
+    dhp:conformsTo "EN 60670-24" ;
+    dhp:status "unverified" .
+
+a:GD213A a dhp:Article , hager:ResidentialFR_Enclosure ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "GD213A" ; dhp:brand "Hager" ; dhp:deviceType "ENC" ;
+    rdfs:label "enclosure 2 × 13"@en , "Kleinverteiler 2 × 13"@de , "coffret 2 × 13"@fr ;
+    dhc:rows 2 ; dhc:modulesPerRow 13 ;
+    dhp:conformsTo "EN 60670-24" ;
+    dhp:status "unverified" .
+
+a:GD313A a dhp:Article , hager:ResidentialFR_Enclosure ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "GD313A" ; dhp:brand "Hager" ; dhp:deviceType "ENC" ;
+    rdfs:label "enclosure 3 × 13"@en , "Kleinverteiler 3 × 13"@de , "coffret 3 × 13"@fr ;
+    dhc:rows 3 ; dhc:modulesPerRow 13 ;
+    dhp:conformsTo "EN 60670-24" ;
+    dhp:status "unverified" .
+
+a:GD413A a dhp:Article , hager:ResidentialFR_Enclosure ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "GD413A" ; dhp:brand "Hager" ; dhp:deviceType "ENC" ;
+    rdfs:label "enclosure 4 × 13"@en , "Kleinverteiler 4 × 13"@de , "coffret 4 × 13"@fr ;
+    dhc:rows 4 ; dhc:modulesPerRow 13 ;
+    dhp:conformsTo "EN 60670-24" ;
+    dhp:status "unverified" .
+
+# ── InstallationDE · circuit breaker ──
+
+a:MCN110 a dhp:Article , hager:InstallationDE_MiniatureCircuitBreaker ;
+    dhp:partner "hager" ; dhp:reference "MCN110" ; dhp:brand "Hager" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P C10 6 kA"@en , "Leitungsschutzschalter 1P C10 6 kA"@de , "disjoncteur 1P C10 6 kA"@fr ;
+    dhc:poles "1P" ; dhc:ratedCurrent 10.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 6.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:MCN116 a dhp:Article , hager:InstallationDE_MiniatureCircuitBreaker ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "MCN116" ; dhp:brand "Hager" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P C16 6 kA"@en , "Leitungsschutzschalter 1P C16 6 kA"@de , "disjoncteur 1P C16 6 kA"@fr ;
+    dhc:poles "1P" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 6.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:MCN120 a dhp:Article , hager:InstallationDE_MiniatureCircuitBreaker ;
+    dhp:partner "hager" ; dhp:reference "MCN120" ; dhp:brand "Hager" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P C20 6 kA"@en , "Leitungsschutzschalter 1P C20 6 kA"@de , "disjoncteur 1P C20 6 kA"@fr ;
+    dhc:poles "1P" ; dhc:ratedCurrent 20.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 6.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:MCN132 a dhp:Article , hager:InstallationDE_MiniatureCircuitBreaker ;
+    dhp:partner "hager" ; dhp:reference "MCN132" ; dhp:brand "Hager" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P C32 6 kA"@en , "Leitungsschutzschalter 1P C32 6 kA"@de , "disjoncteur 1P C32 6 kA"@fr ;
+    dhc:poles "1P" ; dhc:ratedCurrent 32.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 6.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:MBN116 a dhp:Article , hager:InstallationDE_MiniatureCircuitBreaker ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "MBN116" ; dhp:brand "Hager" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P B16 6 kA"@en , "Leitungsschutzschalter 1P B16 6 kA"@de , "disjoncteur 1P B16 6 kA"@fr ;
+    dhc:poles "1P" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "B" ; dhc:breakingCapacityKA 6.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:MLN516 a dhp:Article , hager:InstallationDE_MiniatureCircuitBreaker ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "MLN516" ; dhp:brand "Hager" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P+N C16 6 kA"@en , "Leitungsschutzschalter 1P+N C16 6 kA"@de , "disjoncteur 1P+N C16 6 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 6.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:MKN516 a dhp:Article , hager:InstallationDE_MiniatureCircuitBreaker ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "MKN516" ; dhp:brand "Hager" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P+N B16 6 kA"@en , "Leitungsschutzschalter 1P+N B16 6 kA"@de , "disjoncteur 1P+N B16 6 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "B" ; dhc:breakingCapacityKA 6.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+# ── InstallationDE · RCD ──
+
+a:CDA240D a dhp:Article , hager:InstallationDE_RCD ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "CDA240D" ; dhp:brand "Hager" ; dhp:deviceType "RCD" ;
+    rdfs:label "RCD 2P 40 A 30 mA type A"@en , "FI-Schutzschalter 2P 40 A 30 mA type A"@de , "interrupteur différentiel 2P 40 A 30 mA type A"@fr ;
+    dhc:poles "2P" ; dhc:ratedCurrent 40.0 ; dhc:rcdType "A" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61008-1" ;
+    dhp:status "unverified" .
+
+a:CDA263D a dhp:Article , hager:InstallationDE_RCD ;
+    dhp:partner "hager" ; dhp:reference "CDA263D" ; dhp:brand "Hager" ; dhp:deviceType "RCD" ;
+    rdfs:label "RCD 2P 63 A 30 mA type A"@en , "FI-Schutzschalter 2P 63 A 30 mA type A"@de , "interrupteur différentiel 2P 63 A 30 mA type A"@fr ;
+    dhc:poles "2P" ; dhc:ratedCurrent 63.0 ; dhc:rcdType "A" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61008-1" ;
+    dhp:status "unverified" .
+
+a:CDA440D a dhp:Article , hager:InstallationDE_RCD ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "CDA440D" ; dhp:brand "Hager" ; dhp:deviceType "RCD" ;
+    rdfs:label "RCD 4P 40 A 30 mA type A"@en , "FI-Schutzschalter 4P 40 A 30 mA type A"@de , "interrupteur différentiel 4P 40 A 30 mA type A"@fr ;
+    dhc:poles "4P" ; dhc:ratedCurrent 40.0 ; dhc:rcdType "A" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 4.0 ;
+    dhp:conformsTo "EN 61008-1" ;
+    dhp:status "unverified" .
+
+a:CDA463D a dhp:Article , hager:InstallationDE_RCD ;
+    dhp:partner "hager" ; dhp:reference "CDA463D" ; dhp:brand "Hager" ; dhp:deviceType "RCD" ;
+    rdfs:label "RCD 4P 63 A 30 mA type A"@en , "FI-Schutzschalter 4P 63 A 30 mA type A"@de , "interrupteur différentiel 4P 63 A 30 mA type A"@fr ;
+    dhc:poles "4P" ; dhc:ratedCurrent 63.0 ; dhc:rcdType "A" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 4.0 ;
+    dhp:conformsTo "EN 61008-1" ;
+    dhp:status "unverified" .
+
+# ── InstallationDE · RCBO ──
+
+a:ADA516D a dhp:Article , hager:InstallationDE_RCBO ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "ADA516D" ; dhp:brand "Hager" ; dhp:deviceType "RCBO" ;
+    rdfs:label "RCBO 1P+N B16 30 mA type A 6 kA"@en , "FI/LS-Schalter 1P+N B16 30 mA type A 6 kA"@de , "disjoncteur différentiel 1P+N B16 30 mA type A 6 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "B" ; dhc:breakingCapacityKA 6.0 ; dhc:rcdType "A" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61009-1" ;
+    dhp:status "unverified" .
+
+a:ADA566D a dhp:Article , hager:InstallationDE_RCBO ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "ADA566D" ; dhp:brand "Hager" ; dhp:deviceType "RCBO" ;
+    rdfs:label "RCBO 1P+N C16 30 mA type A 10 kA"@en , "FI/LS-Schalter 1P+N C16 30 mA type A 10 kA"@de , "disjoncteur différentiel 1P+N C16 30 mA type A 10 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 10.0 ; dhc:rcdType "A" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61009-1" ;
+    dhp:status "unverified" .
+
+# ── InstallationDE · surge protector ──
+
+a:SPN215D a dhp:Article , hager:InstallationDE_SurgeProtector ;
+    dhp:partner "hager" ; dhp:reference "SPN215D" ; dhp:brand "Hager" ; dhp:deviceType "SPD" ;
+    rdfs:label "surge protector 1P+N"@en , "Überspannungsschutz 1P+N"@de , "parafoudre 1P+N"@fr ;
+    dhc:poles "1P+N" ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61643-11" ;
+    dhp:status "unverified" .
+
+# ── InstallationDE · comb busbar ──
+
+a:KDN180A a dhp:Article , hager:InstallationDE_CombBusbar ;
+    dhp:partner "hager" ; dhp:reference "KDN180A" ; dhp:brand "Hager" ; dhp:deviceType "COMB" ;
+    rdfs:label "comb busbar 3P"@en , "Phasenschiene 3P"@de , "peigne 3P"@fr ;
+    dhc:poles "3P" ;
+    dhp:status "unverified" .
+
+# ── InstallationDE · enclosure ──
+
+a:VA12CN a dhp:Article , hager:InstallationDE_Enclosure ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "VA12CN" ; dhp:brand "Hager" ; dhp:deviceType "ENC" ;
+    rdfs:label "enclosure 1 × 12"@en , "Kleinverteiler 1 × 12"@de , "coffret 1 × 12"@fr ;
+    dhc:rows 1 ; dhc:modulesPerRow 12 ;
+    dhp:conformsTo "EN 60670-24" ;
+    dhp:status "unverified" .
+
+a:VA24CN a dhp:Article , hager:InstallationDE_Enclosure ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "VA24CN" ; dhp:brand "Hager" ; dhp:deviceType "ENC" ;
+    rdfs:label "enclosure 2 × 12"@en , "Kleinverteiler 2 × 12"@de , "coffret 2 × 12"@fr ;
+    dhc:rows 2 ; dhc:modulesPerRow 12 ;
+    dhp:conformsTo "EN 60670-24" ;
+    dhp:status "unverified" .
+
+a:VA48CN a dhp:Article , hager:InstallationDE_Enclosure ;   # ✓ listing
+    dhp:partner "hager" ; dhp:reference "VA48CN" ; dhp:brand "Hager" ; dhp:deviceType "ENC" ;
+    rdfs:label "enclosure 4 × 12"@en , "Kleinverteiler 4 × 12"@de , "coffret 4 × 12"@fr ;
+    dhc:rows 4 ; dhc:modulesPerRow 12 ;
+    dhp:conformsTo "EN 60670-24" ;
+    dhp:status "unverified" .

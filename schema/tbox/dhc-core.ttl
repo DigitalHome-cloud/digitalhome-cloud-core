@@ -198,6 +198,11 @@ dhc:GrandTownhouse a owl:Class ;
     rdfs:comment "An imposing, high-standard row house typical of Brussels, often featuring an enfilade of three rooms and a grand facade."@en ;
     rdfs:subClassOf dhc:RowHouse .
 
+dhc:Kitchen a owl:Class ;
+    rdfs:label "Kitchen"@en ;
+    rdfs:comment "The room of a home where meals are prepared. REC has no home kitchen (rec:FoodHandlingRoom is a commercial one)."@en ;
+    rdfs:subClassOf rec:Room .
+
 dhc:OutdoorArea a owl:Class ;
     rdfs:label "Outdoor Area"@en ;
     rdfs:comment "A distinct outdoor zone of a residential property. May contain equipment (lighting, irrigation, EV charger) placed via rec:locatedIn."@en ;
@@ -218,11 +223,23 @@ dhc:SemiDetachedHouse a owl:Class ;
     rdfs:comment "An end-of-row or paired building with three facades, sharing one sidewall."@en ;
     rdfs:subClassOf rec:Building .
 
+dhc:elevationM a owl:DatatypeProperty ;
+    rdfs:label "Elevation (m)"@en ;
+    rdfs:comment "The height of the level's finished floor above the ground floor's, in metres."@en ;
+    rdfs:domain rec:Level ;
+    rdfs:range xsd:decimal .
+
 dhc:fenced a owl:DatatypeProperty ;
     rdfs:label "Fenced"@en ;
     rdfs:comment "Whether the outdoor area is enclosed by a fence or wall."@en ;
     rdfs:domain dhc:OutdoorArea ;
     rdfs:range xsd:boolean .
+
+dhc:floorAreaM2 a owl:DatatypeProperty ;
+    rdfs:label "Floor area (m²)"@en ;
+    rdfs:comment "The space's net floor area in square metres; computed from dhc:planGeometry when the space is drawn."@en ;
+    rdfs:domain rec:Space ;
+    rdfs:range xsd:decimal .
 
 dhc:geocodeVerified a owl:DatatypeProperty ;
     rdfs:label "Geocode verified"@en ;
@@ -236,6 +253,12 @@ dhc:hasVehicle a owl:ObjectProperty ;
     rdfs:domain dhc:DigitalHome ;
     rdfs:range dhc:Vehicle .
 
+dhc:levelNumber a owl:DatatypeProperty ;
+    rdfs:label "Level number"@en ;
+    rdfs:comment "The level's number as the building counts it: 0 the ground floor, negative below ground."@en ;
+    rdfs:domain rec:Level ;
+    rdfs:range xsd:integer .
+
 dhc:placeId a owl:DatatypeProperty ;
     rdfs:label "Place ID"@en ;
     rdfs:comment "Map provider's stable place identifier."@en ;
@@ -248,42 +271,15 @@ dhc:placeIdProvider a owl:DatatypeProperty ;
     rdfs:domain dhc:DigitalHome ;
     rdfs:range xsd:string .
 
-dhc:surfaceType a owl:DatatypeProperty ;
-    rdfs:label "Surface Type"@en ;
-    rdfs:comment "Primary ground surface: grass, gravel, paved, stone, natural, composite, water."@en ;
-    rdfs:domain dhc:OutdoorArea ;
-    rdfs:range xsd:string .
-
-# The spaces designer (darkfactory ADR 0025): what a level and a space say of
-# themselves. Geometry is the plan's, in metres, on the level's own grid.
-
-dhc:Kitchen a owl:Class ;
-    rdfs:label "Kitchen"@en ;
-    rdfs:comment "The room of a home where meals are prepared. REC has no home kitchen (rec:FoodHandlingRoom is a commercial one)."@en ;
-    rdfs:subClassOf rec:Room .
-
-dhc:levelNumber a owl:DatatypeProperty ;
-    rdfs:label "Level number"@en ;
-    rdfs:comment "The level's number as the building counts it: 0 the ground floor, negative below ground."@en ;
-    rdfs:domain rec:Level ;
-    rdfs:range xsd:integer .
-
-dhc:elevationM a owl:DatatypeProperty ;
-    rdfs:label "Elevation (m)"@en ;
-    rdfs:comment "The height of the level's finished floor above the ground floor's, in metres."@en ;
-    rdfs:domain rec:Level ;
-    rdfs:range xsd:decimal .
-
-dhc:floorAreaM2 a owl:DatatypeProperty ;
-    rdfs:label "Floor area (m²)"@en ;
-    rdfs:comment "The space's net floor area in square metres; computed from dhc:planGeometry when the space is drawn."@en ;
-    rdfs:domain rec:Space ;
-    rdfs:range xsd:decimal .
-
 dhc:planGeometry a owl:DatatypeProperty ;
     rdfs:label "Plan geometry"@en ;
     rdfs:comment "The space's outline on its level's plan, as JSON: {\"points\": [[x, y], …]} in metres, counter-clockwise."@en ;
     rdfs:domain rec:Space ;
+    rdfs:range rdf:JSON .
+
+dhc:planOpening a owl:DatatypeProperty ;
+    rdfs:label "Plan opening"@en ;
+    rdfs:comment "Where a door or window (rec:Door, rec:Window) sits in the walls of the room it is located in: a JSON {\"at\": [x, y], \"width\": w} in metres on the level's plan; it is drawn on the room's nearest wall (darkfactory ADR 0025)."@en ;
     rdfs:range rdf:JSON .
 
 dhc:planPosition a owl:DatatypeProperty ;
@@ -291,10 +287,11 @@ dhc:planPosition a owl:DatatypeProperty ;
     rdfs:comment "Where a device or point is drawn on the plan of the level its space is on: a JSON [x, y] in metres, on the level's grid (darkfactory ADR 0025)."@en ;
     rdfs:range rdf:JSON .
 
-dhc:planOpening a owl:DatatypeProperty ;
-    rdfs:label "Plan opening"@en ;
-    rdfs:comment "Where a door or window (rec:Door, rec:Window) sits in the walls of the room it is located in: a JSON {\"at\": [x, y], \"width\": w} in metres on the level's plan; it is drawn on the room's nearest wall (darkfactory ADR 0025)."@en ;
-    rdfs:range rdf:JSON .
+dhc:surfaceType a owl:DatatypeProperty ;
+    rdfs:label "Surface Type"@en ;
+    rdfs:comment "Primary ground surface: grass, gravel, paved, stone, natural, composite, water."@en ;
+    rdfs:domain dhc:OutdoorArea ;
+    rdfs:range xsd:string .
 
 
 # ════════════════════════════════════════════════════════════
@@ -310,10 +307,19 @@ dhc:Door a owl:Class ;
 # VIEW: electrical
 # ════════════════════════════════════════════════════════════
 
+dhc:ApzField a owl:Class ;
+    rdfs:label "APZ Field"@en ;
+    rdfs:comment "The field for the additional connection space (Abschlusspunkt Zählerplatz, APZ) of VDE-AR-N 4100, reserved for communication equipment of the smart meter gateway."@en ;
+    rdfs:subClassOf dhc:MeterCabinetField .
+
 dhc:BusBar a owl:Class ;
     rdfs:label "Bus Bar"@en ;
     rdfs:comment "A conductive bar inside a distribution board where incoming supply splits into multiple outgoing circuits. Modeled as s223:Junction — joins two or more s223:Connection instances (dhc:WiringSegment)."@en ;
     rdfs:subClassOf s223:Junction .
+
+dhc:CertificationMark a owl:Class ;
+    rdfs:label "Certification Mark"@en ;
+    rdfs:comment "A national certification mark a product carries (VDE, NF, CEBEC)."@en .
 
 dhc:Circuit a owl:Class ;
     rdfs:label "Circuit"@en ;
@@ -324,11 +330,20 @@ dhc:CircuitType a owl:Class ;
     rdfs:label "Circuit Type"@en ;
     rdfs:comment "Classification: lighting, sockets, dedicated, etc. Instances are used as dropdown values."@en .
 
+dhc:CombBusbar a owl:Class ;
+    rdfs:label "Comb Busbar"@en ;
+    rdfs:comment "A comb (peigne, Phasenschiene) that bridges the supply terminals of a row of modular devices. Belongs to one dhc:MountingSystem: a comb of one system does not fit another's devices."@en ;
+    rdfs:subClassOf dhc:BusBar .
+
 dhc:Contactor a owl:Class ;
     rdfs:label "Contactor"@en ;
     rdfs:comment "An electrically controlled switch used for remote or automatic switching of circuits. In residential installations, typically used as a contacteur heures creuses (FR) to switch the water heater on/off based on off-peak tariff signals from the energy provider. Has a control input (tariff signal) and a power output (switched load)."@en ;
     rdfs:subClassOf s223:Equipment,
         brick:Switchgear .
+
+dhc:Country a owl:Class ;
+    rdfs:label "Country"@en ;
+    rdfs:comment "A country a product is sold in. The board designer offers only what is available in the home's country."@en .
 
 dhc:Distribution a owl:Class ;
     rdfs:label "Distribution"@en ;
@@ -340,6 +355,11 @@ dhc:DistributionBoard a owl:Class ;
     rdfs:comment "The consumer unit / breaker panel housing the protection devices of an installation (e.g. Schneider Resi9). Subclasses brick:Breaker_Panel; holds its protection devices via brick:hasPart. Referenced by nfc15100:GTLShape, which requires the GTL to house at least one."@en ;
     rdfs:subClassOf brick:Breaker_Panel .
 
+dhc:DistributionField a owl:Class ;
+    rdfs:label "Distribution Field"@en ;
+    rdfs:comment "A field of a meter cabinet that holds the circuits' modular devices (Verteilerfeld), on rows of 17.5 mm modules."@en ;
+    rdfs:subClassOf dhc:MeterCabinetField .
+
 dhc:ElectricalTechnicalSpace a owl:Class ;
     rdfs:label "Electrical Technical Space"@en ;
     rdfs:comment "A generic technical space for electrical installation (e.g. GTL, electrical closet)."@en ;
@@ -349,6 +369,11 @@ dhc:EmergencyDisconnect a owl:Class ;
     rdfs:label "Emergency Disconnect"@en ;
     rdfs:comment "The main disconnect at the origin of the installation — in France the AGCP / disjoncteur d'abonné, owned by the distributor. Subclasses brick:Building_Disconnect_Switch (already annotated as the AGCP in dhc-app-metadata.ttl). Referenced by nfc14100:EmergencyDisconnectShape, which requires a declared dhc:ratedCurrent."@en ;
     rdfs:subClassOf brick:Building_Disconnect_Switch .
+
+dhc:Enclosure a owl:Class ;
+    rdfs:label "Enclosure"@en ;
+    rdfs:comment "The empty housing a board is built in, as a catalogue product: coffret / tableau (FR), Kleinverteiler / Verteilergehäuse (DE). Described by dhc:rows and dhc:modulesPerRow. dhc:DistributionBoard stays the INSTALLED board, which an enclosure becomes once it holds devices."@en ;
+    rdfs:subClassOf brick:Electrical_Equipment .
 
 dhc:EnergyDelivery a owl:Class ;
     rdfs:label "Energy Delivery"@en ;
@@ -365,6 +390,44 @@ dhc:EquipotentialBonding a owl:Class ;
     rdfs:comment "A protective conductor that connects exposed conductive parts and extraneous conductive parts to the earthing system, ensuring they remain at the same potential. Known as liaison équipotentielle (FR), Potentialausgleich (DE). Required in bathrooms (NF C 15-100 Part 7-701), pool areas (Part 7-702), and as main bonding at the distribution board."@en ;
     rdfs:subClassOf s223:Connection .
 
+dhc:Feeder a owl:Class ;
+    rdfs:label "Feed-in Terminal"@en ;
+    rdfs:comment "The terminal that brings the supply conductors onto a comb busbar or a row (borne d'arrivée, Einspeiseklemme)."@en ;
+    rdfs:subClassOf s223:Junction .
+
+dhc:IsolatorSwitch a owl:Class ;
+    rdfs:label "Isolator Switch"@en ;
+    rdfs:comment "A modular switch-disconnector without protective function, e.g. the main switch of a board or sub-board: interrupteur-sectionneur (FR), Hauptschalter / Lasttrennschalter (DE)."@en ;
+    rdfs:subClassOf brick:Disconnect_Switch .
+
+dhc:MeterCabinet a owl:Class ;
+    rdfs:label "Meter Cabinet"@en ;
+    rdfs:comment "The German meter cabinet (Zählerschrank) built to VDE-AR-N 4100: a distribution board divided into fields, held with brick:hasPart. Its fields are dhc:MeterCabinetField subclasses."@en ;
+    rdfs:subClassOf dhc:DistributionBoard .
+
+dhc:MeterCabinetField a owl:Class ;
+    rdfs:label "Meter Cabinet Field"@en ;
+    rdfs:comment "A field (Feld) of a dhc:MeterCabinet. Its specialisations name what the field is for."@en ;
+    rdfs:subClassOf brick:Electrical_Equipment .
+
+dhc:MeterField a owl:Class ;
+    rdfs:label "Meter Field"@en ;
+    rdfs:comment "The field holding the network operator's meter (Zählerfeld), with its upper and lower connection spaces."@en ;
+    rdfs:subClassOf dhc:MeterCabinetField .
+
+dhc:MiniatureCircuitBreaker a owl:Class ;
+    rdfs:label "Miniature Circuit Breaker"@en ;
+    rdfs:comment "A modular overcurrent protection device (MCB): disjoncteur divisionnaire (FR), Leitungsschutzschalter (DE). Matched on dhc:ratedCurrent, dhc:tripCurve, dhc:poles and dhc:breakingCapacityKA. A dhc:RCBO is both an MCB and an RCD."@en ;
+    rdfs:subClassOf dhc:ProtectionDevice .
+
+dhc:MountingSystem a owl:Class ;
+    rdfs:label "Mounting System"@en ;
+    rdfs:comment "The rail and comb system a range's devices mount on. A bill of materials keeps one board within one system, so the combs fit."@en .
+
+dhc:ProductRange a owl:Class ;
+    rdfs:label "Product Range"@en ;
+    rdfs:comment "A vendor's product range (Schneider Resi9, Hager gamma …), declared in schema/vendors/<seller>.ttl. A range states the countries it is sold in, the marks it carries and the mounting system it uses; its families (vendor classes) point at it with dhc:inRange."@en .
+
 dhc:ProtectionDevice a owl:Class ;
     rdfs:label "Protection Device"@en ;
     rdfs:comment "Circuit breaker, RCD, fuse, surge protector. Subclasses s223:ElectricityBreaker — inherits the constraint that it must have at least one s223:OutletConnectionPoint with Constituent-Electricity."@en ;
@@ -374,7 +437,8 @@ dhc:ProtectionDevice a owl:Class ;
 dhc:RCBO a owl:Class ;
     rdfs:label "RCBO"@en ;
     rdfs:comment "A combined Residual Current Device and Miniature Circuit Breaker in a single unit. Provides both differential (leakage) and overcurrent protection. Known as disjoncteur différentiel (FR), FI/LS-Schalter (DE). Each RCBO protects one circuit independently."@en ;
-    rdfs:subClassOf dhc:RCD .
+    rdfs:subClassOf dhc:MiniatureCircuitBreaker,
+        dhc:RCD .
 
 dhc:RCD a owl:Class ;
     rdfs:label "Residual Current Device"@en ;
@@ -391,6 +455,16 @@ dhc:SurgeProtector a owl:Class ;
     rdfs:comment "A Surge Protective Device (SPD) that limits transient overvoltages from lightning or switching. Known as parafoudre (FR), Überspannungsschutz (DE). Mandatory per NF C 15-100 §443 since 2002. Typically installed at the main distribution board, downstream of the main circuit breaker."@en ;
     rdfs:subClassOf s223:Equipment,
         brick:Switchgear .
+
+dhc:TerminalBlock a owl:Class ;
+    rdfs:label "Terminal Block"@en ;
+    rdfs:comment "Rail-mounted terminals for neutral, protective earth or distribution (bornier, répartiteur; Reihenklemme, N/PE-Klemme)."@en ;
+    rdfs:subClassOf s223:Junction .
+
+dhc:UpperConnectionArea a owl:Class ;
+    rdfs:label "Upper Connection Area"@en ;
+    rdfs:comment "The upper connection space of a meter cabinet (oberer Anschlussraum), on the installation side of the meter: main switch, SPD, selective main circuit breaker."@en ;
+    rdfs:subClassOf dhc:MeterCabinetField .
 
 dhc:WiringSegment a owl:Class ;
     rdfs:label "Wiring Segment"@en ;
@@ -421,6 +495,49 @@ dhc:CircuitType_Socket a dhc:CircuitType ;
 dhc:CircuitType_WaterHeater a dhc:CircuitType ;
     rdfs:label "Water Heater"@en .
 
+dhc:Country_BE a dhc:Country ;
+    rdfs:label "Belgium"@en ;
+    dhc:countryCode "BE" .
+
+dhc:Country_DE a dhc:Country ;
+    rdfs:label "Germany"@en ;
+    dhc:countryCode "DE" .
+
+dhc:Country_FR a dhc:Country ;
+    rdfs:label "France"@en ;
+    dhc:countryCode "FR" .
+
+dhc:Mark_CEBEC a dhc:CertificationMark ;
+    rdfs:label "CEBEC"@en ;
+    rdfs:comment "The CEBEC mark (Belgium)."@en ;
+    dhc:markCountry dhc:Country_BE .
+
+dhc:Mark_NF a dhc:CertificationMark ;
+    rdfs:label "NF"@en ;
+    rdfs:comment "The NF mark (France)."@en ;
+    dhc:markCountry dhc:Country_FR .
+
+dhc:Mark_VDE a dhc:CertificationMark ;
+    rdfs:label "VDE"@en ;
+    rdfs:comment "The VDE mark (Germany)."@en ;
+    dhc:markCountry dhc:Country_DE .
+
+dhc:availableIn a owl:ObjectProperty ;
+    rdfs:label "available in"@en ;
+    rdfs:comment "A country the product is sold in. Stated on a dhc:ProductRange; an article may narrow it by stating its own (a subset of its range's). No rdfs:domain: it applies to ranges and to market articles."@en ;
+    rdfs:range dhc:Country .
+
+dhc:breakingCapacityKA a owl:DatatypeProperty ;
+    rdfs:label "breaking capacity (kA)"@en ;
+    rdfs:comment "Rated short-circuit capacity Icn in kA (EN 60898-1), e.g. 3, 4.5, 6, 10."@en ;
+    rdfs:domain dhc:ProtectionDevice ;
+    rdfs:range xsd:decimal .
+
+dhc:certificationMark a owl:ObjectProperty ;
+    rdfs:label "certification mark"@en ;
+    rdfs:comment "A national mark the product carries. No rdfs:domain: on a range or on an article."@en ;
+    rdfs:range dhc:CertificationMark .
+
 dhc:circuitTopology a owl:DatatypeProperty ;
     rdfs:label "circuit topology"@en ;
     rdfs:comment "Physical wiring topology: radial (continental European standard) or ring (UK). Affects cable sizing and protection requirements."@en ;
@@ -431,6 +548,12 @@ dhc:contractedPowerKVA a owl:DatatypeProperty ;
     rdfs:label "contracted power (kVA)"@en ;
     rdfs:domain dhc:EnergyDelivery ;
     rdfs:range xsd:decimal .
+
+dhc:countryCode a owl:DatatypeProperty ;
+    rdfs:label "country code"@en ;
+    rdfs:comment "ISO 3166-1 alpha-2 code of a dhc:Country, as in a SmartHome ID's first part."@en ;
+    rdfs:domain dhc:Country ;
+    rdfs:range xsd:string .
 
 dhc:crossSection a owl:DatatypeProperty ;
     rdfs:label "cross section (mm²)"@en ;
@@ -474,11 +597,38 @@ dhc:hasWiring a owl:ObjectProperty ;
     rdfs:domain dhc:Circuit ;
     rdfs:range dhc:WiringSegment .
 
+dhc:inRange a owl:ObjectProperty ;
+    rdfs:label "in range"@en ;
+    rdfs:comment "The dhc:ProductRange a vendor family class, or an article, belongs to. Stated on the vendor CLASS (an annotation-style use, the class being treated as an individual) so that every article typed with the family inherits its range's countries, marks and mounting system."@en ;
+    rdfs:range dhc:ProductRange .
+
+dhc:markCountry a owl:ObjectProperty ;
+    rdfs:label "mark country"@en ;
+    rdfs:comment "The country whose certification body issues the mark."@en ;
+    rdfs:domain dhc:CertificationMark ;
+    rdfs:range dhc:Country .
+
 dhc:maxPoints a owl:DatatypeProperty ;
     rdfs:label "max points on circuit"@en ;
     rdfs:comment "Maximum number of endpoints (governed by national standards via C-Box)."@en ;
     rdfs:domain dhc:Circuit ;
     rdfs:range xsd:integer .
+
+dhc:moduleWidth a owl:DatatypeProperty ;
+    rdfs:label "module width"@en ;
+    rdfs:comment "Width on the DIN rail in 17.5 mm modules (pas de 17,5 mm, Teilungseinheiten TE). Decimal: some devices take 1.5 modules."@en ;
+    rdfs:range xsd:decimal .
+
+dhc:modulesPerRow a owl:DatatypeProperty ;
+    rdfs:label "modules per row"@en ;
+    rdfs:comment "Number of 17.5 mm modules each row of an enclosure holds."@en ;
+    rdfs:domain dhc:Enclosure ;
+    rdfs:range xsd:integer .
+
+dhc:mountsOn a owl:ObjectProperty ;
+    rdfs:label "mounts on"@en ;
+    rdfs:comment "The dhc:MountingSystem (rail and comb system) a range or an article mounts on."@en ;
+    rdfs:range dhc:MountingSystem .
 
 dhc:neutralSystem a owl:DatatypeProperty ;
     rdfs:label "neutral system"@en ;
@@ -491,6 +641,11 @@ dhc:phase a owl:DatatypeProperty ;
     rdfs:comment "Phase count: 1 for single-phase, 3 for three-phase."@en ;
     rdfs:domain dhc:Circuit ;
     rdfs:range xsd:integer .
+
+dhc:poles a owl:DatatypeProperty ;
+    rdfs:label "poles"@en ;
+    rdfs:comment "Pole configuration: 1P, 1P+N, 2P, 3P, 3P+N or 4P."@en ;
+    rdfs:range xsd:string .
 
 dhc:powerRating a owl:DatatypeProperty ;
     rdfs:label "power rating (W)"@en ;
@@ -514,11 +669,23 @@ dhc:routedThrough a owl:ObjectProperty ;
     rdfs:domain dhc:WiringSegment ;
     rdfs:range rec:BuildingElement .
 
+dhc:rows a owl:DatatypeProperty ;
+    rdfs:label "rows"@en ;
+    rdfs:comment "Number of DIN rails of an enclosure."@en ;
+    rdfs:domain dhc:Enclosure ;
+    rdfs:range xsd:integer .
+
 dhc:sensitivityMA a owl:DatatypeProperty ;
     rdfs:label "sensitivity (mA)"@en ;
     rdfs:comment "RCD trip threshold in milliamps. Residential standard is 30mA. Some applications require 10mA (e.g. outdoor sockets in wet zones)."@en ;
     rdfs:domain dhc:RCD ;
     rdfs:range xsd:decimal .
+
+dhc:tripCurve a owl:DatatypeProperty ;
+    rdfs:label "trip curve"@en ;
+    rdfs:comment "Tripping characteristic of a circuit breaker: B, C or D (EN 60898-1)."@en ;
+    rdfs:domain dhc:MiniatureCircuitBreaker ;
+    rdfs:range xsd:string .
 
 dhc:wiring a owl:DatatypeProperty ;
     rdfs:label "wiring"@en ;
@@ -610,6 +777,21 @@ dhc:NormEdition_NFC15100_2024 a dhc:NormEdition ;
     dhc:shapesFile "cbox/electrical/nfc15100-2024.shapes.ttl" ;
     dhc:supersedes dhc:NormEdition_NFC15100_2015 .
 
+dhc:NormEdition_RGIE_1981 a dhc:NormEdition ;
+    rdfs:label "RGIE / AREI (1981)"@en ;
+    rdfs:comment "The Belgian RGIE (in Dutch AREI) as it applied to domestic installations from 1981, by the royal decree of 10 March 1981, with its later amendments, until the new Book 1 replaced it on 1 June 2020. Installations built in those years (e.g. 2009) were built under it. Its dhc:shapesFile is a DRAFT: the shapes encode the domestic rules as commonly stated and have not been compared with the published articles; see the header of cbox/electrical/rgie-1981.shapes.ttl."@en ;
+    dhc:editionOf dhc:Norm_RGIE ;
+    dhc:editionYear "1981"^^xsd:gYear ;
+    dhc:shapesFile "cbox/electrical/rgie-1981.shapes.ttl" .
+
+dhc:NormEdition_RGIE_2020 a dhc:NormEdition ;
+    rdfs:label "RGIE / AREI Book 1 (2020)"@en ;
+    rdfs:comment "Book 1 of the new RGIE (low and very-low voltage installations), in force from 1 June 2020, and dhc:latestEdition. No dhc:shapesFile: no shapes have been authored for it."@en ;
+    dhc:editionEffectiveDate "2020-06-01"^^xsd:date ;
+    dhc:editionOf dhc:Norm_RGIE ;
+    dhc:editionYear "2020"^^xsd:gYear ;
+    dhc:supersedes dhc:NormEdition_RGIE_1981 .
+
 dhc:Norm_NFC14100 a dhc:Norm ;
     rdfs:label "NF C 14-100"@en ;
     rdfs:comment "Energy delivery from provider to main board (France). Covers the connection between the public distribution network and the origin of the private installation."@en ;
@@ -629,21 +811,6 @@ dhc:Norm_NFC15100 a dhc:Norm ;
     dhc:normDomain "electrical" ;
     dhc:normId "nfc15100" ;
     dhc:normWeight 1.0 .
-
-dhc:NormEdition_RGIE_1981 a dhc:NormEdition ;
-    rdfs:label "RGIE / AREI (1981)"@en ;
-    rdfs:comment "The Belgian RGIE (in Dutch AREI) as it applied to domestic installations from 1981, by the royal decree of 10 March 1981, with its later amendments, until the new Book 1 replaced it on 1 June 2020. Installations built in those years (e.g. 2009) were built under it. Its dhc:shapesFile is a DRAFT: the shapes encode the domestic rules as commonly stated and have not been compared with the published articles; see the header of cbox/electrical/rgie-1981.shapes.ttl."@en ;
-    dhc:editionOf dhc:Norm_RGIE ;
-    dhc:editionYear "1981"^^xsd:gYear ;
-    dhc:shapesFile "cbox/electrical/rgie-1981.shapes.ttl" .
-
-dhc:NormEdition_RGIE_2020 a dhc:NormEdition ;
-    rdfs:label "RGIE / AREI Book 1 (2020)"@en ;
-    rdfs:comment "Book 1 of the new RGIE (low and very-low voltage installations), in force from 1 June 2020, and dhc:latestEdition. No dhc:shapesFile: no shapes have been authored for it."@en ;
-    dhc:editionEffectiveDate "2020-06-01"^^xsd:date ;
-    dhc:editionOf dhc:Norm_RGIE ;
-    dhc:editionYear "2020"^^xsd:gYear ;
-    dhc:supersedes dhc:NormEdition_RGIE_1981 .
 
 dhc:Norm_RGIE a dhc:Norm ;
     rdfs:label "RGIE / AREI"@en ;

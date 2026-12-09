@@ -154,6 +154,19 @@ describe('T-Box — electrical classes anchor to real upstream classes', () => {
     DistributionBoard: `${BRICK}Breaker_Panel`,
     EnergyMeter: `${BRICK}Electrical_Meter`,
     EmergencyDisconnect: `${BRICK}Building_Disconnect_Switch`,
+    // the vendor-agnostic product vocabulary (darkfactory ADR 0026)
+    MiniatureCircuitBreaker: `${S223}ElectricityBreaker`,
+    IsolatorSwitch: `${BRICK}Disconnect_Switch`,
+    Enclosure: `${BRICK}Electrical_Equipment`,
+    CombBusbar: `${S223}Junction`,
+    TerminalBlock: `${S223}Junction`,
+    Feeder: `${S223}Junction`,
+    MeterCabinet: `${BRICK}Breaker_Panel`,
+    MeterCabinetField: `${BRICK}Electrical_Equipment`,
+    MeterField: `${BRICK}Electrical_Equipment`,
+    ApzField: `${BRICK}Electrical_Equipment`,
+    UpperConnectionArea: `${BRICK}Electrical_Equipment`,
+    DistributionField: `${BRICK}Electrical_Equipment`,
   };
 
   const upstream = parseToStore(readTtl('schema/tbox/Brick+extensions.ttl'));
