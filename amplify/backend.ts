@@ -57,11 +57,12 @@ import { edgeDeviceApproval } from "./functions/edgeDeviceApproval/resource";
 import { adminDebug } from "./functions/adminDebug/resource";
 import { adminMfaGate } from "./functions/adminMfaGate/resource";
 import { mcp } from "./functions/mcp/resource";
+import { capture } from "./functions/capture/resource";
 import { CLAUDE_CALLBACKS } from "./functions/mcp/protocol";
 import { Duration, Fn } from "aws-cdk-lib";
 import { Rule, Schedule } from "aws-cdk-lib/aws-events";
 import { LambdaFunction } from "aws-cdk-lib/aws-events-targets";
-import { FunctionUrl, FunctionUrlAuthType } from "aws-cdk-lib/aws-lambda";
+import { FunctionUrl, FunctionUrlAuthType, HttpMethod as UrlMethod } from "aws-cdk-lib/aws-lambda";
 import { CfnManagedLoginBranding, CfnUserPoolClient, CfnUserPoolResourceServer } from "aws-cdk-lib/aws-cognito";
 
 /** Each branch's Portal, for links back to it. */
@@ -95,6 +96,7 @@ const backend = defineBackend({
   adminDebug,
   adminMfaGate,
   mcp,
+  capture,
 });
 
 // ─── dhcDesignStorageProxy IAM + env wiring (DH-SPEC-203, audit C-2 v2) ─────
@@ -766,6 +768,65 @@ for (const [fn, def] of [[configurationsFn, backend.configurations], [edgeConfig
   def.addEnvironment("HOME_VAULT_TABLE_NAME", homeVaultTable.tableName);
 }
 
+// ─── Recording a home's as-is on a phone (darkfactory ADR 0029) ──────────────
+// CaptureLinks: one row per walk — its link (the token's hash, found by the
+// byKey index), its home (byHome: the inbox), expiry, status and counts. The
+// draft is JSON under configurations/<homeId>/capture/. The capture function
+// sits behind a Function URL the phone calls with the token: it reads the
+// live configuration, fills its draft and puts photos in the home's vault;
+// it can write no version and no option. The configurations function (the
+// desktop and claude.ai) makes and withdraws links, reads the drafts and
+// their photos, comments and sets their status.
+const captureFn = backend.capture.resources.lambda;
+const captureLinksTable = new Table(Stack.of(configurationsFn), "CaptureLinks", {
+  partitionKey: { name: "id", type: AttributeType.STRING },
+  billingMode: BillingMode.PAY_PER_REQUEST,
+  pointInTimeRecovery: true,
+  encryption: TableEncryption.AWS_MANAGED,
+});
+captureLinksTable.addGlobalSecondaryIndex({ indexName: "byKey", partitionKey: { name: "keyHash", type: AttributeType.STRING }, projectionType: ProjectionType.KEYS_ONLY });
+captureLinksTable.addGlobalSecondaryIndex({ indexName: "byHome", partitionKey: { name: "homeId", type: AttributeType.STRING }, sortKey: { name: "createdAt", type: AttributeType.STRING } });
+for (const [fn, def, write] of [[captureFn, backend.capture, false], [configurationsFn, backend.configurations, true]] as const) {
+  fn.addToRolePolicy(new PolicyStatement({
+    effect: Effect.ALLOW,
+    actions: ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:UpdateItem", ...(write ? ["dynamodb:PutItem"] : [])],
+    resources: [captureLinksTable.tableArn, `${captureLinksTable.tableArn}/index/*`],
+  }));
+  def.addEnvironment("CAPTURE_LINKS_TABLE_NAME", captureLinksTable.tableName);
+}
+// the phone's function: the live configuration (read), its drafts, the vault's photos
+captureFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["dynamodb:GetItem", "dynamodb:Query"],
+  resources: [homeConfigVersionsTable.tableArn, homeConfigOptionsTable.tableArn],
+}));
+captureFn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/configurations/*`] }));
+captureFn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:PutObject"], resources: [`${bucket.bucketArn}/configurations/*/capture/*`] }));
+captureFn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["dynamodb:GetItem", "dynamodb:PutItem"], resources: [homeVaultTable.tableArn] }));
+captureFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  // PutObject to sign the phone's upload; GetObject for the HEAD that checks it arrived
+  actions: ["s3:PutObject", "s3:GetObject"],
+  resources: [`${bucket.bucketArn}/tenant/*/vault/originals/*`, `${bucket.bucketArn}/tenant/*/vault/derived/*`],
+}));
+backend.capture.addEnvironment("HOME_CONFIG_VERSIONS_TABLE_NAME", homeConfigVersionsTable.tableName);
+backend.capture.addEnvironment("HOME_CONFIG_OPTIONS_TABLE_NAME", homeConfigOptionsTable.tableName);
+backend.capture.addEnvironment("HOME_VAULT_TABLE_NAME", homeVaultTable.tableName);
+backend.capture.addEnvironment("STORAGE_BUCKET_NAME", bucket.bucketName);
+// the desktop and claude.ai: a photo's 5-minute link (vault_image), the Portal's address for the QR code
+configurationsFn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ["s3:GetObject"], resources: [`${bucket.bucketArn}/tenant/*/vault/originals/*`] }));
+backend.configurations.addEnvironment("SITE_URL", MCP_SITE_URL[process.env.AWS_BRANCH ?? ""] ?? "http://localhost:8000/");
+const captureUrl = new FunctionUrl(Stack.of(captureFn), "CaptureUrl", {
+  function: captureFn,
+  authType: FunctionUrlAuthType.NONE,
+  cors: {
+    allowedOrigins: ["https://portal.digitalhome.cloud", "https://stage-portal.digitalhome.cloud", "http://localhost:8000"],
+    allowedMethods: [UrlMethod.POST],
+    allowedHeaders: ["content-type", "x-capture-key"],
+    maxAge: Duration.hours(1),
+  },
+});
+
 // ─── A home's inventory (darkfactory ADR 0021) ────────────────────────────────
 // The tables of @dlab5/inventory (shared with Maker-5, whose store keys and
 // indexes they follow), keyed by the homeId as its tenant. The function's
@@ -1255,6 +1316,8 @@ backend.addOutput({
     // the URL a person enters in claude.ai, and the client should claude.ai stop registering itself
     mcp_url: mcpResource,
     mcp_client_id: claudeClient.ref,
+    // the phone's endpoint for recording a home's as-is (ADR 0029); a capture link's token is its credential
+    capture_url: captureUrl.url,
   },
 });
 

@@ -18,6 +18,8 @@
 //   changeHomeBoards(homeId, option?, baseVersion?, ops, label?, lang?)  edits to an option's boards, all or none
 //   homeBoardBom(homeId, id?, sellers?)                            a bill of materials from the sellers' catalogues
 //   boardCatalogue(homeId, query)                                  articles on offer in the home's country
+//   homeCapture(homeId, op, args?)                                 the home's walks (ADR 0029): links, draft, photo
+//   changeHomeCapture(homeId, op, args?)                           createLink, withdrawLink, comment, status
 
 import type { AppSyncIdentityCognito, AppSyncResolverEvent } from "aws-lambda";
 import { clientKindOf } from "../mcp-shared/clientName";
@@ -25,6 +27,9 @@ import { homeForPerson } from "../configurations-shared/access";
 import * as api from "../configurations-shared/api";
 import * as boards from "../configurations-shared/boards";
 import * as tags from "../configurations-shared/tags";
+import * as capture from "../configurations-shared/capture";
+
+const SITE_URL = process.env.SITE_URL || "http://localhost:8000/";
 
 type Args = Record<string, unknown>;
 
@@ -34,7 +39,7 @@ type Args = Record<string, unknown>;
  * dhc-professional; seeding, minors, withdrawals and tags are the site's.
  */
 export const CHAT_FIELDS = new Set(["homeConfigurations", "homeConfigurationGraph", "createHomeConfigOption", "saveHomeConfigOption", "promoteHomeConfigOption",
-  "homeSpaces", "changeHomeSpaces", "homeBoards", "changeHomeBoards", "homeBoardBom", "boardCatalogue"]);
+  "homeSpaces", "changeHomeSpaces", "homeBoards", "changeHomeBoards", "homeBoardBom", "boardCatalogue", "homeCapture", "changeHomeCapture"]);
 export const CHAT_PROMOTERS = ["dhc-admins", "dhc-professional"];
 
 export const handler = async (event: AppSyncResolverEvent<Args>) => {
@@ -50,6 +55,9 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
     if (!CHAT_FIELDS.has(String(field))) throw new Error("This is not done from a chat. Do it on the site.");
     if (field === "promoteHomeConfigOption" && !who.groups.some((g) => CHAT_PROMOTERS.includes(g))) {
       throw new Error("Making an option live from a chat is for professional plans and admins. Promote it on the site.");
+    }
+    if ((field === "homeCapture" || field === "changeHomeCapture") && !capture.CHAT_CAPTURE_OPS.has(String(args.op))) {
+      throw new Error("Capture links are made and withdrawn on the site.");
     }
   }
   // A tag names its home: look it up, then the same owners-only check.
@@ -81,6 +89,14 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
       const q = typeof args.query === "string" ? JSON.parse(args.query) : (args.query ?? {});
       return JSON.stringify(await boards.catalogueSearch(row.smartHomeId, q));
     }
+    case "homeCapture": return JSON.stringify(await capture.read(home, String(args.op), parsedArgs(args.args)));
+    case "changeHomeCapture": return JSON.stringify(await capture.change(home, row.smartHomeId, String(args.op), parsedArgs(args.args), by, SITE_URL));
     default: throw new Error(`configurations: unknown field ${field}`);
   }
+};
+
+const parsedArgs = (v: unknown): Args => {
+  if (v === undefined || v === null || v === "") return {};
+  const o = typeof v === "string" ? JSON.parse(v) : v;
+  return o && typeof o === "object" ? (o as Args) : {};
 };

@@ -663,6 +663,7 @@ const schema = a.schema({
     summary: a.string(),
     at: a.string(),
     by: a.string(),
+    purpose: a.string(),                    // baseline (the as-is, ADR 0029) or none
   }),
   HomeConfigOption: a.customType({
     id: a.string().required(),              // <homeId>-pNN
@@ -673,6 +674,7 @@ const schema = a.schema({
     version: a.integer(),                   // the option graph's save counter
     updatedAt: a.string(),
     updatedBy: a.string(),
+    purpose: a.string(),                    // baseline | design
   }),
   HomeConfigurations: a.customType({
     homeId: a.string().required(),
@@ -729,7 +731,8 @@ const schema = a.schema({
 
   changeHomeSpaces: a
     .mutation()
-    .arguments({ homeId: a.string().required(), option: a.string(), baseVersion: a.integer(), ops: a.json().required(), label: a.string() })
+    // purpose of a new option: "baseline" (the as-is, ADR 0029) or "design" (the default)
+    .arguments({ homeId: a.string().required(), option: a.string(), baseVersion: a.integer(), ops: a.json().required(), label: a.string(), purpose: a.string() })
     .returns(a.json())
     .handler(a.handler.function(configurations))
     .authorization((allow) => [allow.authenticated()]),
@@ -744,7 +747,7 @@ const schema = a.schema({
 
   changeHomeBoards: a
     .mutation()
-    .arguments({ homeId: a.string().required(), option: a.string(), baseVersion: a.integer(), ops: a.json().required(), label: a.string(), lang: a.string() })
+    .arguments({ homeId: a.string().required(), option: a.string(), baseVersion: a.integer(), ops: a.json().required(), label: a.string(), lang: a.string(), purpose: a.string() })
     .returns(a.json())
     .handler(a.handler.function(configurations))
     .authorization((allow) => [allow.authenticated()]),
@@ -760,6 +763,23 @@ const schema = a.schema({
   boardCatalogue: a
     .query()
     .arguments({ homeId: a.string().required(), query: a.json().required() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  // ─── Recording a home's as-is on a phone (ADR 0029): the walks, their drafts, the inbox ──
+  // op: links | draft {id} | photo {sha256, size: thumb|full}
+  homeCapture: a
+    .query()
+    .arguments({ homeId: a.string().required(), op: a.string().required(), args: a.json() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  // op: createLink {label?, hours?} | withdrawLink {id} | comment {id, entry?, text} | status {id, status, option?}
+  changeHomeCapture: a
+    .mutation()
+    .arguments({ homeId: a.string().required(), op: a.string().required(), args: a.json() })
     .returns(a.json())
     .handler(a.handler.function(configurations))
     .authorization((allow) => [allow.authenticated()]),

@@ -144,6 +144,15 @@ function portFor(token: string, claims: AccessClaims): Port {
       if (text.length > GRAPH_MAX) throw new Error("The configuration is too large to read here.");
       return text;
     },
+    async bytes(url, max) {
+      const r = await fetch(s3Url(url), { redirect: "error" });
+      if (!r.ok) throw new Error("The photo could not be read.");
+      const size = Number(r.headers.get("content-length") ?? 0);
+      if (size > max) throw new Error(`The photo is ${Math.round(size / 1e6)} MB; at most ${Math.round(max / 1e6)} MB is shown here.`);
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length > max) throw new Error(`The photo is too large to show here.`);
+      return { data: buf.toString("base64"), mimeType: r.headers.get("content-type") ?? "image/jpeg" };
+    },
     async put(url, body) {
       const r = await fetch(s3Url(url), { method: "PUT", body, headers: { "Content-Type": "text/turtle" }, redirect: "error" });
       if (!r.ok) throw new Error("The option could not be stored.");

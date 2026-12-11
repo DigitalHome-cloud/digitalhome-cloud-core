@@ -23,13 +23,13 @@ export async function overview(home: string) {
     live: head ? versionId(home, head.live) : null,
     versions: versions.map((v) => ({
       id: v.id, version: v.version, status: v.status, kind: v.kind, basedOn: v.basedOn ?? null,
-      fromOption: v.fromOption ?? null, triples: v.triples, summary: v.summary, at: v.at, by: v.by,
+      fromOption: v.fromOption ?? null, triples: v.triples, summary: v.summary, at: v.at, by: v.by, purpose: v.purpose ?? null,
     })),
     options: options
       .sort((a, b) => a.id.localeCompare(b.id))
       .map((o) => ({
         id: o.id, label: o.label ?? "", basedOn: o.basedOn ?? null, status: o.status ?? "open",
-        promotedTo: o.promotedTo ?? null, version: o.version, updatedAt: o.updatedAt ?? null, updatedBy: o.updatedBy ?? null,
+        promotedTo: o.promotedTo ?? null, version: o.version, updatedAt: o.updatedAt ?? null, updatedBy: o.updatedBy ?? null, purpose: o.purpose ?? null,
       })),
   };
 }
@@ -176,7 +176,7 @@ export async function changeSpaces(home: string, a: Args, by: string) {
         return { status: "ok", option: "", version: 0, live: live.id, refs: made.refs, tree: readSpatial(await c.text(live.s3Key)), problems: [] };
       }
     }
-    const made = await c.createOption(home, versionId(home, head.live), String(a.label ?? "").trim() || "Spaces", by);
+    const made = await c.createOption(home, versionId(home, head.live), String(a.label ?? "").trim() || (a.purpose === "baseline" ? "Baseline" : "Spaces"), by, a.purpose ? String(a.purpose) : undefined);
     row = await c.option(made.id);
   }
   const before = await c.options.read(row);

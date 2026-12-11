@@ -201,7 +201,7 @@ export async function changeBoards(home: string, smartHomeId: string | undefined
     const head = await c.head(home);
     if (!head) return { status: "invalid", option: "", version: 0, boards: [], circuits: [], rcds: [], findings: [],
       problems: ["The home has no configuration yet. Start with its spaces (where the boards will be), then add the boards."] };
-    const made = await c.createOption(home, versionId(home, head.live), String(a.label ?? "").trim() || "Boards", by);
+    const made = await c.createOption(home, versionId(home, head.live), String(a.label ?? "").trim() || (a.purpose === "baseline" ? "Baseline" : "Boards"), by, a.purpose ? String(a.purpose) : undefined);
     row = await c.option(made.id);
   }
   const before = await c.options.read(row);

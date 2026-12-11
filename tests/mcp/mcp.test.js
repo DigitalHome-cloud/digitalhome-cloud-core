@@ -182,7 +182,7 @@ describe("tools", () => {
   it("lists every tool with a closed schema, and marks the changes", () => {
     for (const t of toolList()) expect(t.inputSchema.additionalProperties).toBe(false);
     const writes = TOOLS.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort();
-    expect(writes).toEqual(["add_device", "add_space", "apply_template", "change_board", "change_devices", "change_space", "change_spaces", "link_devices", "promote_option", "propose_terms", "put_in", "remove_space", "save_option", "take_out"]);
+    expect(writes).toEqual(["add_device", "add_space", "apply_template", "baseline_from_capture", "change_board", "change_devices", "change_space", "change_spaces", "comment_capture", "link_devices", "promote_option", "propose_terms", "put_in", "remove_space", "save_option", "take_out"]);
     for (const t of TOOLS.filter((x) => !x.annotations.readOnlyHint)) expect(t.description).toMatch(/^CHANGES/);
   });
   it("finds a home by SmartHome ID and summarises its twin", async () => {

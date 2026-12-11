@@ -3,6 +3,7 @@ import type { Concept } from "./concepts.generated";
 import { census, describe, find, labelOf, long, parse, rooms, short } from "./graph";
 import type { Graph } from "./graph";
 import { choices, type Op, type SpaceNode, type Tree } from "../spatial-shared/spatial";
+import { baselineOps, withRooms, type Draft } from "../capture-shared/capture";
 
 /**
  * The tools claude.ai sees (darkfactory ADR 0022). Each calls AppSync through
@@ -23,7 +24,11 @@ export interface Port {
   text(url: string): Promise<string>;
   /** A presigned PUT to the configurations bucket's staging. */
   put(url: string, body: string): Promise<void>;
+  /** A presigned GET of the home's storage (a vault photo), as base64, at most `max` bytes. */
+  bytes(url: string, max: number): Promise<{ data: string; mimeType: string }>;
 }
+/** Images a tool shows besides its answer: sent as MCP image content. */
+export interface Images { images?: Array<{ data: string; mimeType: string; caption?: string }> }
 
 type Args = Record<string, unknown>;
 interface Tool {
@@ -66,9 +71,11 @@ const Q = {
   spaces: `query SP($homeId: String!, $id: String) { homeSpaces(homeId: $homeId, id: $id) }`,
   proposeTerms: `mutation PT($turtle: String!, $why: String!) { proposeTerms(turtle: $turtle, why: $why) }`,
   termProposals: `query TP { termProposals }`,
-  changeSpaces: `mutation CS($homeId: String!, $option: String, $ops: AWSJSON!, $label: String) { changeHomeSpaces(homeId: $homeId, option: $option, ops: $ops, label: $label) }`,
+  changeSpaces: `mutation CS($homeId: String!, $option: String, $ops: AWSJSON!, $label: String, $purpose: String) { changeHomeSpaces(homeId: $homeId, option: $option, ops: $ops, label: $label, purpose: $purpose) }`,
   boards: `query HB($homeId: String!, $id: String, $types: Boolean) { homeBoards(homeId: $homeId, id: $id, types: $types) }`,
-  changeBoards: `mutation CB($homeId: String!, $option: String, $ops: AWSJSON!, $label: String) { changeHomeBoards(homeId: $homeId, option: $option, ops: $ops, label: $label) }`,
+  changeBoards: `mutation CB($homeId: String!, $option: String, $ops: AWSJSON!, $label: String, $purpose: String) { changeHomeBoards(homeId: $homeId, option: $option, ops: $ops, label: $label, purpose: $purpose) }`,
+  capture: `query HC($homeId: String!, $op: String!, $args: AWSJSON) { homeCapture(homeId: $homeId, op: $op, args: $args) }`,
+  changeCapture: `mutation CC($homeId: String!, $op: String!, $args: AWSJSON) { changeHomeCapture(homeId: $homeId, op: $op, args: $args) }`,
   bom: `query BM($homeId: String!, $id: String, $sellers: [String]) { homeBoardBom(homeId: $homeId, id: $id, sellers: $sellers) }`,
   catalogue: `query BC($homeId: String!, $query: AWSJSON!) { boardCatalogue(homeId: $homeId, query: $query) }`,
 };
@@ -178,13 +185,13 @@ function spaceIn(t: Tree, ref: unknown, what = "The space"): string {
 }
 
 /** Send ops to an option (a new one from the live configuration when none is named). */
-async function changeSpacesOf(port: Port, homeId: string, option: unknown, ops: Op[], label?: unknown) {
+async function changeSpacesOf(port: Port, homeId: string, option: unknown, ops: Op[], label?: unknown, purpose?: string) {
   const r = unwrap((await port.gql<{ changeHomeSpaces: unknown }>(Q.changeSpaces, {
     homeId, option: typeof option === "string" && option.trim() ? option.trim() : null, ops: JSON.stringify(ops),
-    label: typeof label === "string" && label.trim() ? label.trim() : null,
-  })).changeHomeSpaces) as { status: string; option: string; version: number; tree: Tree; problems: string[] };
+    label: typeof label === "string" && label.trim() ? label.trim() : null, purpose: purpose ?? null,
+  })).changeHomeSpaces) as { status: string; option: string; version: number; tree: Tree; problems: string[]; refs?: Record<string, string> };
   return {
-    status: r.status, option: r.option, version: r.version, ...(r.problems.length ? { problems: r.problems } : {}),
+    status: r.status, option: r.option, version: r.version, ...(r.problems.length ? { problems: r.problems } : {}), refs: r.refs ?? {},
     spaces: shownTree(r.tree),
     next: r.status === "ok" ? `The option ${r.option} holds it; nothing is live yet. ${mayPromote(port.groups) ? "promote_option makes it live, after the person says so." : `Promote it on the site when ready: ${port.site}configurations/`}` : undefined,
   };
@@ -215,10 +222,10 @@ async function boardsOf(port: Port, homeId: string, version: unknown, types = fa
   const id = typeof version === "string" && version.trim() ? version.trim() : null;
   return unwrap((await port.gql<{ homeBoards: unknown }>(Q.boards, { homeId, id, types })).homeBoards) as BoardsAnswer;
 }
-async function changeBoardsOf(port: Port, homeId: string, option: unknown, ops: unknown[], label?: unknown) {
+async function changeBoardsOf(port: Port, homeId: string, option: unknown, ops: unknown[], label?: unknown, purpose?: string) {
   const r = unwrap((await port.gql<{ changeHomeBoards: unknown }>(Q.changeBoards, {
     homeId, option: typeof option === "string" && option.trim() ? option.trim() : null, ops: JSON.stringify(ops),
-    label: typeof label === "string" && label.trim() ? label.trim() : null,
+    label: typeof label === "string" && label.trim() ? label.trim() : null, purpose: purpose ?? null,
   })).changeHomeBoards) as BoardsAnswer;
   return {
     status: r.status, option: r.option, version: r.version, ...(r.problems?.length ? { problems: r.problems } : {}),
@@ -229,6 +236,17 @@ async function changeBoardsOf(port: Port, homeId: string, option: unknown, ops: 
 }
 
 const OPTION = { type: "string", description: "The open planning option to change (<homeId>-pNN). Left out: a new option from the live configuration." };
+
+/* -- recording a home's as-is on a phone (ADR 0029) -- */
+interface Walk { id: string; label: string; status: string; entries: number; createdAt: string; createdBy: string; submittedAt?: string; takenAt?: string; option?: string; withdrawn: boolean; expiresAt: string }
+async function captureOf<T>(port: Port, homeId: string, op: string, args: Record<string, unknown> = {}): Promise<T> {
+  return unwrap((await port.gql<{ homeCapture: unknown }>(Q.capture, { homeId, op, args: JSON.stringify(args) })).homeCapture) as T;
+}
+async function changeCaptureOf<T>(port: Port, homeId: string, op: string, args: Record<string, unknown>): Promise<T> {
+  return unwrap((await port.gql<{ changeHomeCapture: unknown }>(Q.changeCapture, { homeId, op, args: JSON.stringify(args) })).changeHomeCapture) as T;
+}
+const WALK = { type: "string", description: "The walk's id (c-…) from capture_inbox." };
+const PHOTO_MAX = 4_500_000;
 
 /* -- the tools -------------------------------------------------------------- */
 
@@ -616,6 +634,122 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: "capture_inbox",
+    title: "Walks recorded on a phone",
+    description: "The home's walks: what a person recorded on their phone going through the house (room → function → device, notes, photos) to make the home's baseline, its as-is. Handed-in walks wait here for you: read one with capture_draft, comment, then baseline_from_capture. Open walks are still being recorded; taken ones went into an option.",
+    inputSchema: obj({ home: HOME, all: { type: "boolean", description: "Also the open, taken and done walks." } }, ["home"]),
+    annotations: READ,
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const { walks } = await captureOf<{ walks: Walk[] }>(port, h.homeId, "links");
+      const shown = a.all ? walks : walks.filter((w) => w.status === "submitted");
+      return {
+        walks: shown.map((w) => ({ id: w.id, name: w.label, status: w.status, things: w.entries, by: w.createdBy, handedIn: w.submittedAt ?? null, option: w.option ?? null })),
+        ...(shown.length ? {} : { note: a.all ? "No walks yet." : `Nothing handed in. ${walks.filter((w) => w.status === "open").length} walk(s) are still being recorded.` }),
+      };
+    },
+  },
+  {
+    name: "capture_draft",
+    title: "Read a walk",
+    description: "A walk's entries — each thing seen: its room (existing, or new with its floor), its functions (device type codes, or other with words), the device (registered, or new), notes, barcode, photos — and the comments. Shows the first photos' thumbnails; read a photo in full with vault_image (a nameplate, a label). Then comment on what is missing or unclear, and make the baseline.",
+    inputSchema: obj({ home: HOME, walk: WALK, photos: { type: "number", description: "How many thumbnails to show (0–12, default 6)." } }, ["home", "walk"]),
+    annotations: READ,
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const d = await captureOf<Draft & { walk: Walk }>(port, h.homeId, "draft", { id: str(a.walk, "The walk") });
+      const n = Math.max(0, Math.min(12, a.photos === undefined ? 6 : Number(a.photos) || 0));
+      const images: NonNullable<Images["images"]> = [];
+      for (const e of d.entries) {
+        for (const sha of e.photos) {
+          if (images.length >= n) break;
+          const p = await captureOf<{ thumb: { data: string; mimeType: string } | null }>(port, h.homeId, "photo", { sha256: sha, size: "thumb" }).catch(() => null);
+          if (p?.thumb) images.push({ ...p.thumb, caption: `${e.id}: ${e.device.label} in ${e.room.label} — photo ${sha}` });
+        }
+      }
+      return {
+        walk: { id: d.walk.id, name: d.walk.label, status: d.walk.status, handedIn: d.walk.submittedAt ?? null },
+        entries: d.entries.map((e) => ({ id: e.id, room: e.room, functions: e.functions, device: e.device, ...(e.notes ? { notes: e.notes } : {}),
+          ...(e.barcode ? { barcode: e.barcode } : {}), photos: e.photos, ...(e.comments?.length ? { comments: e.comments } : {}) })),
+        comments: d.comments, images,
+        next: d.walk.status === "submitted" ? "Comment on what is unclear (comment_capture), then baseline_from_capture with what you add." : undefined,
+      };
+    },
+  },
+  {
+    name: "vault_image",
+    title: "Look at a photo",
+    description: "A photo of the home's vault, by its SHA-256 (from capture_draft): the thumbnail, or the full photo to read a nameplate, a type label or a barcode. Say what you read; put it in the baseline's notes and mark guesses toVerify.",
+    inputSchema: obj({ home: HOME, sha256: { type: "string" }, size: { type: "string", enum: ["thumb", "full"], description: "Default full." } }, ["home", "sha256"]),
+    annotations: READ,
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const sha256 = str(a.sha256, "The photo");
+      if (a.size === "thumb") {
+        const p = await captureOf<{ name: string; thumb: { data: string; mimeType: string } | null }>(port, h.homeId, "photo", { sha256, size: "thumb" });
+        if (!p.thumb) return { name: p.name, note: "This photo has no thumbnail; ask for size full." };
+        return { name: p.name, images: [p.thumb] };
+      }
+      const p = await captureOf<{ name: string; url: string; size: number }>(port, h.homeId, "photo", { sha256, size: "full" });
+      return { name: p.name, bytes: p.size, images: [await port.bytes(p.url, PHOTO_MAX)] };
+    },
+  },
+  {
+    name: "comment_capture",
+    title: "Comment on a walk",
+    description: "CHANGES a walk's comments, nothing else: adds a comment to a walk, or to one of its entries: what is missing (a smoke detector in a bedroom, the RCD's type), what you read from a photo, what you will assume. The person sees it on the site.",
+    inputSchema: obj({ home: HOME, walk: WALK, entry: { type: "string", description: "An entry's id (e-…); left out: the walk as a whole." }, text: { type: "string" } }, ["home", "walk", "text"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      return changeCaptureOf(port, h.homeId, "comment", { id: str(a.walk, "The walk"), text: str(a.text, "The comment"), ...(a.entry ? { entry: String(a.entry) } : {}) });
+    },
+  },
+  {
+    name: "baseline_from_capture",
+    title: "Make the baseline from a walk",
+    description: "CHANGES a planning option, never the live configuration: writes a handed-in walk as the home's baseline (its as-is, to modernise from) — the new rooms on their levels, every thing seen as a device in its room with its functions, notes and barcode — plus what you add: spaces (spatial ops first, e.g. a missing level; name it in levelFor), devices (addRoomDevice / setRoomDevice, missing parts, brand and model read from the photos in notes, guesses toVerify) and end points (addEndpoint on circuits, when the boards are known). The option is marked as a baseline; the walk becomes taken. Show the person what you will add first. Promoting it is the person's step (promote_option for professional plans, else the site).",
+    inputSchema: obj({
+      home: HOME, walk: WALK, option: OPTION, label: { type: "string", description: "A new option's name; default Baseline: <walk>." },
+      skip: { type: "array", items: { type: "string" }, description: "Entry ids to leave out (doubles, mistakes)." },
+      levelFor: { type: "object", additionalProperties: { type: "string" }, description: "A new room's name → the level it is on (an id from spaces), for rooms recorded without one." },
+      spaces: { type: "array", items: { type: "object" }, description: "Spatial ops to apply first (as change_spaces)." },
+      add: { type: "array", items: { type: "object" }, description: "Device and end-point ops to add after the walk's (as change_devices)." },
+    }, ["home", "walk"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const id = str(a.walk, "The walk");
+      const d = await captureOf<Draft & { walk: Walk }>(port, h.homeId, "draft", { id });
+      if (d.walk.status !== "submitted") throw new Error(`${id} is ${d.walk.status}; only a handed-in walk becomes a baseline.`);
+      const before = await boardsOf(port, h.homeId, typeof a.option === "string" && a.option ? a.option : null);
+      const existing = Object.fromEntries((before.devices ?? []).map((x) => [String(x.iri), { functions: (x.functions as string[]) ?? [], notes: x.notes as string | undefined }]));
+      const levelFor = Object.fromEntries(Object.entries((a.levelFor ?? {}) as Record<string, string>).map(([k, v]) => [k, String(v)]));
+      // a level named by its id: the full IRI, as the walk holds them
+      const site = `https://digitalhome.cloud/instance/${h.homeId}/`;
+      for (const [k, v] of Object.entries(levelFor)) if (!v.startsWith("http")) levelFor[k] = `${site}level/${v}`;
+      const ops = baselineOps(d, { skip: (a.skip as string[]) ?? [], levelFor, existing });
+      if (ops.problems.length) return { status: "invalid", problems: ops.problems, note: "Nothing was written." };
+      const label = typeof a.label === "string" && a.label.trim() ? a.label.trim() : `Baseline: ${d.walk.label}`.slice(0, 80);
+      let option = typeof a.option === "string" && a.option.trim() ? a.option.trim() : "";
+      let made: Record<string, string> = {};
+      const spaceOps = [...((a.spaces as Op[]) ?? []), ...(ops.spaces as Op[])];
+      if (spaceOps.length) {
+        const r = await changeSpacesOf(port, h.homeId, option || null, spaceOps, label, "baseline");
+        if (r.status !== "ok") return { ...r, note: "Nothing was written." };
+        option = r.option; made = r.refs;
+      }
+      const devOps = [...withRooms(ops.devices, made), ...((a.add as Array<Record<string, unknown>>) ?? [])];
+      const r = await changeBoardsOf(port, h.homeId, option || null, devOps, label, "baseline");
+      if (r.status !== "ok") return { ...r, note: spaceOps.length ? `The new rooms are in ${option}; the devices were refused, so nothing else was written.` : "Nothing was written." };
+      await changeCaptureOf(port, h.homeId, "status", { id, status: "taken", option: r.option });
+      return {
+        status: "ok", option: r.option, walk: id, rooms: ops.spaces.length, devices: ops.devices.length + ((a.add as unknown[])?.length ?? 0),
+        findings: r.findings, next: r.next,
+      };
+    },
+  },
+  {
     name: "apply_template",
     title: "Start the boards from a template",
     description: "CHANGES a planning option: builds a board template of the home's norm edition (board_types lists them) — the main board, its RCDs and circuits, sub-boards with their feeds, the meter cabinet — and lays it out row by row. Onto an existing board when board is given. Templates marked unverified are drafts; say so to the person.",
@@ -748,8 +882,16 @@ export async function callTool(name: string, args: Args, port: Port) {
   const tool = TOOLS.find((t) => t.name === name);
   if (!tool) return { isError: true, content: [{ type: "text", text: `No tool ${name}.` }] };
   try {
-    const out = await tool.run(args ?? {}, port);
-    return { content: [{ type: "text", text: JSON.stringify(out, null, 1) }], structuredContent: Array.isArray(out) ? { items: out } : (out as Record<string, unknown>) };
+    const raw = await tool.run(args ?? {}, port);
+    const { images, ...out } = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : { value: raw }) as Record<string, unknown> & Images;
+    const shown = Array.isArray(raw) ? raw : out;
+    return {
+      content: [
+        { type: "text", text: JSON.stringify(shown, null, 1) },
+        ...(images ?? []).flatMap((i) => [...(i.caption ? [{ type: "text", text: i.caption }] : []), { type: "image", data: i.data, mimeType: i.mimeType }]),
+      ],
+      structuredContent: Array.isArray(raw) ? { items: raw } : out,
+    };
   } catch (err) {
     return { isError: true, content: [{ type: "text", text: (err as Error).message || "Refused." }] };
   }
