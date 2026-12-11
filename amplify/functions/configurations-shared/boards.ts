@@ -18,6 +18,11 @@ import { store as templates } from "../templates-shared/store";
 import { listSellers, readGraph } from "../market-shared/store";
 import { articles, parse } from "../market-shared/articles";
 import { PACK_SELLER, packOf, packRefusal, packsOf, type Pack } from "../board-shared/packs";
+import { DEVICE_OPS, applyDevices, isDeviceOp, readDevices, type DeviceOp } from "../device-shared/device";
+import { FUNCTIONS } from "../capture-shared/functions.generated";
+
+/** The boards and what is in the rooms: what the boards page, the circuit designer and claude.ai read. */
+const view = (ttl: string) => ({ ...readBoards(ttl), devices: readDevices(ttl) });
 
 type Args = Record<string, unknown>;
 type Lang = "en" | "de" | "fr";
@@ -34,7 +39,11 @@ export const BOARD_TYPES = {
   meterCabinetFields: Object.keys(FIELDS),
   catalogueClasses: CLASSES,
   ops: ["addBoard", "addSubBoard", "addMeterCabinet", "setBoard", "addRcd", "setRcd", "addDevice", "addCircuit", "setCircuit",
-    "moveCircuit", "place", "remove", "assignArticle", "fromTemplate", "layout"],
+    "moveCircuit", "place", "remove", "assignArticle", "fromTemplate", "layout", "addEndpoint", "moveEndpoint", "removeEndpoint", ...DEVICE_OPS],
+  curves: ["B", "C", "D"],
+  endpointKinds: ["socket", "light", "switch", "appliance", "outlet"],
+  /** room → function → device: the three levels, with each device type's class, symbol and circuits. */
+  functions: FUNCTIONS,
 };
 
 /** A template's pack (ADR 0028): its name, its preferred seller, and whether this person may build from it. */
@@ -93,7 +102,7 @@ export async function boards(home: string, smartHomeId: string | undefined, a: A
   const country = countryOf(smartHomeId);
   return {
     id: g.id, kind: g.kind, version: g.version, country, edition: editionFor(country) ?? null,
-    ...readBoards(g.ttl), findings: await findings(g.ttl, country, langOf(a.lang)),
+    ...view(g.ttl), findings: await findings(g.ttl, country, langOf(a.lang)),
     ...(a.types ? { types: { ...BOARD_TYPES, ...(await templatesFor(country, langOf(a.lang), groups)) } } : {}),
   };
 }
@@ -161,7 +170,7 @@ export async function changeBoards(home: string, smartHomeId: string | undefined
   const c = store();
   const country = countryOf(smartHomeId);
   const lang = langOf(a.lang);
-  let ops: Array<Op | { op: "fromTemplate"; template: string; edition?: string; board?: string; room?: string } | { op: "layout"; boards?: string[] }>;
+  let ops: Array<Op | DeviceOp | { op: "fromTemplate"; template: string; edition?: string; board?: string; room?: string } | { op: "layout"; boards?: string[] }>;
   try { ops = (typeof a.ops === "string" ? JSON.parse(a.ops) : a.ops) as typeof ops; } catch { throw new BadRequest("ops is a list of changes"); }
   if (!Array.isArray(ops) || !ops.length) throw new BadRequest("ops is a list of changes");
   const templateIri = (op: { template: string; edition?: string }) => {
@@ -186,7 +195,7 @@ export async function changeBoards(home: string, smartHomeId: string | undefined
     if (row.status !== "open") throw new BadRequest(`${id} was promoted to ${row.promotedTo}; it is closed. Start a new option.`);
     if (a.baseVersion !== undefined && a.baseVersion !== null && Number(a.baseVersion) !== row.version) {
       const ttl = await c.options.read(row);
-      return { status: "conflict", option: row.id, version: row.version, ...readBoards(ttl), findings: await findings(ttl, country, lang), problems: [] };
+      return { status: "conflict", option: row.id, version: row.version, ...view(ttl), findings: await findings(ttl, country, lang), problems: [] };
     }
   } else {
     const head = await c.head(home);
@@ -212,6 +221,15 @@ export async function changeBoards(home: string, smartHomeId: string | undefined
   const offers = ops.some((o) => o?.op === "assignArticle" && (o as { seller?: string }).seller) ? await allOffers() : [];
   for (const op of ops) {
     if (problems.length) break;
+    if (isDeviceOp(op)) {
+      // a device in a room (device-shared): applied in order with the board ops, sharing $refs
+      flush();
+      if (problems.length) break;
+      const r = applyDevices(ttl, [op], { homeId: home, refs });
+      if (r.problems.length) problems.push(...r.problems);
+      else { ttl = r.ttl; Object.assign(refs, r.refs); }
+      continue;
+    }
     if (op?.op === "fromTemplate") {
       flush();
       const edition = String(op.edition ?? editionFor(country) ?? "");
@@ -256,14 +274,14 @@ export async function changeBoards(home: string, smartHomeId: string | undefined
   }
   flush();
   if (problems.length) {
-    return { status: "invalid", option: row.id, version: row.version, ...readBoards(before), findings: await findings(before, country, lang), problems };
+    return { status: "invalid", option: row.id, version: row.version, ...view(before), findings: await findings(before, country, lang), problems };
   }
   const saved = await c.options.write(row, ttl, by, { trusted: true });
   if (saved.status === "conflict") {
-    return { status: "conflict", option: row.id, version: saved.current.version, ...readBoards(before), findings: await findings(before, country, lang), problems: [] };
+    return { status: "conflict", option: row.id, version: saved.current.version, ...view(before), findings: await findings(before, country, lang), problems: [] };
   }
   if (saved.status === "invalid") {
-    return { status: "invalid", option: row.id, version: row.version, ...readBoards(before), findings: await findings(before, country, lang), problems: saved.problems };
+    return { status: "invalid", option: row.id, version: row.version, ...view(before), findings: await findings(before, country, lang), problems: saved.problems };
   }
-  return { status: "ok", option: row.id, version: saved.version, refs, ...readBoards(ttl), findings: await findings(ttl, country, lang), problems: [] };
+  return { status: "ok", option: row.id, version: saved.version, refs, ...view(ttl), findings: await findings(ttl, country, lang), problems: [] };
 }

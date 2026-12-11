@@ -21,6 +21,7 @@
  */
 import { RULES } from "../spatial-shared/rules.generated";
 import { PRACTICE } from "./practice.generated";
+import { FUNCTIONS, FUNCTIONS_IRI } from "../capture-shared/functions.generated";
 import { DataFactory, Parser, Store, Writer, type Quad } from "n3";
 
 const { namedNode, literal, quad } = DataFactory;
@@ -42,13 +43,17 @@ const P = {
   partner: DHP + "partner", reference: DHP + "reference", toVerify: DHP + "toVerify",
   rating: DHC + "ratedCurrent", sensitivity: DHC + "sensitivityMA", rcdType: DHC + "rcdType", section: DHC + "crossSection",
   type: DHC + "hasCircuitType", phase: DHC + "phase", dedicated: DHC + "dedicated", points: DHC + "maxPoints",
+  curve: DHC + "tripCurve", onCircuit: DHP + "onCircuit", pointKind: DHP + "kind", fn: DHP + "function",
   protection: DHC + "hasProtection", governedBy: DHC + "governedBy", located: REC + "locatedIn", locationOf: REC + "isLocationOf", hasPart: BRICK + "hasPart",
 };
 const C = {
   board: DHC + "DistributionBoard", cabinet: DHC + "MeterCabinet", rcd: DHC + "RCD", rcbo: DHC + "RCBO", circuit: DHC + "Circuit",
   protection: DHC + "ProtectionDevice", contactor: DHC + "Contactor", spd: DHC + "SurgeProtector",
-  unidentified: DHP + "UnidentifiedDevice", bell: DHP + "BellTransformer",
+  unidentified: DHP + "UnidentifiedDevice", bell: DHP + "BellTransformer", point: DHP + "Point",
 };
+/** The pro edge's point kinds: what sits at the end of a circuit. */
+export const ENDPOINT_KINDS = ["socket", "light", "switch", "appliance", "outlet"];
+const CURVES = ["B", "C", "D"];
 const FEED = DHC + "CircuitType_SubBoardFeed";
 
 /** What a person or a chat says → the T-Box's circuit type (as the pro edge's CIRCUIT_TYPES, and the feed). */
@@ -84,7 +89,7 @@ const LIMIT = { ops: 300, label: 80, rows: 8, perRow: 40, rating: 125, boards: 1
 export interface Article { seller: string; reference: string }
 export interface Item {
   iri: string; id: string; kind: string; label: string; modules: number; poles?: number;
-  row?: number; slot?: number; rating?: number; sensitivity?: number; rcdType?: string;
+  row?: number; slot?: number; rating?: number; sensitivity?: number; rcdType?: string; curve?: string;
   /** For a circuit's own breaker: the circuit's id. */
   circuit?: string; article?: Article; toVerify?: boolean;
 }
@@ -93,7 +98,10 @@ export interface Circuit {
   dedicated: boolean; points?: number; appliance?: string; rcd?: string; board?: string; breaker?: string;
   /** A sub-board feed: the board it feeds. */
   feeds?: string; toVerify?: boolean;
+  /** What hangs on it (dhp:onCircuit): devices and the pro edge's points. */
+  endpoints: Endpoint[];
 }
+export interface Endpoint { iri: string; id: string; label: string; kind?: string; functions: string[]; room?: { iri: string; label: string } }
 export interface Board {
   iri: string; id: string; kind: "board" | "cabinet"; label: string; rows: number; modulesPerRow: number;
   capacity: number; used: number; room?: { iri: string; label: string };
@@ -127,6 +135,20 @@ function breakersOf(g: Store, circuit: string): string[] {
   return g.getObjects(circuit, P.protection, null).map((t) => t.value).filter((p) => is(g, p, C.protection));
 }
 
+const FN_CODE = new Map(FUNCTIONS.map((f) => [FUNCTIONS_IRI + f.code.replace(/\//g, "-"), f.code]));
+/** What hangs on a circuit, by room then name. */
+function endpointsOf(g: Store, circuit: string): Endpoint[] {
+  return g.getSubjects(P.onCircuit, circuit, null).map((t) => t.value).map((iri) => {
+    const e: Endpoint = {
+      iri, id: tail(iri), label: nameOf(g, iri),
+      functions: g.getObjects(iri, P.fn, null).map((f) => (f.termType === "Literal" ? `other:${f.value}` : FN_CODE.get(f.value) ?? tail(f.value))),
+    };
+    const k = str(g, iri, P.pointKind); if (k) e.kind = k;
+    const r = str(g, iri, P.located); if (r) e.room = { iri: r, label: nameOf(g, r) };
+    return e;
+  }).sort((a, b) => (a.room?.label ?? "~").localeCompare(b.room?.label ?? "~") || a.label.localeCompare(b.label));
+}
+
 function itemOf(g: Store, iri: string, circuitOf: Map<string, string>): Item {
   const kind = isRcd(g, iri) ? "rcd" : is(g, iri, C.protection) ? (str(g, iri, P.kind) ?? "breaker")
     : is(g, iri, C.contactor) ? "contactor" : is(g, iri, C.spd) ? "surge_protector"
@@ -134,7 +156,7 @@ function itemOf(g: Store, iri: string, circuitOf: Map<string, string>): Item {
   const it: Item = { iri, id: tail(iri), kind, label: nameOf(g, iri), modules: num(g, iri, P.modules) ?? 1 };
   const set = <K extends keyof Item>(k: K, v: Item[K] | undefined) => { if (v !== undefined) it[k] = v; };
   set("poles", num(g, iri, P.poles)); set("row", num(g, iri, P.row)); set("slot", num(g, iri, P.slot));
-  set("rating", num(g, iri, P.rating)); set("sensitivity", num(g, iri, P.sensitivity)); set("rcdType", str(g, iri, P.rcdType));
+  set("rating", num(g, iri, P.rating)); set("sensitivity", num(g, iri, P.sensitivity)); set("rcdType", str(g, iri, P.rcdType)); set("curve", str(g, iri, P.curve));
   set("circuit", circuitOf.get(iri)); set("article", articleOf(g, iri));
   if (str(g, iri, P.toVerify) === "true") it.toVerify = true;
   return it;
@@ -149,7 +171,7 @@ export function readBoards(ttl: string): Boards {
     brk.forEach((b) => circuitOf.set(b, tail(iri)));
     const rcd = rcdOf(g, iri);
     const board = (brk[0] && str(g, brk[0], P.onBoard)) || (rcd && str(g, rcd, P.onBoard));
-    const c: Circuit = { iri, id: tail(iri), label: nameOf(g, iri), phase: num(g, iri, P.phase) ?? 1, dedicated: str(g, iri, P.dedicated) === "true" };
+    const c: Circuit = { iri, id: tail(iri), label: nameOf(g, iri), phase: num(g, iri, P.phase) ?? 1, dedicated: str(g, iri, P.dedicated) === "true", endpoints: endpointsOf(g, iri) };
     const t = str(g, iri, P.type);
     if (t) c.type = TYPE_KEY[t] ?? tail(t);
     for (const [k, p] of [["rating", P.rating], ["section", P.section], ["points", P.points]] as const) { const v = num(g, iri, p); if (v !== undefined) c[k] = v; }
@@ -222,9 +244,19 @@ export type Op =
   | { op: "addDevice"; board: string; kind: string; label: string; rating?: Num; sensitivity?: Num; modules?: Num; ref?: string }
   /** A circuit and its own breaker, below an RCD (on the RCD's board); a feed names the board instead. */
   | { op: "addCircuit"; rcd?: string; board?: string; label: string; type: string; rating: Num; section: Num;
-      phase?: Num; points?: Num; appliance?: string; dedicated?: boolean; ref?: string }
+      phase?: Num; points?: Num; appliance?: string; dedicated?: boolean; curve?: string; ref?: string }
   | { op: "setCircuit"; circuit: string; label?: string; type?: string; rating?: Num; section?: Num; phase?: Num;
-      points?: Num | null; appliance?: string | null; dedicated?: boolean }
+      points?: Num | null; appliance?: string | null; dedicated?: boolean; curve?: string }
+  /**
+   * Something at the end of a circuit: an existing device (device-shared), or
+   * a new point of the pro edge's kinds in a room, with the function picked.
+   * As found, not as it should be: a device on a circuit of another type is a
+   * warning, never refused (a baseline records what is there).
+   */
+  | { op: "addEndpoint"; circuit: string; device?: string; kind?: string; label?: string; room?: string; function?: string; ref?: string }
+  | { op: "moveEndpoint"; item: string; circuit: string }
+  /** Off its circuit; a bare point (no function, nothing else) goes with it. */
+  | { op: "removeEndpoint"; item: string }
   | { op: "setRcd"; rcd: string; label?: string; rating?: Num; sensitivity?: Num; type?: string }
   | { op: "moveCircuit"; circuit: string; rcd: string }
   /** Where an item sits: row (1 = top) and the slot it starts at (1 = left); null clears it. */
@@ -329,7 +361,17 @@ export function applyBoards(ttl: string, ops: Op[], o: ApplyOptions): { ttl: str
     return n;
   };
   /** A circuit and its own breaker on `on`, below `below` (an RCD) when given. */
-  const newCircuit = (on: string, below: string | null, c: { label: string; type: string; rating: Num; section: Num; phase?: Num; points?: Num; appliance?: string; dedicated?: boolean; ref?: string }) => {
+  const curve = (v: unknown) => {
+    const s = String(v ?? "").toUpperCase();
+    if (!CURVES.includes(s)) throw new BoardRefused("A breaker's trip curve is B, C or D.");
+    return s;
+  };
+  /** The pro edge recounts a circuit's points from what hangs on it. */
+  const countPoints = (c: string) => {
+    const n = g.getSubjects(P.onCircuit, c, null).length;
+    put(c, P.points, n ? integer(n) : null);
+  };
+  const newCircuit = (on: string, below: string | null, c: { label: string; type: string; rating: Num; section: Num; phase?: Num; points?: Num; appliance?: string; dedicated?: boolean; curve?: string; ref?: string }) => {
     const type = circuitType(c.type);
     if (!below && type !== FEED) throw new BoardRefused(`${label(c.label, "A circuit's name")} needs an RCD to be below; only a sub-board feed goes without.`);
     const name = label(c.label, "A circuit's name");
@@ -344,6 +386,7 @@ export function applyBoards(ttl: string, ops: Op[], o: ApplyOptions): { ttl: str
     add(brk, P.onBoard, namedNode(on));
     add(brk, P.modules, integer(MODULES_OF_POLES(poles)));
     if (poles !== 1) add(brk, P.poles, integer(poles));
+    if (c.curve !== undefined) add(brk, P.curve, literal(curve(c.curve)));
     add(iri, TYPE, namedNode(C.circuit));
     add(iri, LABEL, literal(name));
     add(iri, P.type, namedNode(type));
@@ -484,6 +527,56 @@ export function applyBoards(ttl: string, ops: Op[], o: ApplyOptions): { ttl: str
             if (op.points !== undefined) put(c, P.points, op.points === null ? null : integer(int(op.points, "Points", 1, 99)));
             if (op.appliance !== undefined) put(c, P.appliance, op.appliance ? literal(label(op.appliance, "An appliance")) : null);
             if (op.dedicated !== undefined) put(c, P.dedicated, bool(Boolean(op.dedicated)));
+            if (op.curve !== undefined) { const k = curve(op.curve); for (const b of breakersOf(g, c)) put(b, P.curve, literal(k)); }
+            break;
+          }
+          case "addEndpoint": {
+            const c = circuit(op.circuit);
+            if (str(g, c, P.type) === FEED) throw new BoardRefused("A sub-board feed feeds its board, nothing else.");
+            let n: string;
+            if (op.device) {
+              n = iriOf(op.device);
+              if (!n || (!g.countQuads(n, P.fn, null, null) && !is(g, n, C.point))) throw new BoardRefused(`No such device: ${op.device}.`);
+            } else {
+              const kind = String(op.kind ?? "");
+              if (!ENDPOINT_KINDS.includes(kind)) throw new BoardRefused(`A point is one of ${ENDPOINT_KINDS.join(", ")}, or an existing device.`);
+              n = node("point");
+              add(n, TYPE, namedNode(C.point));
+              add(n, LABEL, literal(label(op.label ?? kind)));
+              add(n, P.pointKind, literal(kind));
+              if (op.function) {
+                const f = FUNCTIONS.find((x) => x.code === op.function && x.level === 3);
+                if (!f) throw new BoardRefused(`${op.function} is no device type of the functions.`);
+                add(n, P.fn, namedNode(FUNCTIONS_IRI + f.code.replace(/\//g, "-")));
+              }
+              if (op.room) {
+                const r = room(op.room);
+                add(n, P.located, namedNode(r));
+                add(r, P.locationOf, namedNode(n));
+              }
+            }
+            const was = str(g, n, P.onCircuit);
+            put(n, P.onCircuit, namedNode(c));
+            if (was && was !== c) countPoints(was);
+            countPoints(c);
+            remember(op.ref, n);
+            break;
+          }
+          case "moveEndpoint": {
+            const n = iriOf(op.item), was = n && str(g, n, P.onCircuit);
+            if (!was) throw new BoardRefused(`${op.item} hangs on no circuit.`);
+            const c = circuit(op.circuit);
+            if (str(g, c, P.type) === FEED) throw new BoardRefused("A sub-board feed feeds its board, nothing else.");
+            put(n, P.onCircuit, namedNode(c));
+            countPoints(was); countPoints(c);
+            break;
+          }
+          case "removeEndpoint": {
+            const n = iriOf(op.item), was = n && str(g, n, P.onCircuit);
+            if (!was) throw new BoardRefused(`${op.item} hangs on no circuit.`);
+            put(n, P.onCircuit, null);
+            if (is(g, n, C.point) && !g.countQuads(n, P.fn, null, null)) drop(n);
+            countPoints(was);
             break;
           }
           case "moveCircuit": {
@@ -556,7 +649,7 @@ export function applyBoards(ttl: string, ops: Op[], o: ApplyOptions): { ttl: str
             put(n, P.reference, literal(label(op.reference, "A reference")));
             break;
           }
-          default: throw new BoardRefused(`${(op as { op?: string })?.op ?? "?"} is not a change: addBoard, addSubBoard, addMeterCabinet, setBoard, addRcd, setRcd, addDevice, addCircuit, setCircuit, moveCircuit, place, remove or assignArticle.`);
+          default: throw new BoardRefused(`${(op as { op?: string })?.op ?? "?"} is not a change: addBoard, addSubBoard, addMeterCabinet, setBoard, addRcd, setRcd, addDevice, addCircuit, setCircuit, moveCircuit, place, remove, assignArticle, addEndpoint, moveEndpoint or removeEndpoint.`);
         }
       } catch (e) {
         if (e instanceof BoardRefused) throw new BoardRefused(at + e.message);
@@ -692,6 +785,7 @@ const TEXT: Record<string, Record<"en" | "de" | "fr", string>> = {
   unfed: { en: "{label} is fed by no circuit.", de: "{label} wird von keinem Stromkreis gespeist.", fr: "{label} n'est alimenté par aucun circuit." },
   unplaced: { en: "{label} has {n} item(s) not placed on a row yet.", de: "{label} hat {n} Gerät(e), die noch keinem Platz zugeordnet sind.", fr: "{label} a {n} appareil(s) pas encore placé(s)." },
   toVerify: { en: "{label}: a value was not read; the checks cannot speak to it.", de: "{label}: ein Wert wurde nicht erfasst; die Prüfungen können dazu nichts sagen.", fr: "{label} : une valeur n'a pas été relevée ; les contrôles ne peuvent rien en dire." },
+  endpointCircuit: { en: "{label} hangs on {circuit}, a {type} circuit, which does not suit it.", de: "{label} hängt an {circuit}, einem Stromkreis der Art {type}, der dafür nicht passt.", fr: "{label} est sur {circuit}, un circuit de type {type}, qui ne lui convient pas." },
   noCabinet: { en: "There is no meter cabinet yet (VDE-AR-N 4100).", de: "Es gibt noch keinen Zählerschrank (VDE-AR-N 4100).", fr: "Il n'y a pas encore d'armoire de comptage (VDE-AR-N 4100)." },
 };
 const fill = (text: string, kw: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k) => String(kw[k] ?? ""));
@@ -723,6 +817,13 @@ export function boardFindings(ttl: string, lang: "en" | "de" | "fr" = "en", coun
   for (const c of b.circuits) {
     if (!c.rcd && c.type !== "sub_board_feed") add("error", "circuit-rcd", c.id, c.label, "noRcd");
     if (c.toVerify) add("info", "to-verify", c.id, c.label, "toVerify");
+    for (const e of c.endpoints) {
+      // a device type names the circuits it may hang on; as found may differ: a warning
+      const fits = e.functions.map((f) => FUNCTIONS.find((x) => x.code === f)?.circuits).filter((x): x is string[] => Boolean(x));
+      if (c.type && fits.length && !fits.some((list) => list.includes(c.type!))) {
+        add("warning", "endpoint-circuit", e.id, e.label, "endpointCircuit", { circuit: c.label, type: c.type });
+      }
+    }
   }
   if (country === "FR") {
     for (const r of b.rcds) if ((r.sensitivity ?? 999) <= 30 && r.circuits.length > RCD_CIRCUITS) {

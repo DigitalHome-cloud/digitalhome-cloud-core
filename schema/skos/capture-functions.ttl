@@ -1,0 +1,261 @@
+# What a thing in a room does, for recording the as-is of a home on a phone
+# (darkfactory ADR 0029) and for the circuit designer's palette (ADR 0030):
+# room → function → device, at most three levels.
+#
+#   1  the function: actuators, sensors, power sockets, appliances and consumer
+#      electronics, network devices, other functions
+#   2  controlled (smart, networked, switched by a system) or passive
+#   3  the device type, matched to its REC/Brick/ASHRAE 223/dhc class
+#
+# Every level also takes "other" with a free text; the brand, the model and
+# the rest go in notes, and claude.ai curates them later. A SKOS vocabulary,
+# not classes: the configuration keeps the class (skos:exactMatch, else
+# skos:broadMatch) and the concept the person picked.
+#
+# dhf:symbol    the symbol of the Portal's symbol library (src/labels) it is
+#               drawn with on a plan or a single-line diagram
+# dhf:endpoint  what it is at the end of a circuit, as the pro edge's points
+#               (socket, light, switch, appliance, outlet); none: not wired
+# dhf:circuit   the circuit types it may hang on (board-shared CIRCUIT_TYPES)
+#
+# scripts/capture-functions.mjs turns it into
+# amplify/functions/capture-shared/functions.generated.ts.
+@prefix dhf:   <https://digitalhome.cloud/functions#> .
+@prefix dhc:   <https://digitalhome.cloud/ontology#> .
+@prefix brick: <https://brickschema.org/schema/Brick#> .
+@prefix rec:   <https://w3id.org/rec#> .
+@prefix s223:  <http://data.ashrae.org/standard223#> .
+@prefix skos:  <http://www.w3.org/2004/02/skos/core#> .
+
+dhf:Functions a skos:ConceptScheme ;
+    skos:prefLabel "Functions in a room"@en , "Funktionen im Raum"@de , "Fonctions dans une pièce"@fr .
+
+# ------------------------------------------------------------- actuators --
+
+dhf:actuators a skos:Concept ; skos:inScheme dhf:Functions ; skos:topConceptOf dhf:Functions ; skos:notation "actuators" ;
+    skos:prefLabel "Actuators, lights, switches"@en , "Aktoren, Licht, Schalter"@de , "Actionneurs, éclairage, interrupteurs"@fr .
+
+dhf:actuators-controlled a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators ; skos:notation "actuators/controlled" ;
+    skos:prefLabel "Controlled (smart, by a system)"@en , "Gesteuert (smart, über ein System)"@de , "Commandés (connectés, par un système)"@fr .
+dhf:actuators-passive a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators ; skos:notation "actuators/passive" ;
+    skos:prefLabel "Passive (switched by hand)"@en , "Passiv (von Hand geschaltet)"@de , "Passifs (commandés à la main)"@fr .
+
+dhf:actuators-controlled-light a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators-controlled ; skos:notation "actuators/controlled/light" ;
+    skos:exactMatch brick:Luminaire ; dhf:symbol "nfc15100/light-ceiling" ; dhf:endpoint "light" ; dhf:circuit "lighting" ;
+    skos:prefLabel "Smart light"@en , "Smarte Leuchte"@de , "Luminaire connecté"@fr .
+dhf:actuators-controlled-dimmer a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators-controlled ; skos:notation "actuators/controlled/dimmer" ;
+    skos:exactMatch brick:Dimmer ; dhf:symbol "nfc15100/dimmer" ; dhf:endpoint "switch" ; dhf:circuit "lighting" ;
+    skos:prefLabel "Dimmer, light actuator"@en , "Dimmer, Lichtaktor"@de , "Variateur, actionneur d'éclairage"@fr .
+dhf:actuators-controlled-shutter a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators-controlled ; skos:notation "actuators/controlled/shutter" ;
+    skos:exactMatch brick:Blind ; dhf:symbol "nfc15100/roller-shutter" ; dhf:endpoint "appliance" ; dhf:circuit "lighting" , "socket" , "dedicated" ;
+    skos:prefLabel "Roller shutter, blind"@en , "Rollladen, Jalousie"@de , "Volet roulant, store"@fr .
+dhf:actuators-controlled-relay a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators-controlled ; skos:notation "actuators/controlled/relay" ;
+    skos:exactMatch brick:Relay ; dhf:symbol "nfc15100/telerupteur" ; dhf:endpoint "switch" ; dhf:circuit "lighting" , "socket" , "dedicated" ;
+    skos:prefLabel "Switch actuator, relay"@en , "Schaltaktor, Relais"@de , "Actionneur, relais"@fr .
+dhf:actuators-controlled-heating a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators-controlled ; skos:notation "actuators/controlled/heating" ;
+    skos:exactMatch brick:Radiator ; dhf:symbol "nfc15100/box-heating" ; dhf:endpoint "appliance" ; dhf:circuit "heating" , "floor_heating" ;
+    skos:prefLabel "Heater with controller"@en , "Heizkörper mit Regler"@de , "Radiateur piloté"@fr .
+dhf:actuators-controlled-ventilation a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators-controlled ; skos:notation "actuators/controlled/ventilation" ;
+    skos:exactMatch brick:Fan ; dhf:symbol "nfc15100/vmc" ; dhf:endpoint "appliance" ; dhf:circuit "dedicated" , "lighting" ;
+    skos:prefLabel "Ventilation, fan"@en , "Lüftung, Ventilator"@de , "VMC, ventilateur"@fr .
+
+dhf:actuators-passive-light a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators-passive ; skos:notation "actuators/passive/light" ;
+    skos:exactMatch brick:Luminaire ; dhf:symbol "nfc15100/light-ceiling" ; dhf:endpoint "light" ; dhf:circuit "lighting" ;
+    skos:prefLabel "Ceiling light"@en , "Deckenleuchte"@de , "Point lumineux au plafond"@fr .
+dhf:actuators-passive-wall-light a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators-passive ; skos:notation "actuators/passive/wall-light" ;
+    skos:exactMatch brick:Luminaire ; dhf:symbol "nfc15100/light-wall" ; dhf:endpoint "light" ; dhf:circuit "lighting" ;
+    skos:prefLabel "Wall light"@en , "Wandleuchte"@de , "Applique"@fr .
+dhf:actuators-passive-spot a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators-passive ; skos:notation "actuators/passive/spot" ;
+    skos:exactMatch brick:Luminaire ; dhf:symbol "nfc15100/light-recessed" ; dhf:endpoint "light" ; dhf:circuit "lighting" ;
+    skos:prefLabel "Recessed spot"@en , "Einbaustrahler"@de , "Spot encastré"@fr .
+dhf:actuators-passive-switch a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators-passive ; skos:notation "actuators/passive/switch" ;
+    skos:exactMatch brick:Switch ; dhf:symbol "nfc15100/switch-simple" ; dhf:endpoint "switch" ; dhf:circuit "lighting" ;
+    skos:prefLabel "Light switch"@en , "Lichtschalter"@de , "Interrupteur"@fr .
+dhf:actuators-passive-two-way a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators-passive ; skos:notation "actuators/passive/two-way" ;
+    skos:exactMatch brick:Switch ; dhf:symbol "nfc15100/switch-2way" ; dhf:endpoint "switch" ; dhf:circuit "lighting" ;
+    skos:prefLabel "Two-way switch"@en , "Wechselschalter"@de , "Va-et-vient"@fr .
+dhf:actuators-passive-push-button a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators-passive ; skos:notation "actuators/passive/push-button" ;
+    skos:broadMatch brick:Switch ; dhf:symbol "nfc15100/push-button" ; dhf:endpoint "switch" ; dhf:circuit "lighting" ;
+    skos:prefLabel "Push button"@en , "Taster"@de , "Bouton poussoir"@fr .
+dhf:actuators-passive-bell a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators-passive ; skos:notation "actuators/passive/bell" ;
+    skos:broadMatch brick:Intercom_Equipment ; dhf:symbol "nfc15100/bell" ; dhf:endpoint "appliance" ; dhf:circuit "lighting" , "socket" ;
+    skos:prefLabel "Doorbell"@en , "Klingel"@de , "Sonnette"@fr .
+dhf:actuators-passive-water-heater a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators-passive ; skos:notation "actuators/passive/water-heater" ;
+    skos:exactMatch brick:Water_Heater ; dhf:symbol "nfc15100/water-heater" ; dhf:endpoint "appliance" ; dhf:circuit "water_heater" ;
+    skos:prefLabel "Water heater"@en , "Warmwasserbereiter"@de , "Chauffe-eau"@fr .
+dhf:actuators-passive-heater a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:actuators-passive ; skos:notation "actuators/passive/heater" ;
+    skos:exactMatch brick:Radiator ; dhf:symbol "nfc15100/box-heating" ; dhf:endpoint "appliance" ; dhf:circuit "heating" , "floor_heating" ;
+    skos:prefLabel "Electric heater"@en , "Elektroheizung"@de , "Radiateur électrique"@fr .
+
+# --------------------------------------------------------------- sensors --
+
+dhf:sensors a skos:Concept ; skos:inScheme dhf:Functions ; skos:topConceptOf dhf:Functions ; skos:notation "sensors" ;
+    skos:prefLabel "Sensors, detectors"@en , "Sensoren, Melder"@de , "Capteurs, détecteurs"@fr .
+
+dhf:sensors-controlled a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sensors ; skos:notation "sensors/controlled" ;
+    skos:prefLabel "Networked (report to a system)"@en , "Vernetzt (melden an ein System)"@de , "Connectés (remontent à un système)"@fr .
+dhf:sensors-passive a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sensors ; skos:notation "sensors/passive" ;
+    skos:prefLabel "Standalone"@en , "Eigenständig"@de , "Autonomes"@fr .
+
+dhf:sensors-controlled-motion a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sensors-controlled ; skos:notation "sensors/controlled/motion" ;
+    skos:exactMatch brick:Motion_Sensor ; dhf:symbol "nfc15100/motion-sensor" ; dhf:endpoint "switch" ; dhf:circuit "lighting" ;
+    skos:prefLabel "Motion, presence"@en , "Bewegung, Präsenz"@de , "Mouvement, présence"@fr .
+dhf:sensors-controlled-temperature a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sensors-controlled ; skos:notation "sensors/controlled/temperature" ;
+    skos:exactMatch brick:Temperature_Sensor ; dhf:symbol "friendly/circuit-end" ;
+    skos:prefLabel "Temperature, humidity"@en , "Temperatur, Feuchte"@de , "Température, humidité"@fr .
+dhf:sensors-controlled-contact a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sensors-controlled ; skos:notation "sensors/controlled/contact" ;
+    skos:exactMatch brick:Contact_Sensor ; dhf:symbol "friendly/circuit-end" ;
+    skos:prefLabel "Door or window contact"@en , "Tür- oder Fensterkontakt"@de , "Contact de porte ou fenêtre"@fr .
+dhf:sensors-controlled-smoke a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sensors-controlled ; skos:notation "sensors/controlled/smoke" ;
+    skos:exactMatch brick:Smoke_Detection_Alarm ; dhf:symbol "friendly/circuit-end" ;
+    skos:prefLabel "Smoke detector, networked"@en , "Rauchmelder, vernetzt"@de , "Détecteur de fumée connecté"@fr .
+dhf:sensors-controlled-leak a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sensors-controlled ; skos:notation "sensors/controlled/leak" ;
+    skos:exactMatch brick:Leak_Detector_Equipment ; dhf:symbol "friendly/circuit-end" ;
+    skos:prefLabel "Water leak"@en , "Wassermelder"@de , "Détecteur de fuite"@fr .
+dhf:sensors-controlled-meter a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sensors-controlled ; skos:notation "sensors/controlled/meter" ;
+    skos:exactMatch brick:Electrical_Meter ; dhf:symbol "nfc15100/meter" ;
+    skos:prefLabel "Energy meter"@en , "Energiezähler"@de , "Compteur d'énergie"@fr .
+dhf:sensors-controlled-thermostat a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sensors-controlled ; skos:notation "sensors/controlled/thermostat" ;
+    skos:exactMatch brick:Thermostat ; dhf:symbol "friendly/circuit-end" ;
+    skos:prefLabel "Room thermostat, smart"@en , "Raumthermostat, smart"@de , "Thermostat connecté"@fr .
+
+dhf:sensors-passive-smoke a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sensors-passive ; skos:notation "sensors/passive/smoke" ;
+    skos:exactMatch brick:Smoke_Detection_Alarm ; dhf:symbol "friendly/circuit-end" ;
+    skos:prefLabel "Smoke detector"@en , "Rauchmelder"@de , "Détecteur de fumée"@fr .
+dhf:sensors-passive-thermostat a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sensors-passive ; skos:notation "sensors/passive/thermostat" ;
+    skos:exactMatch brick:Thermostat ; dhf:symbol "friendly/circuit-end" ;
+    skos:prefLabel "Room thermostat"@en , "Raumthermostat"@de , "Thermostat"@fr .
+dhf:sensors-passive-co a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sensors-passive ; skos:notation "sensors/passive/co" ;
+    skos:exactMatch brick:CO_Sensor ; dhf:symbol "friendly/circuit-end" ;
+    skos:prefLabel "Carbon monoxide detector"@en , "CO-Melder"@de , "Détecteur de monoxyde de carbone"@fr .
+
+# ---------------------------------------------------------- power sockets --
+
+dhf:sockets a skos:Concept ; skos:inScheme dhf:Functions ; skos:topConceptOf dhf:Functions ; skos:notation "sockets" ;
+    skos:prefLabel "Power sockets"@en , "Steckdosen"@de , "Prises de courant"@fr .
+
+dhf:sockets-controlled a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sockets ; skos:notation "sockets/controlled" ;
+    skos:prefLabel "Switched (smart, by a system)"@en , "Geschaltet (smart, über ein System)"@de , "Commandées (connectées, par un système)"@fr .
+dhf:sockets-passive a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sockets ; skos:notation "sockets/passive" ;
+    skos:prefLabel "Plain"@en , "Einfach"@de , "Simples"@fr .
+
+dhf:sockets-controlled-socket a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sockets-controlled ; skos:notation "sockets/controlled/socket" ;
+    skos:exactMatch dhc:Socket ; dhf:symbol "nfc15100/socket-16a" ; dhf:endpoint "socket" ; dhf:circuit "socket" ;
+    skos:prefLabel "Switched socket"@en , "Schaltbare Steckdose"@de , "Prise commandée"@fr .
+dhf:sockets-passive-socket a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sockets-passive ; skos:notation "sockets/passive/socket" ;
+    skos:exactMatch dhc:Socket ; dhf:symbol "nfc15100/socket-16a" ; dhf:endpoint "socket" ; dhf:circuit "socket" ;
+    skos:prefLabel "Socket 16 A"@en , "Steckdose 16 A"@de , "Prise 16 A"@fr .
+dhf:sockets-passive-socket-20a a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sockets-passive ; skos:notation "sockets/passive/socket-20a" ;
+    skos:exactMatch dhc:Socket ; dhf:symbol "nfc15100/socket-20a" ; dhf:endpoint "socket" ; dhf:circuit "dedicated" ;
+    skos:prefLabel "Socket 20 A, dedicated"@en , "Steckdose 20 A, eigener Kreis"@de , "Prise 20 A spécialisée"@fr .
+dhf:sockets-passive-socket-32a a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sockets-passive ; skos:notation "sockets/passive/socket-32a" ;
+    skos:exactMatch dhc:Socket ; dhf:symbol "nfc15100/socket-32a" ; dhf:endpoint "outlet" ; dhf:circuit "cooking" ;
+    skos:prefLabel "Cooker outlet 32 A"@en , "Herdanschluss 32 A"@de , "Sortie de câble 32 A (cuisson)"@fr .
+dhf:sockets-passive-outdoor a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sockets-passive ; skos:notation "sockets/passive/outdoor" ;
+    skos:exactMatch dhc:Socket ; dhf:symbol "nfc15100/socket-special" ; dhf:endpoint "socket" ; dhf:circuit "socket" ;
+    skos:prefLabel "Outdoor socket"@en , "Außensteckdose"@de , "Prise extérieure"@fr .
+dhf:sockets-passive-ev a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:sockets-passive ; skos:notation "sockets/passive/ev" ;
+    skos:exactMatch brick:Electric_Vehicle_Charging_Station ; dhf:symbol "nfc15100/box-irve" ; dhf:endpoint "outlet" ; dhf:circuit "ev_charger" ;
+    skos:prefLabel "EV charging point"@en , "Ladepunkt für E-Autos"@de , "Borne de recharge (IRVE)"@fr .
+
+# ----------------------------------------- appliances, consumer electronics --
+
+dhf:appliances a skos:Concept ; skos:inScheme dhf:Functions ; skos:topConceptOf dhf:Functions ; skos:notation "appliances" ;
+    skos:prefLabel "Appliances, consumer electronics (fixed)"@en , "Geräte, Unterhaltungselektronik (fest)"@de , "Appareils, électronique grand public (fixes)"@fr .
+
+dhf:appliances-controlled a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:appliances ; skos:notation "appliances/controlled" ;
+    skos:prefLabel "Connected"@en , "Vernetzt"@de , "Connectés"@fr .
+dhf:appliances-passive a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:appliances ; skos:notation "appliances/passive" ;
+    skos:prefLabel "Not connected"@en , "Nicht vernetzt"@de , "Non connectés"@fr .
+
+dhf:appliances-controlled-tv a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:appliances-controlled ; skos:notation "appliances/controlled/tv" ;
+    skos:exactMatch s223:Television ; dhf:symbol "nfc15100/socket-tv" ;
+    skos:prefLabel "TV"@en , "Fernseher"@de , "Téléviseur"@fr .
+dhf:appliances-controlled-audio a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:appliances-controlled ; skos:notation "appliances/controlled/audio" ;
+    skos:broadMatch brick:Audio_Visual_Equipment ; dhf:symbol "friendly/circuit-end" ;
+    skos:prefLabel "Audio, speakers"@en , "Audio, Lautsprecher"@de , "Audio, enceintes"@fr .
+dhf:appliances-controlled-heat-pump a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:appliances-controlled ; skos:notation "appliances/controlled/heat-pump" ;
+    skos:exactMatch s223:HeatPump ; dhf:symbol "nfc15100/motor" ; dhf:endpoint "appliance" ; dhf:circuit "heating" , "dedicated" ;
+    skos:prefLabel "Heat pump"@en , "Wärmepumpe"@de , "Pompe à chaleur"@fr .
+dhf:appliances-passive-oven a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:appliances-passive ; skos:notation "appliances/passive/oven" ;
+    skos:exactMatch s223:ElectricOven ; dhf:symbol "nfc15100/oven" ; dhf:endpoint "appliance" ; dhf:circuit "dedicated" ;
+    skos:prefLabel "Oven"@en , "Backofen"@de , "Four"@fr .
+dhf:appliances-passive-hob a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:appliances-passive ; skos:notation "appliances/passive/hob" ;
+    skos:exactMatch s223:ElectricCooktop ; dhf:symbol "nfc15100/hob" ; dhf:endpoint "outlet" ; dhf:circuit "cooking" ;
+    skos:prefLabel "Hob"@en , "Kochfeld"@de , "Plaque de cuisson"@fr .
+dhf:appliances-passive-washing-machine a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:appliances-passive ; skos:notation "appliances/passive/washing-machine" ;
+    skos:exactMatch s223:ClothesWasher ; dhf:symbol "nfc15100/washing-machine" ; dhf:endpoint "appliance" ; dhf:circuit "dedicated" ;
+    skos:prefLabel "Washing machine"@en , "Waschmaschine"@de , "Lave-linge"@fr .
+dhf:appliances-passive-dryer a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:appliances-passive ; skos:notation "appliances/passive/dryer" ;
+    skos:exactMatch s223:ElectricClothesDryer ; dhf:symbol "nfc15100/washing-machine" ; dhf:endpoint "appliance" ; dhf:circuit "dedicated" ;
+    skos:prefLabel "Tumble dryer"@en , "Wäschetrockner"@de , "Sèche-linge"@fr .
+dhf:appliances-passive-dishwasher a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:appliances-passive ; skos:notation "appliances/passive/dishwasher" ;
+    skos:exactMatch s223:Dishwasher ; dhf:symbol "nfc15100/dishwasher" ; dhf:endpoint "appliance" ; dhf:circuit "dedicated" ;
+    skos:prefLabel "Dishwasher"@en , "Geschirrspüler"@de , "Lave-vaisselle"@fr .
+dhf:appliances-passive-fridge a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:appliances-passive ; skos:notation "appliances/passive/fridge" ;
+    skos:exactMatch s223:Refrigerator ; dhf:symbol "friendly/circuit-end" ;
+    skos:prefLabel "Fridge, freezer"@en , "Kühlschrank, Gefriergerät"@de , "Réfrigérateur, congélateur"@fr .
+dhf:appliances-passive-microwave a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:appliances-passive ; skos:notation "appliances/passive/microwave" ;
+    skos:exactMatch s223:MicrowaveOven ; dhf:symbol "friendly/circuit-end" ;
+    skos:prefLabel "Microwave"@en , "Mikrowelle"@de , "Micro-ondes"@fr .
+
+# ---------------------------------------------------------- network devices --
+
+dhf:network a skos:Concept ; skos:inScheme dhf:Functions ; skos:topConceptOf dhf:Functions ; skos:notation "network" ;
+    skos:prefLabel "Network devices"@en , "Netzwerkgeräte"@de , "Équipements réseau"@fr .
+
+dhf:network-controlled a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:network ; skos:notation "network/controlled" ;
+    skos:prefLabel "Active (powered)"@en , "Aktiv (mit Strom)"@de , "Actifs (alimentés)"@fr .
+dhf:network-passive a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:network ; skos:notation "network/passive" ;
+    skos:prefLabel "Passive (outlets, cabling)"@en , "Passiv (Dosen, Verkabelung)"@de , "Passifs (prises, câblage)"@fr .
+
+dhf:network-controlled-router a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:network-controlled ; skos:notation "network/controlled/router" ;
+    skos:exactMatch brick:Network_Router ; dhf:symbol "nfc15100/comm-panel" ;
+    skos:prefLabel "Router, internet box"@en , "Router, Internetbox"@de , "Routeur, box internet"@fr .
+dhf:network-controlled-access-point a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:network-controlled ; skos:notation "network/controlled/access-point" ;
+    skos:exactMatch brick:Wireless_Access_Point ; dhf:symbol "friendly/circuit-end" ;
+    skos:prefLabel "Wi-Fi access point"@en , "WLAN-Zugangspunkt"@de , "Point d'accès Wi-Fi"@fr .
+dhf:network-controlled-switch a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:network-controlled ; skos:notation "network/controlled/switch" ;
+    skos:exactMatch brick:Ethernet_Switch ; dhf:symbol "friendly/circuit-end" ;
+    skos:prefLabel "Network switch"@en , "Netzwerk-Switch"@de , "Switch réseau"@fr .
+dhf:network-controlled-gateway a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:network-controlled ; skos:notation "network/controlled/gateway" ;
+    skos:exactMatch brick:Gateway ; dhf:symbol "friendly/circuit-end" ;
+    skos:prefLabel "Smart-home gateway, hub"@en , "Smart-Home-Zentrale"@de , "Box domotique, passerelle"@fr .
+dhf:network-controlled-camera a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:network-controlled ; skos:notation "network/controlled/camera" ;
+    skos:exactMatch brick:Camera ; dhf:symbol "friendly/circuit-end" ;
+    skos:prefLabel "Camera"@en , "Kamera"@de , "Caméra"@fr .
+dhf:network-controlled-intercom a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:network-controlled ; skos:notation "network/controlled/intercom" ;
+    skos:exactMatch brick:Intercom_Equipment ; dhf:symbol "nfc15100/bell" ;
+    skos:prefLabel "Intercom, video door phone"@en , "Sprechanlage, Videotürsprechanlage"@de , "Interphone, visiophone"@fr .
+dhf:network-passive-data-outlet a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:network-passive ; skos:notation "network/passive/data-outlet" ;
+    skos:exactMatch s223:WiredEthernetOutlet ; dhf:symbol "nfc15100/socket-rj45" ;
+    skos:prefLabel "Data outlet (RJ45)"@en , "Datendose (RJ45)"@de , "Prise RJ45"@fr .
+dhf:network-passive-tv-outlet a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:network-passive ; skos:notation "network/passive/tv-outlet" ;
+    skos:exactMatch s223:RFOutlet ; dhf:symbol "nfc15100/socket-tv" ;
+    skos:prefLabel "TV outlet"@en , "Antennendose"@de , "Prise TV"@fr .
+dhf:network-passive-panel a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:network-passive ; skos:notation "network/passive/panel" ;
+    skos:broadMatch brick:Data_Network_Equipment ; dhf:symbol "nfc15100/comm-panel" ;
+    skos:prefLabel "Communication panel, patch panel"@en , "Medienverteiler, Patchfeld"@de , "Tableau de communication (GTL)"@fr .
+
+# -------------------------------------------------------- other functions --
+
+dhf:other a skos:Concept ; skos:inScheme dhf:Functions ; skos:topConceptOf dhf:Functions ; skos:notation "other" ;
+    skos:prefLabel "Other functions"@en , "Andere Funktionen"@de , "Autres fonctions"@fr .
+
+dhf:other-controlled a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:other ; skos:notation "other/controlled" ;
+    skos:prefLabel "Controlled"@en , "Gesteuert"@de , "Commandées"@fr .
+dhf:other-passive a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:other ; skos:notation "other/passive" ;
+    skos:prefLabel "Passive"@en , "Passiv"@de , "Passives"@fr .
+
+dhf:other-controlled-pv a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:other-controlled ; skos:notation "other/controlled/pv" ;
+    skos:exactMatch brick:PV_Panel ; dhf:symbol "friendly/circuit-end" ; dhf:endpoint "appliance" ; dhf:circuit "dedicated" ;
+    skos:prefLabel "Solar panels, inverter"@en , "PV-Anlage, Wechselrichter"@de , "Panneaux solaires, onduleur"@fr .
+dhf:other-controlled-battery a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:other-controlled ; skos:notation "other/controlled/battery" ;
+    skos:exactMatch brick:Battery ; dhf:symbol "friendly/circuit-end" ; dhf:endpoint "appliance" ; dhf:circuit "dedicated" ;
+    skos:prefLabel "Home battery"@en , "Batteriespeicher"@de , "Batterie domestique"@fr .
+dhf:other-passive-pump a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:other-passive ; skos:notation "other/passive/pump" ;
+    skos:exactMatch brick:Pump ; dhf:symbol "nfc15100/motor" ; dhf:endpoint "appliance" ; dhf:circuit "dedicated" ;
+    skos:prefLabel "Pump"@en , "Pumpe"@de , "Pompe"@fr .
+dhf:other-passive-junction-box a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:other-passive ; skos:notation "other/passive/junction-box" ;
+    skos:broadMatch brick:Electrical_Equipment ; dhf:symbol "nfc15100/junction-box" ;
+    skos:prefLabel "Junction box"@en , "Abzweigdose"@de , "Boîte de dérivation"@fr .

@@ -197,7 +197,7 @@ interface BoardsAnswer {
     room?: { label: string }; fedBy?: { circuit: string; from?: string }; article?: unknown; fields: Array<{ id: string; kind: string; label: string }>;
     items: Array<Record<string, unknown>> }>;
   circuits: Array<Record<string, unknown>>; findings: Array<{ severity: string; rule: string; item: string; label: string; message: string }>;
-  problems?: string[]; types?: unknown; refs?: Record<string, string>;
+  problems?: string[]; types?: unknown; refs?: Record<string, string>; devices?: Array<Record<string, unknown>>;
 }
 /** The boards as a chat reads them: no IRIs, each item where it sits. */
 const shownBoards = (r: BoardsAnswer) => ({
@@ -207,7 +207,8 @@ const shownBoards = (r: BoardsAnswer) => ({
     ...(b.fields.length ? { fields: b.fields.map((f) => f.kind) } : {}),
     items: b.items.map(({ iri: _iri, ...it }) => it),
   })),
-  circuits: r.circuits.map(({ iri: _iri, ...c }) => c),
+  circuits: r.circuits.map(({ iri: _iri, ...c }) => ({ ...c, endpoints: ((c.endpoints as Array<Record<string, unknown>>) ?? []).map(({ iri: _i, room, ...e }) => ({ ...e, ...(room ? { room: (room as { label: string }).label } : {}) })) })),
+  devices: (r.devices ?? []).map(({ iri: _iri, room, ...d }) => ({ ...d, ...(room ? { room: (room as { label: string }).label, roomId: String((room as { iri: string }).iri).replace(/^.*\//, "") } : {}) })),
   findings: r.findings,
 });
 async function boardsOf(port: Port, homeId: string, version: unknown, types = false): Promise<BoardsAnswer> {
@@ -561,7 +562,7 @@ export const TOOLS: Tool[] = [
   {
     name: "boards",
     title: "A home's distribution boards",
-    description: "The home's boards (the main board, sub-boards fed by a circuit, the German meter cabinet), what sits on each in rows and slots (RCDs, breakers, devices), every circuit with its RCD, and the findings: the norm of the home's country as errors (NF C 15-100 in France, RGIE in Belgium, VDE 0100 / DIN 18015 in Germany; illustrative where marked unverified) and DHC's house rules (its practice, versioned: spare modules, a surge protector per board, circuits per RCD and per board, lighting on more than one RCD) as warnings with the practice version. Use it before changing a board: it gives each item's id.",
+    description: "The home's boards (the main board, sub-boards fed by a circuit, the German meter cabinet), what sits on each in rows and slots (RCDs, breakers, devices), every circuit with its RCD and what hangs on it (end points), the devices in the rooms (lights, sockets, sensors, appliances, network devices, with their functions and circuit), and the findings: the norm of the home's country as errors (NF C 15-100 in France, RGIE in Belgium, VDE 0100 / DIN 18015 in Germany; illustrative where marked unverified) and DHC's house rules (its practice, versioned: spare modules, a surge protector per board, circuits per RCD and per board, lighting on more than one RCD) as warnings with the practice version. Use it before changing a board: it gives each item's id.",
     inputSchema: obj({ home: HOME, version: VERSION }, ["home"]),
     annotations: READ,
     async run(a, port) {
@@ -573,7 +574,7 @@ export const TOOLS: Tool[] = [
   {
     name: "board_types",
     title: "What a board may hold, and its templates",
-    description: "The circuit types, board devices, RCD types and sensitivities, meter cabinet fields and catalogue classes change_board takes, and the board templates of the home's norm edition (T1–T6 in France, DIN 18015 equipment levels in Germany, RGIE in Belgium) for apply_template. A template in a DHC template pack names its pack and is locked for whoever is not in DHC Professional.",
+    description: "The circuit types, board devices, RCD types and sensitivities, trip curves, end-point kinds, meter cabinet fields and catalogue classes change_board takes; the functions (room → function → device type, three levels, each type with its class, symbol and the circuit types it suits) change_devices takes; and the board templates of the home's norm edition (T1–T6 in France, DIN 18015 equipment levels in Germany, RGIE in Belgium) for apply_template. A template in a DHC template pack names its pack and is locked for whoever is not in DHC Professional.",
     inputSchema: obj({ home: HOME }, ["home"]),
     annotations: READ,
     async run(a, port) {
@@ -584,7 +585,7 @@ export const TOOLS: Tool[] = [
   {
     name: "change_board",
     title: "Change the boards",
-    description: "CHANGES a planning option, never the live configuration, all or nothing: a list of changes to the home's boards. Each is {op, …}: addBoard {label, rows, modulesPerRow, room?}, addSubBoard {parent, label, rows, modulesPerRow, feed:{rating, section, phase}} (fed by a new circuit on parent), addMeterCabinet {fields?}, setBoard {board, …}, addRcd {board, rating, sensitivity, type}, setRcd, addDevice {board, kind, label, rating?}, addCircuit {rcd, label, type, rating, section, phase?, points?, appliance?}, setCircuit {circuit, …}, moveCircuit {circuit, rcd}, place {item, row, slot}, remove {item}, assignArticle {item, seller, reference} (only an article sold in the home's country that fits the item), layout {boards?} (places every unplaced item). Items are named by their id from boards; an op may carry ref:\"x\" and a later one name \"$x\".",
+    description: "CHANGES a planning option, never the live configuration, all or nothing: a list of changes to the home's boards. Each is {op, …}: addBoard {label, rows, modulesPerRow, room?}, addSubBoard {parent, label, rows, modulesPerRow, feed:{rating, section, phase}} (fed by a new circuit on parent), addMeterCabinet {fields?}, setBoard {board, …}, addRcd {board, rating, sensitivity, type}, setRcd, addDevice {board, kind, label, rating?}, addCircuit {rcd, label, type, rating, section, phase?, curve? (B/C/D), appliance?}, setCircuit {circuit, …}, addEndpoint {circuit, device} (a device of the rooms on the circuit) or {circuit, kind (socket/light/switch/appliance/outlet), label, room?, function?} (a new point), moveEndpoint {item, circuit}, removeEndpoint {item}, moveCircuit {circuit, rcd}, place {item, row, slot}, remove {item}, assignArticle {item, seller, reference} (only an article sold in the home's country that fits the item), layout {boards?} (places every unplaced item). Items are named by their id from boards; an op may carry ref:\"x\" and a later one name \"$x\".",
     inputSchema: obj({
       home: HOME, option: OPTION, label: { type: "string", description: "A new option's name." },
       changes: { type: "array", items: { type: "object" }, description: "e.g. [{op:\"addRcd\", board:\"board-ab12cd34\", rating:40, sensitivity:30, type:\"A\", ref:\"r\"}, {op:\"addCircuit\", rcd:\"$r\", label:\"Kitchen sockets\", type:\"socket\", rating:20, section:2.5}, {op:\"layout\"}]" },
@@ -593,6 +594,24 @@ export const TOOLS: Tool[] = [
     async run(a, port) {
       const h = await homeOf(port, a.home);
       if (!Array.isArray(a.changes) || !a.changes.length) throw new Error("changes is a list of changes.");
+      return changeBoardsOf(port, h.homeId, a.option, a.changes, a.label);
+    },
+  },
+  {
+    name: "change_devices",
+    title: "Record the devices in the rooms",
+    description: "CHANGES a planning option, never the live configuration, all or nothing: what is in each room and what it does — the as-is of a home (its baseline) or a design. Each change is {op, …}: addRoomDevice {label, room (a space's id from spaces), functions: [device type codes from board_types' functions, e.g. \"actuators/passive/light\", or \"other:<what it is>\"], notes?, barcode?, article?:{seller, reference}, toVerify?, ref?}, setRoomDevice {device, …}, removeRoomDevice {device}; and to wire them, addEndpoint {circuit, device:\"$ref\"}. One device with several functions is one device with several codes. Brand, model and what was read off a photo go in notes; mark guesses toVerify. A device on a circuit type its function does not suit is kept and shown as a warning: record what is there.",
+    inputSchema: obj({
+      home: HOME, option: OPTION, label: { type: "string", description: "A new option's name, e.g. Baseline." },
+      changes: { type: "array", items: { type: "object" }, description: "e.g. [{op:\"addRoomDevice\", label:\"Ceiling light\", room:\"room-ab12cd34\", functions:[\"actuators/passive/light\"], ref:\"l\"}, {op:\"addEndpoint\", circuit:\"circuit-xy98zw76\", device:\"$l\"}]" },
+    }, ["home", "changes"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      if (!Array.isArray(a.changes) || !a.changes.length) throw new Error("changes is a list of changes.");
+      const allowed = ["addRoomDevice", "setRoomDevice", "removeRoomDevice", "addEndpoint", "moveEndpoint", "removeEndpoint"];
+      const bad = (a.changes as Array<{ op?: string }>).find((c) => !allowed.includes(String(c?.op)));
+      if (bad) throw new Error(`${bad.op ?? "?"} is not a device change: ${allowed.join(", ")}. Boards change with change_board.`);
       return changeBoardsOf(port, h.homeId, a.option, a.changes, a.label);
     },
   },
