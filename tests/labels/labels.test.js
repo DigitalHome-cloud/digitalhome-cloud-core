@@ -100,6 +100,21 @@ describe("labels", () => {
     await expect(run("saveDesign", { folderId: f.id, w: 40, h: 20, els: [...els, els[0]] }, me(), db)).rejects.toThrow(/at most 200/);
   });
 
+  it("keeps a drawing frame: A4 or A3, its fields and one drawing area, never queued as a label", async () => {
+    const db = memory();
+    const f = await run("saveFolder", { name: "Frames" }, me(), db);
+    const els = [{ t: "rect", x: 20, y: 10, w: 267, h: 190, line: 0.5 }, { t: "field", x: 180, y: 195, key: "title", size: 4, bold: true },
+      { t: "area", x: 25, y: 15, w: 257, h: 140 }];
+    const d = await run("saveDesign", { folderId: f.id, name: "D-LAB-5 A4", kind: "frame", w: 297, h: 210, els }, me(), db);
+    expect(d.kind).toBe("frame");
+    expect(d.els.map((e) => e.t)).toEqual(["rect", "field", "area"]);
+    await expect(run("saveDesign", { folderId: f.id, name: "Odd", kind: "frame", w: 300, h: 200, els }, me(), db)).rejects.toThrow(/A4 or A3/);
+    await expect(run("saveDesign", { folderId: f.id, name: "No area", kind: "frame", w: 297, h: 210, els: els.slice(0, 2) }, me(), db)).rejects.toThrow(/one drawing area/);
+    await expect(run("saveDesign", { folderId: f.id, name: "Bad key", kind: "frame", w: 297, h: 210, els: [...els, { t: "field", x: 1, y: 1, key: "password", size: 3 }] }, me(), db)).rejects.toThrow(/A field/);
+    await expect(run("saveDesign", { folderId: f.id, name: "Label", w: 50, h: 25, els: [{ t: "field", x: 1, y: 5, key: "title", size: 3 }] }, me(), db)).rejects.toThrow(/belong to a frame/);
+    await expect(run("enqueue", { items: [{ designId: d.id }] }, me(), db)).rejects.toThrow(/drawing frame/);
+  });
+
   it("tells a write by the field Gen 2 puts at the top of the event, or by info", () => {
     expect(isWrite({ fieldName: "changeLabels" })).toBe(true);
     expect(isWrite({ fieldName: "labels" })).toBe(false);

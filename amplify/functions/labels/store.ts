@@ -37,6 +37,16 @@ const HOME = /^h-[a-z0-9]{6,40}$/;
 export const FILLS = ["#000000", "#ffffff", "#7b4a21", "#111111", "#8c8c8c", "#1f5fbf", "#e6e6e6"] as const;
 const ID = (p: string) => new RegExp(`^${p}-[${ALPHA}]{10}$`);
 const SYMBOL = /^[a-z0-9]+(?:[-/:.][a-z0-9]+)*$/;
+/**
+ * A drawing frame (darkfactory ADR 0030): a design of kind "frame" on A4 or
+ * A3, either way round, with the title block's fields bound to the drawing's
+ * values and one drawing area. It is never printed as a label.
+ */
+export const FRAME_SIZES: Record<string, { w: number; h: number }> = {
+  "A4-landscape": { w: 297, h: 210 }, "A4-portrait": { w: 210, h: 297 },
+  "A3-landscape": { w: 420, h: 297 }, "A3-portrait": { w: 297, h: 420 },
+};
+export const FRAME_FIELDS = ["title", "project", "smartHomeId", "board", "date", "scale", "author", "checkedBy", "revision", "page", "format", "norm"] as const;
 
 const str = (x: unknown, max: number, what: string): string => {
   const s = String(x ?? "").trim();
@@ -62,10 +72,14 @@ export type Element =
   | { t: "symbol"; x: number; y: number; id: string; size: number; rot?: number }
   | { t: "qr"; x: number; y: number; size: number; data: string }
   | { t: "line"; x: number; y: number; x2: number; y2: number; w: number }
-  | { t: "rect"; x: number; y: number; w: number; h: number; r?: number; line: number; fill?: (typeof FILLS)[number] };
+  | { t: "rect"; x: number; y: number; w: number; h: number; r?: number; line: number; fill?: (typeof FILLS)[number] }
+  /** A frame's title-block value, filled in when a drawing is made. */
+  | { t: "field"; x: number; y: number; key: (typeof FRAME_FIELDS)[number]; size: number; bold?: boolean; align?: "start" | "middle" | "end"; maxW?: number }
+  /** Where a frame's drawing goes. */
+  | { t: "area"; x: number; y: number; w: number; h: number };
 
 /** An element as stored: the known fields, in range; anything else is refused. */
-export function element(e: unknown, frame: { w: number; h: number }): Element {
+export function element(e: unknown, frame: { w: number; h: number; kind?: "frame" }): Element {
   if (!e || typeof e !== "object") throw new Refused("An element is an object.");
   const o = e as Record<string, unknown>;
   const X = (k: string) => num(o[k], -10, frame.w + 10, k);
@@ -99,12 +113,32 @@ export function element(e: unknown, frame: { w: number; h: number }): Element {
       return { t: "rect", x: X("x"), y: Y("y"), w: num(o.w, 0.5, frame.w + 20, "w"), h: num(o.h, 0.5, frame.h + 20, "h"),
         ...(o.r ? { r: num(o.r, 0, 50, "r") } : {}), line: num(o.line, 0, 5, "line", 0.3),
         ...(o.fill ? { fill: pick(String(o.fill).toLowerCase(), FILLS, "fill") } : {}) };
+    case "field":
+    case "area":
+      if (frame.kind !== "frame") throw new Refused("Fields and the drawing area belong to a frame.");
+      if (o.t === "area") return { t: "area", x: X("x"), y: Y("y"), w: num(o.w, 20, frame.w, "w"), h: num(o.h, 20, frame.h, "h") };
+      return { t: "field", x: X("x"), y: Y("y"), key: pick(o.key, FRAME_FIELDS, "A field"), size: num(o.size, 1, 20, "size"),
+        ...(o.bold ? { bold: true } : {}), ...(o.align ? { align: pick(o.align, ["start", "middle", "end"] as const, "align") } : {}),
+        ...(o.maxW ? { maxW: num(o.maxW, 5, frame.w, "maxW") } : {}) };
     default:
       throw new Refused("An element is a text, symbol, qr, line or rect.");
   }
 }
 
-export interface Design { id: string; folderId: string; name: string; w: number; h: number; r: number; els: Element[]; at: string }
+export interface Design { id: string; folderId: string; name: string; w: number; h: number; r: number; els: Element[]; at: string; kind?: "frame" }
+
+/** A design's size and kind, checked: a label up to the sticker sizes, a frame A4 or A3 with one drawing area. */
+function sized(x: Record<string, unknown>): { w: number; h: number; kind?: "frame" } {
+  if (x.kind === "frame") {
+    const w = Number(x.w), h = Number(x.h);
+    if (!Object.values(FRAME_SIZES).some((f) => f.w === w && f.h === h)) throw new Refused("A frame is A4 or A3 (297 × 210, 420 × 297 mm, either way round).");
+    const els = Array.isArray(x.els) ? x.els : [];
+    if (els.filter((e) => (e as { t?: string })?.t === "area").length !== 1) throw new Refused("A frame has one drawing area.");
+    return { w, h, kind: "frame" };
+  }
+  if (x.kind !== undefined && x.kind !== null && x.kind !== "") throw new Refused("A design is a label, or a frame.");
+  return { w: num(x.w, 5, LIMITS.width, "The width (mm)"), h: num(x.h, 5, LIMITS.height, "The height (mm)") };
+}
 export interface Folder { id: string; name: string; at: string; homeId?: string; kind?: "board" }
 export interface Job {
   id: string; kind: "code" | "design"; at: string; copies: number;
@@ -169,14 +203,13 @@ export function makeStore(db: Db) {
     design,
 
     async saveDesign(owner: string, x: Record<string, unknown>, opts: { createOnly?: boolean } = {}) {
-      const w = num(x.w, 5, LIMITS.width, "The width (mm)");
-      const h = num(x.h, 5, LIMITS.height, "The height (mm)");
+      const { w, h, kind } = sized(x);
       const els = Array.isArray(x.els) ? x.els : [];
       if (els.length > LIMITS.elements) throw new Refused(`A label has at most ${LIMITS.elements} elements.`);
       const name = str(x.name, LIMITS.name, "A label's name") || "Label";
       await folder(owner, String(x.folderId ?? ""));
       const row: Omit<Design, "id"> = { folderId: String(x.folderId), name, w, h, r: num(x.r, 0, 20, "The corner radius", 0),
-        els: els.map((e) => element(e, { w, h })), at: now() };
+        els: els.map((e) => element(e, { w, h, kind })), at: now(), ...(kind ? { kind } : {}) };
       let id: string;
       if (x.id) {
         if (opts.createOnly) throw new Refused("From a chat, labels are made, not changed: the person changes them on the site.");
@@ -244,6 +277,7 @@ export function makeStore(db: Db) {
         let job: Job;
         if (o.designId) {
           const d = await design(owner, String(o.designId));
+          if (d.kind === "frame") throw new Refused(`${d.name} is a drawing frame, not a label.`);
           job = { id: `j-d-${d.id}`, kind: "design", designId: d.id, w: d.w, h: d.h, copies, at: now() };
         } else {
           const code = String(o.code ?? "").toUpperCase();
