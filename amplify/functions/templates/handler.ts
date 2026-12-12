@@ -15,6 +15,7 @@ import { AdminGetUserCommand, CognitoIdentityProviderClient } from "@aws-sdk/cli
 import type { AppSyncIdentityCognito, AppSyncResolverEvent } from "aws-lambda";
 import { BadRequest, mayEditTemplates, templateIri } from "../templates-shared/rules";
 import { edition, listEditions, rowOf, store, verifyTemplate } from "../templates-shared/store";
+import { noChat } from "../mcp-shared/clientName";
 
 const cognito = new CognitoIdentityProviderClient({});
 type Args = Record<string, any>;
@@ -28,7 +29,7 @@ async function emailOf(identity: AppSyncIdentityCognito): Promise<string> {
   return email;
 }
 
-export const handler = async (event: AppSyncResolverEvent<Args>) => {
+const handle = async (event: AppSyncResolverEvent<Args>) => {
   const identity = event.identity as AppSyncIdentityCognito | undefined;
   if (!identity?.sub) throw new Error("Unauthenticated");
   const groups = identity.groups || [];
@@ -89,3 +90,6 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
     throw err;
   }
 };
+
+// claude.ai's token (dhc-claude, darkfactory ADR 0022) is refused here: no tool uses it.
+export const handler = noChat("The board templates", handle);

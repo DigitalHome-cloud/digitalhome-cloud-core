@@ -1,0 +1,173 @@
+import fs from "node:fs";
+import { describe, expect, it } from "vitest";
+import { Parser, Store } from "n3";
+import { RULES, applySpatial, choices, polygonArea, readSpatial } from "../../amplify/functions/spatial-shared/spatial.ts";
+import { generated } from "../../scripts/spatial-rules.mjs";
+
+// A home's spaces in its configuration graph (darkfactory ADR 0025). The home,
+// its rooms and its circuit are invented.
+
+const H = "h-example01";
+const I = `https://digitalhome.cloud/instance/${H}`;
+const TTL = `
+@prefix dhc: <https://digitalhome.cloud/ontology#> .
+@prefix dhp: <https://digitalhome.cloud/pro#> .
+@prefix rec: <https://w3id.org/rec#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+<${I}/site/site-aaaaaaaa> a dhc:DigitalHome ; rdfs:label "Our home" ; rec:hasPart <${I}/building/building-bbbbbbbb> .
+<${I}/building/building-bbbbbbbb> a dhc:DetachedHouse ; rdfs:label "House" ; rec:isPartOf <${I}/site/site-aaaaaaaa> .
+<${I}/room/room-kitchen1> a rec:Room ; rdfs:label "Kitchen" ; dhp:level "Ground floor" .
+<${I}/room/room-bedroom1> a rec:Room ; rdfs:label "Bedroom" ; dhp:level "First floor" .
+<${I}/circuit/circuit-sockets1> a dhc:Circuit ; rdfs:label "Kitchen sockets" ; dhc:ratedCurrent 20 .
+<${I}/point/point-socket01> a dhp:Point ; rdfs:label "Socket by the window" ; rec:locatedIn <${I}/room/room-kitchen1> .
+`;
+const triples = (ttl) => new Store(new Parser().parse(ttl));
+const ok = (r) => { expect(r.problems).toEqual([]); return r.ttl; };
+
+describe("spatial", () => {
+  it("keeps the rules in step with the T-Box", () => {
+    expect(fs.readFileSync(new URL("../../amplify/functions/spatial-shared/rules.generated.ts", import.meta.url), "utf8")).toBe(generated());
+    expect(RULES.classes["https://digitalhome.cloud/ontology#Kitchen"].kind).toBe("room");
+    expect(RULES.classes["https://w3id.org/rec#Level"].fields.map((f) => f.iri.split("#")[1])).toContain("levelNumber");
+  });
+
+  it("reads the tree, what is located where, and the pro edge's levels as a suggestion", () => {
+    const t = readSpatial(TTL);
+    expect(t.site.label).toBe("Our home");
+    expect(t.site.children.map((c) => [c.label, c.kind])).toEqual([["House", "building"]]);
+    expect(t.loose.map((r) => [r.label, r.proLevel])).toEqual([["Bedroom", "First floor"], ["Kitchen", "Ground floor"]]);
+    expect(t.loose.find((r) => r.label === "Kitchen").located.map((l) => l.label)).toEqual(["Socket by the window"]);
+    const s = t.suggestions[0];
+    expect(s.ops.filter((o) => o.op === "add").map((o) => o.label)).toEqual(["First floor", "Ground floor"]);
+    const after = readSpatial(ok(applySpatial(TTL, s.ops, { homeId: H })));
+    expect(after.loose).toEqual([]);
+    expect(after.site.children[0].children.map((l) => [l.label, l.children.map((r) => r.label)]))
+      .toEqual([["First floor", ["Bedroom"]], ["Ground floor", ["Kitchen"]]]);
+    expect(after.site.children[0].children[1].children[0].proLevel).toBeUndefined();
+  });
+
+  it("adds, sets, moves and draws, keeping every other triple", () => {
+    const house = `${I}/building/building-bbbbbbbb`;
+    const r = applySpatial(TTL, [
+      { op: "add", parent: house, cls: "rec:Level", label: "Ground floor", fields: { "dhc:levelNumber": 0 }, ref: "eg" },
+      { op: "add", parent: "$eg", cls: "dhc:Kitchen", label: "Kitchen 2", ref: "k" },
+      { op: "geometry", iri: "$k", points: [[0, 0], [4, 0], [4, 3.5], [0, 3.5]] },
+      { op: "add", parent: `${I}/site/site-aaaaaaaa`, cls: "dhc:Garden", label: "Garden", fields: { "dhc:fenced": true, "dhc:surfaceType": "lawn" } },
+      { op: "move", iri: `${I}/room/room-kitchen1`, parent: "$eg" },
+    ], { homeId: H });
+    const ttl = ok(r);
+    const before = triples(TTL), after = triples(ttl);
+    for (const q of before.getQuads(`${I}/circuit/circuit-sockets1`, null, null, null)) expect(after.has(q)).toBe(true);
+    for (const q of before.getQuads(`${I}/point/point-socket01`, null, null, null)) expect(after.has(q)).toBe(true);
+    expect(r.refs.k).toMatch(new RegExp(`^${I}/room/room-[a-z0-9]{8}$`));
+    const t = readSpatial(ttl);
+    const eg = t.site.children.find((c) => c.kind === "building").children[0];
+    expect(eg.fields["dhc:levelNumber"]).toBe(0);
+    const k2 = eg.children.find((c) => c.label === "Kitchen 2");
+    expect([k2.cls, k2.fields["dhc:floorAreaM2"], k2.plan.length]).toEqual(["dhc:Kitchen", 14, 4]);
+    expect(t.site.children.find((c) => c.kind === "outdoor").fields).toEqual({ "dhc:fenced": true, "dhc:surfaceType": "lawn" });
+    // both ways
+    expect(after.countQuads(r.refs.eg, "https://w3id.org/rec#hasPart", r.refs.k, null)).toBe(1);
+    expect(after.countQuads(r.refs.k, "https://w3id.org/rec#isPartOf", r.refs.eg, null)).toBe(1);
+  });
+
+  it("refuses what the rules do not allow, and changes nothing then", () => {
+    const house = `${I}/building/building-bbbbbbbb`;
+    const refused = (ops, why) => { const r = applySpatial(TTL, ops, { homeId: H }); expect(r.problems[0]).toMatch(why); expect(r.ttl).toBe(TTL); };
+    refused([{ op: "add", parent: house, cls: "dhc:Kitchen", label: "K" }], /can't go in House .*takes level/);
+    refused([{ op: "add", parent: house, cls: "rec:Hospital", label: "H" }], /not offered/);
+    refused([{ op: "add", parent: house, cls: "rec:Level", label: "L", fields: { "dhc:fenced": true } }], /no field dhc:fenced/);
+    refused([{ op: "add", parent: house, cls: "rec:Level", label: "L", fields: { "dhc:levelNumber": 1.5 } }], /whole number/);
+    refused([{ op: "remove", iri: `${I}/room/room-kitchen1` }], /where Socket by the window are/);
+    refused([{ op: "remove", iri: `${I}/site/site-aaaaaaaa` }], /Change 1: Our home still holds House/);
+    refused([{ op: "retype", iri: house, cls: "dhc:Garden" }], /can become another building/);
+    refused([{ op: "move", iri: `${I}/site/site-aaaaaaaa`, parent: house }], /can't go inside what it holds|can't go in/);
+    refused([{ op: "add", cls: "dhc:DigitalHome", label: "Second" }], /already has its site/);
+    refused([{ op: "geometry", iri: house, points: [[0, 0], [1, 1]] }], /3 to 64 points/);
+  });
+
+  it("removes an empty room, and offers what fits where", () => {
+    const ttl = ok(applySpatial(TTL, [{ op: "remove", iri: `${I}/room/room-bedroom1` }], { homeId: H }));
+    expect(readSpatial(ttl).loose.map((r) => r.label)).toEqual(["Kitchen"]);
+    const t = readSpatial(TTL);
+    expect(new Set(choices(t).map((c) => c.kind))).toEqual(new Set(["building", "outdoor"]));
+    expect(new Set(choices(t, "building-bbbbbbbb").map((c) => c.kind))).toEqual(new Set(["level"]));
+    expect(choices(readSpatial("")).map((c) => c.cls)).toEqual(["dhc:DigitalHome"]);
+    expect(polygonArea([[0, 0], [2, 0], [2, 2], [0, 2]])).toBe(4);
+  });
+
+  it("places a device or point on the plan, only one that is in a space", () => {
+    const socket = `${I}/point/point-socket01`;
+    const placed = ok(applySpatial(TTL, [{ op: "place", iri: socket, at: [1.234, 2.5] }], { homeId: H }));
+    const kitchen = (t) => {
+      const all = []; const walk = (n) => { all.push(n); n.children.forEach(walk); };
+      walk(t.site); t.loose.forEach(walk);
+      return all.find((n) => n.id === "room-kitchen1");
+    };
+    expect(kitchen(readSpatial(placed)).located[0].at).toEqual([1.23, 2.5]);
+    expect(kitchen(readSpatial(ok(applySpatial(placed, [{ op: "place", iri: socket, at: null }], { homeId: H })))).located[0].at).toBeUndefined();
+    expect(applySpatial(TTL, [{ op: "place", iri: `${I}/point/nowhere`, at: [0, 0] }], { homeId: H }).problems[0]).toMatch(/in no space/);
+    expect(applySpatial(TTL, [{ op: "place", iri: socket, at: [1] }], { homeId: H }).problems[0]).toMatch(/\[x, y\]/);
+  });
+  it("puts doors and windows in a room's walls, and takes them with the room", () => {
+    const kitchen = `${I}/room/room-kitchen1`;
+    const r = applySpatial(TTL, [
+      { op: "addOpening", room: kitchen, cls: "rec:Door", at: [0, 1.5], ref: "d" },
+      { op: "addOpening", room: kitchen, cls: "rec:Window", at: [2, 0], width: 1.6 },
+    ], { homeId: H });
+    const ttl = ok(r);
+    const find = (t, id) => { const all = []; const walk = (n) => { all.push(n); n.children.forEach(walk); }; walk(t.site); t.loose.forEach(walk); return all.find((n) => n.id === id); };
+    const k = find(readSpatial(ttl), "room-kitchen1");
+    expect(k.openings.map((o) => [o.kind, o.width, o.at])).toEqual(expect.arrayContaining([["door", 0.9, [0, 1.5]], ["window", 1.6, [2, 0]]]));
+    expect(k.located.map((l) => l.id)).toEqual(["point-socket01"]);     // openings are not devices
+    const moved = ok(applySpatial(ttl, [{ op: "moveOpening", iri: r.refs.d, width: 1 }], { homeId: H }));
+    expect(find(readSpatial(moved), "room-kitchen1").openings.find((o) => o.kind === "door").width).toBe(1);
+    expect(applySpatial(ttl, [{ op: "addOpening", room: kitchen, cls: "rec:Wall", at: [0, 0] }], { homeId: H }).problems[0]).toMatch(/no opening/);
+    expect(applySpatial(ttl, [{ op: "moveOpening", iri: r.refs.d, width: 9 }], { homeId: H }).problems[0]).toMatch(/0.3 to 6/);
+    const gone = ok(applySpatial(ttl, [{ op: "removeOpening", iri: r.refs.d }], { homeId: H }));
+    expect(find(readSpatial(gone), "room-kitchen1").openings).toHaveLength(1);
+    expect(triples(gone).getQuads(r.refs.d, null, null, null)).toHaveLength(0);
+  });
+  it("holds several buildings and large outdoor areas with their zones", () => {
+    const site = `${I}/site/site-aaaaaaaa`;
+    const D = "https://digitalhome.cloud/ontology#";
+    expect(RULES.under.outdoor).toEqual(["outdoor"]);
+    expect(RULES.classes[D + "Greenhouse"]).toMatchObject({ kind: "building", group: D + "Outbuilding" });
+    expect(RULES.classes[D + "PermacultureGarden"]).toMatchObject({ kind: "outdoor", group: D + "Garden" });
+    expect(RULES.classes[D + "SwimmingPool"].fields.map((f) => f.iri.split("#")[1])).toEqual(expect.arrayContaining(["heated", "waterVolumeM3", "permacultureZone"]));
+    const ttl = ok(applySpatial(TTL, [
+      { op: "add", parent: site, cls: "dhc:Greenhouse", label: "Greenhouse", ref: "gh" },
+      { op: "add", parent: site, cls: "dhc:PoolHouse", label: "Pool house" },
+      { op: "add", parent: site, cls: "dhc:PermacultureGarden", label: "Food garden", ref: "pg" },
+      { op: "geometry", iri: "$pg", points: [[0, 0], [60, 0], [60, 40], [0, 40]] },
+      { op: "add", parent: "$pg", cls: "dhc:HerbSpiral", label: "Herb spiral", fields: { "dhc:permacultureZone": 1, "dhc:sunExposure": "full sun" } },
+      { op: "add", parent: "$pg", cls: "dhc:Pond", label: "Pond", fields: { "dhc:waterVolumeM3": 12.5 }, ref: "pond" },
+      { op: "add", parent: site, cls: "dhc:PoolArea", label: "Pool area", ref: "pa" },
+      { op: "add", parent: "$pa", cls: "dhc:SwimmingPool", label: "Pool", fields: { "dhc:heated": true } },
+    ], { homeId: H }));
+    const t = readSpatial(ttl);
+    expect(t.site.children.filter((c) => c.kind === "building").map((c) => c.label)).toEqual(expect.arrayContaining(["House", "Greenhouse", "Pool house"]));
+    const garden = t.site.children.find((c) => c.label === "Food garden");
+    expect(garden.fields["dhc:floorAreaM2"]).toBe(2400);
+    expect(garden.children.map((c) => c.label).sort()).toEqual(["Herb spiral", "Pond"]);
+    // a zone may move to another area, but an area never into its own zone; a building never into an area
+    const pond = garden.children.find((c) => c.label === "Pond").iri;
+    expect(applySpatial(ttl, [{ op: "move", iri: garden.iri, parent: pond }], { homeId: H }).problems[0]).toMatch(/inside what it holds/);
+    const gh = t.site.children.find((c) => c.label === "Greenhouse").iri;
+    expect(applySpatial(ttl, [{ op: "move", iri: gh, parent: garden.iri }], { homeId: H }).problems[0]).toMatch(/can't go in/);
+    const pool = t.site.children.find((c) => c.label === "Pool area").iri;
+    expect(readSpatial(ok(applySpatial(ttl, [{ op: "move", iri: pond, parent: pool }], { homeId: H }))).site.children
+      .find((c) => c.label === "Pool area").children.map((c) => c.label).sort()).toEqual(["Pond", "Pool"]);
+  });
+
+  it("starts a home from nothing", () => {
+    const r = applySpatial("", [
+      { op: "add", cls: "dhc:DigitalHome", label: "Home", ref: "s" },
+      { op: "add", parent: "$s", cls: "dhc:RowHouse", label: "House", ref: "b" },
+      { op: "add", parent: "$b", cls: "rec:Level", label: "EG", ref: "l" },
+      { op: "add", parent: "$l", cls: "rec:LivingRoom", label: "Living" },
+    ], { homeId: H });
+    const t = readSpatial(ok(r));
+    expect(t.site.children[0].children[0].children[0].cls).toBe("rec:LivingRoom");
+  });
+});

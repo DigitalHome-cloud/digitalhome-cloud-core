@@ -1,0 +1,82 @@
+# Siemens — vendor T-Box (darkfactory ADR 0026).
+#
+# ⚠ UNVERIFIED. Ranges, families and their country, mark and mounting facts
+# were compiled from public catalogue knowledge on 2026-12-09 and have not
+# been checked against Siemens's own documentation. Spot-check before
+# anything is built on them.
+#
+# What is here: the vendor's ranges (dhc:ProductRange) with the countries they
+# are sold in, the marks they carry and the mounting system they use, and the
+# vendor's families as subclasses of the vendor-agnostic classes
+# (schema/tbox/dhc-core.ttl). NOT here: articles. Those live in the seller's
+# marketplace graph (ADR 0016), typed with a family class below; the seeds are
+# schema/market/seed/<seller>.ttl. After changing this file run
+# node scripts/catalogue-shapes.mjs (the market shapes list every family).
+
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix dhc:  <https://digitalhome.cloud/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix siemens: <https://digitalhome.cloud/vendor/siemens#> .
+
+<https://digitalhome.cloud/vendor/siemens> a owl:Ontology ;
+    rdfs:label "Siemens catalogue T-Box"@en ;
+    dcterms:description "UNVERIFIED: Siemens's ranges and families, from public catalogue knowledge; not checked against the vendor's documentation."@en ;
+    owl:imports <https://digitalhome.cloud/ontology> ;
+    owl:versionInfo "0.1.0" .
+
+siemens:System_Sentron a dhc:MountingSystem ;
+    rdfs:label "SENTRON busbar system"@en , "SENTRON Sammelschienensystem"@de , "système de peignes SENTRON"@fr .
+
+# ── SENTRON ──
+
+siemens:Range_Sentron a dhc:ProductRange ;
+    rdfs:label "SENTRON"@en , "SENTRON"@de , "SENTRON"@fr ;
+    rdfs:comment "Modular devices (5SL circuit breakers, 5SV RCDs, 5SU1 RCBOs, 5SD7 SPDs)."@en ;
+    dhc:availableIn dhc:Country_DE , dhc:Country_FR , dhc:Country_BE ;
+    dhc:certificationMark dhc:Mark_VDE ;
+    dhc:mountsOn siemens:System_Sentron .
+
+siemens:Sentron_MiniatureCircuitBreaker a owl:Class ;
+    rdfs:subClassOf dhc:MiniatureCircuitBreaker ;
+    rdfs:label "SENTRON circuit breaker"@en , "SENTRON Leitungsschutzschalter"@de , "SENTRON disjoncteur"@fr ;
+    dhc:inRange siemens:Range_Sentron .
+
+siemens:Sentron_RCD a owl:Class ;
+    rdfs:subClassOf dhc:RCD ;
+    rdfs:label "SENTRON residual current device"@en , "SENTRON FI-Schutzschalter"@de , "SENTRON interrupteur différentiel"@fr ;
+    dhc:inRange siemens:Range_Sentron .
+
+siemens:Sentron_RCBO a owl:Class ;
+    rdfs:subClassOf dhc:RCBO ;
+    rdfs:label "SENTRON RCBO"@en , "SENTRON FI/LS-Schalter"@de , "SENTRON disjoncteur différentiel"@fr ;
+    dhc:inRange siemens:Range_Sentron .
+
+siemens:Sentron_SurgeProtector a owl:Class ;
+    rdfs:subClassOf dhc:SurgeProtector ;
+    rdfs:label "SENTRON surge protector"@en , "SENTRON Überspannungsschutz"@de , "SENTRON parafoudre"@fr ;
+    dhc:inRange siemens:Range_Sentron .
+
+siemens:Sentron_CombBusbar a owl:Class ;
+    rdfs:subClassOf dhc:CombBusbar ;
+    rdfs:label "SENTRON comb busbar"@en , "SENTRON Phasenschiene"@de , "SENTRON peigne"@fr ;
+    dhc:inRange siemens:Range_Sentron .
+
+siemens:Sentron_IsolatorSwitch a owl:Class ;
+    rdfs:subClassOf dhc:IsolatorSwitch ;
+    rdfs:label "SENTRON main switch"@en , "SENTRON Hauptschalter"@de , "SENTRON interrupteur-sectionneur"@fr ;
+    dhc:inRange siemens:Range_Sentron .
+
+# ── ALPHA ──
+
+siemens:Range_Alpha a dhc:ProductRange ;
+    rdfs:label "ALPHA"@en , "ALPHA"@de , "ALPHA"@fr ;
+    rdfs:comment "Small distribution boards (8GB) for the German market."@en ;
+    dhc:availableIn dhc:Country_DE ;
+    dhc:certificationMark dhc:Mark_VDE ;
+    dhc:mountsOn siemens:System_Sentron .
+
+siemens:Alpha_Enclosure a owl:Class ;
+    rdfs:subClassOf dhc:Enclosure ;
+    rdfs:label "ALPHA enclosure"@en , "ALPHA Verteiler"@de , "ALPHA coffret"@fr ;
+    dhc:inRange siemens:Range_Alpha .

@@ -1,0 +1,142 @@
+# Schneider Electric — vendor T-Box (darkfactory ADR 0026).
+#
+# ⚠ UNVERIFIED. Ranges, families and their country, mark and mounting facts
+# were compiled from public catalogue knowledge on 2026-12-09 and have not
+# been checked against Schneider Electric's own documentation. Spot-check before
+# anything is built on them.
+#
+# What is here: the vendor's ranges (dhc:ProductRange) with the countries they
+# are sold in, the marks they carry and the mounting system they use, and the
+# vendor's families as subclasses of the vendor-agnostic classes
+# (schema/tbox/dhc-core.ttl). NOT here: articles. Those live in the seller's
+# marketplace graph (ADR 0016), typed with a family class below; the seeds are
+# schema/market/seed/<seller>.ttl. After changing this file run
+# node scripts/catalogue-shapes.mjs (the market shapes list every family).
+
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix dhc:  <https://digitalhome.cloud/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix schneider: <https://digitalhome.cloud/vendor/schneider#> .
+
+<https://digitalhome.cloud/vendor/schneider> a owl:Ontology ;
+    rdfs:label "Schneider Electric catalogue T-Box"@en ;
+    dcterms:description "UNVERIFIED: Schneider Electric's ranges and families, from public catalogue knowledge; not checked against the vendor's documentation."@en ;
+    owl:imports <https://digitalhome.cloud/ontology> ;
+    owl:versionInfo "0.1.0" .
+
+schneider:System_Resi9XP a dhc:MountingSystem ;
+    rdfs:label "Resi9 XP comb system"@en , "Resi9 XP Kammsystem"@de , "système à peigne Resi9 XP"@fr .
+
+# ── Resi9 XP ──
+
+schneider:Range_Resi9XP a dhc:ProductRange ;
+    rdfs:label "Resi9 XP"@en , "Resi9 XP"@de , "Resi9 XP"@fr ;
+    rdfs:comment "Residential modular range, screw terminals, comb-connected (peignable)."@en ;
+    dhc:availableIn dhc:Country_FR , dhc:Country_BE ;
+    dhc:certificationMark dhc:Mark_NF , dhc:Mark_CEBEC ;
+    dhc:mountsOn schneider:System_Resi9XP .
+
+schneider:Resi9XP_MiniatureCircuitBreaker a owl:Class ;
+    rdfs:subClassOf dhc:MiniatureCircuitBreaker ;
+    rdfs:label "Resi9 XP circuit breaker"@en , "Resi9 XP Leitungsschutzschalter"@de , "Resi9 XP disjoncteur"@fr ;
+    dhc:inRange schneider:Range_Resi9XP .
+
+schneider:Resi9XP_RCD a owl:Class ;
+    rdfs:subClassOf dhc:RCD ;
+    rdfs:label "Resi9 XP residual current device"@en , "Resi9 XP FI-Schutzschalter"@de , "Resi9 XP interrupteur différentiel"@fr ;
+    dhc:inRange schneider:Range_Resi9XP .
+
+schneider:Resi9XP_RCBO a owl:Class ;
+    rdfs:subClassOf dhc:RCBO ;
+    rdfs:label "Resi9 XP RCBO"@en , "Resi9 XP FI/LS-Schalter"@de , "Resi9 XP disjoncteur différentiel"@fr ;
+    dhc:inRange schneider:Range_Resi9XP .
+
+schneider:Resi9XP_SurgeProtector a owl:Class ;
+    rdfs:subClassOf dhc:SurgeProtector ;
+    rdfs:label "Resi9 XP surge protector"@en , "Resi9 XP Überspannungsschutz"@de , "Resi9 XP parafoudre"@fr ;
+    dhc:inRange schneider:Range_Resi9XP .
+
+schneider:Resi9XP_Enclosure a owl:Class ;
+    rdfs:subClassOf dhc:Enclosure ;
+    rdfs:label "Resi9 XP enclosure"@en , "Resi9 XP Verteiler"@de , "Resi9 XP coffret"@fr ;
+    dhc:inRange schneider:Range_Resi9XP .
+
+schneider:Resi9XP_CombBusbar a owl:Class ;
+    rdfs:subClassOf dhc:CombBusbar ;
+    rdfs:label "Resi9 XP comb busbar"@en , "Resi9 XP Phasenschiene"@de , "Resi9 XP peigne"@fr ;
+    dhc:inRange schneider:Range_Resi9XP .
+
+schneider:Resi9XP_IsolatorSwitch a owl:Class ;
+    rdfs:subClassOf dhc:IsolatorSwitch ;
+    rdfs:label "Resi9 XP main switch"@en , "Resi9 XP Hauptschalter"@de , "Resi9 XP interrupteur-sectionneur"@fr ;
+    dhc:inRange schneider:Range_Resi9XP .
+
+schneider:System_Resi9XE a dhc:MountingSystem ;
+    rdfs:label "Resi9 XE plug-in rail"@en , "Resi9 XE Stecksystem"@de , "rail embrochable Resi9 XE"@fr .
+
+# ── Resi9 XE ──
+
+schneider:Range_Resi9XE a dhc:ProductRange ;
+    rdfs:label "Resi9 XE"@en , "Resi9 XE"@de , "Resi9 XE"@fr ;
+    rdfs:comment "Residential modular range with plug-in (embrochable) devices on the XE rail."@en ;
+    dhc:availableIn dhc:Country_FR ;
+    dhc:certificationMark dhc:Mark_NF ;
+    dhc:mountsOn schneider:System_Resi9XE .
+
+schneider:Resi9XE_MiniatureCircuitBreaker a owl:Class ;
+    rdfs:subClassOf dhc:MiniatureCircuitBreaker ;
+    rdfs:label "Resi9 XE circuit breaker"@en , "Resi9 XE Leitungsschutzschalter"@de , "Resi9 XE disjoncteur"@fr ;
+    dhc:inRange schneider:Range_Resi9XE .
+
+schneider:Resi9XE_RCD a owl:Class ;
+    rdfs:subClassOf dhc:RCD ;
+    rdfs:label "Resi9 XE residual current device"@en , "Resi9 XE FI-Schutzschalter"@de , "Resi9 XE interrupteur différentiel"@fr ;
+    dhc:inRange schneider:Range_Resi9XE .
+
+schneider:Resi9XE_Enclosure a owl:Class ;
+    rdfs:subClassOf dhc:Enclosure ;
+    rdfs:label "Resi9 XE enclosure"@en , "Resi9 XE Verteiler"@de , "Resi9 XE coffret"@fr ;
+    dhc:inRange schneider:Range_Resi9XE .
+
+schneider:System_Acti9 a dhc:MountingSystem ;
+    rdfs:label "Acti9 comb busbar system"@en , "Acti9 Kammschienensystem"@de , "système à peigne Acti9"@fr .
+
+# ── Acti9 ──
+
+schneider:Range_Acti9 a dhc:ProductRange ;
+    rdfs:label "Acti9"@en , "Acti9"@de , "Acti9"@fr ;
+    rdfs:comment "Commercial and residential modular range (iC60, iID, iPRD)."@en ;
+    dhc:availableIn dhc:Country_DE , dhc:Country_FR , dhc:Country_BE ;
+    dhc:certificationMark dhc:Mark_VDE , dhc:Mark_NF , dhc:Mark_CEBEC ;
+    dhc:mountsOn schneider:System_Acti9 .
+
+schneider:Acti9_MiniatureCircuitBreaker a owl:Class ;
+    rdfs:subClassOf dhc:MiniatureCircuitBreaker ;
+    rdfs:label "Acti9 circuit breaker"@en , "Acti9 Leitungsschutzschalter"@de , "Acti9 disjoncteur"@fr ;
+    dhc:inRange schneider:Range_Acti9 .
+
+schneider:Acti9_RCD a owl:Class ;
+    rdfs:subClassOf dhc:RCD ;
+    rdfs:label "Acti9 residual current device"@en , "Acti9 FI-Schutzschalter"@de , "Acti9 interrupteur différentiel"@fr ;
+    dhc:inRange schneider:Range_Acti9 .
+
+schneider:Acti9_RCBO a owl:Class ;
+    rdfs:subClassOf dhc:RCBO ;
+    rdfs:label "Acti9 RCBO"@en , "Acti9 FI/LS-Schalter"@de , "Acti9 disjoncteur différentiel"@fr ;
+    dhc:inRange schneider:Range_Acti9 .
+
+schneider:Acti9_SurgeProtector a owl:Class ;
+    rdfs:subClassOf dhc:SurgeProtector ;
+    rdfs:label "Acti9 surge protector"@en , "Acti9 Überspannungsschutz"@de , "Acti9 parafoudre"@fr ;
+    dhc:inRange schneider:Range_Acti9 .
+
+schneider:Acti9_CombBusbar a owl:Class ;
+    rdfs:subClassOf dhc:CombBusbar ;
+    rdfs:label "Acti9 comb busbar"@en , "Acti9 Phasenschiene"@de , "Acti9 peigne"@fr ;
+    dhc:inRange schneider:Range_Acti9 .
+
+schneider:Acti9_IsolatorSwitch a owl:Class ;
+    rdfs:subClassOf dhc:IsolatorSwitch ;
+    rdfs:label "Acti9 main switch"@en , "Acti9 Hauptschalter"@de , "Acti9 interrupteur-sectionneur"@fr ;
+    dhc:inRange schneider:Range_Acti9 .

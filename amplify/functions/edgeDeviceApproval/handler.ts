@@ -24,6 +24,7 @@ import { marshall, unmarshall } from "@aws-sdk/util-dynamodb";
 import { GetParametersCommand, SSMClient } from "@aws-sdk/client-ssm";
 import type { AppSyncResolverEvent, AppSyncIdentityCognito } from "aws-lambda";
 import { kindOf, workHomesFor } from "../edge-shared/kinds";
+import { noChat } from "../mcp-shared/clientName";
 
 const REGION = process.env.AWS_REGION || "eu-central-1";
 const DIGITALHOME_TABLE = process.env.DIGITALHOME_TABLE_NAME!;
@@ -151,7 +152,7 @@ function toEdgeSummary(row: Record<string, unknown>, workHomes: string[] = []) {
   };
 }
 
-export const handler = async (event: AppSyncResolverEvent<Args>) => {
+const handle = async (event: AppSyncResolverEvent<Args>) => {
   await edgeTables();
   if (!DEVICE_CODES_TABLE || !DIGITALHOME_TABLE || !EDGE_REGISTRY_TABLE) {
     throw new Error("Server misconfigured");
@@ -307,3 +308,6 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
 
   throw new Error(`Unsupported field: ${field}`);
 };
+
+// claude.ai's token (dhc-claude, darkfactory ADR 0022) is refused here: no tool uses it.
+export const handler = noChat("Linking an edge", handle);

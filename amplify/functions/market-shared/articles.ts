@@ -15,13 +15,19 @@ const NORM = "https://digitalhome.cloud/ontology#";
 const { namedNode, literal, quad } = N3.DataFactory;
 
 /** One value each. */
-export const SINGLE = ["label", "brand", "deviceType", "category", "powerSource", "voltageV", "currentA", "powerW", "ean", "etimClass"] as const;
+export const SINGLE = ["label", "brand", "deviceType", "category", "powerSource", "voltageV", "currentA", "powerW", "ean", "etimClass", "status"] as const;
 /** Any number of values. approvedFor holds norm names, e.g. "Norm_NFC15100". */
 export const LISTS = ["capability", "usableIn", "approvedFor", "conformsTo", "compatibleClass", "image", "datasheet"] as const;
 const NUMBERS = new Set(["voltageV", "currentA", "powerW"]);
 
 export type Article = { reference: string } & Partial<Record<(typeof SINGLE)[number], string | number>>
-  & Partial<Record<(typeof LISTS)[number], string[]>>;
+  & Partial<Record<(typeof LISTS)[number], string[]>> & { catalogue?: Catalogue };
+/**
+ * An article's catalogue facts (ADR 0026), for reading: its vendor family and
+ * its dhc: values, by local name ("poles": ["1P+N"], "availableIn":
+ * ["Country_FR"]). Not edited through applyEdit, which keeps them as they are.
+ */
+export interface Catalogue { family?: string; values: Record<string, Array<string | number>> }
 
 const pred = (k: string) => (k === "label" ? LABEL : DHP + k);
 const keyOf = (iri: string) => (iri === LABEL ? "label" : iri.startsWith(DHP) ? iri.slice(DHP.length) : null);
@@ -34,6 +40,13 @@ export async function write(quads: N3.Quad[]): Promise<string> {
   const w = new N3.Writer({ prefixes: { dhp: DHP, rdfs: "http://www.w3.org/2000/01/rdf-schema#", dhc: NORM } });
   w.addQuads(quads);
   return new Promise((ok, fail) => w.end((err: unknown, out: string) => (err ? fail(err) : ok(out))));
+}
+
+/** A fact of the electrical catalogue: a type other than dhp:Article, or a
+ *  T-Box (dhc:) value. The Portal's article form does not edit these. */
+export function isCatalogueFact(q: N3.Quad): boolean {
+  if (q.predicate.value === RDF_TYPE) return q.object.value !== DHP + "Article";
+  return q.predicate.value.startsWith(NORM);
 }
 
 /** The plain-label/dhp facts of one subject as an Article. Language-tagged labels are left to the edges. */
@@ -50,6 +63,19 @@ export function toArticle(quads: N3.Quad[]): Article | null {
     else if ((SINGLE as readonly string[]).includes(k)) a[k] = a[k] === undefined ? v : a[k];
   }
   for (const k of LISTS) if (Array.isArray(a[k])) (a[k] as string[]).sort();
+  const cat = quads.filter(isCatalogueFact);
+  if (cat.length) {
+    const c: Catalogue = { values: {} };
+    for (const q of cat) {
+      if (q.predicate.value === RDF_TYPE) { c.family ??= q.object.value; continue; }
+      const k = q.predicate.value.slice(NORM.length);
+      const lit = q.object.termType === "Literal" ? (q.object as N3.Literal) : null;
+      const num = lit && /#(decimal|integer|double)$/.test(lit.datatype.value);
+      (c.values[k] ??= []).push(num ? Number(lit!.value) : q.object.termType === "NamedNode" ? q.object.value.replace(/^.*[#/]/, "") : q.object.value);
+    }
+    for (const v of Object.values(c.values)) v.sort();
+    a.catalogue = c;
+  }
   return a as Article;
 }
 
@@ -113,8 +139,9 @@ export function applyEdit(seller: string, current: N3.Quad[], reference: string,
     }
   }
   if (conflicts.length) return { status: "conflict", conflicts };
-  // language-tagged labels are not edited here: keep them
-  const kept = mine.filter((q) => q.predicate.value === LABEL && (q.object as N3.Literal).language);
+  // Not edited here, so kept as they are: language-tagged labels, and what is
+  // not a dhp: fact — the catalogue's family type and its dhc: values (ADR 0026).
+  const kept = mine.filter((q) => (q.predicate.value === LABEL && (q.object as N3.Literal).language) || isCatalogueFact(q));
   const next = [...quadsOf(seller, ref, merged), ...kept];
   return { status: "ok", quads: [...rest, ...next], article: toArticle(next) };
 }

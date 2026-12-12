@@ -5,6 +5,13 @@ that the Designer consumes. Sibling of `js-tools/` (which *views* finished
 models); this one *authors* the structure. **One page, two workspaces** — an
 `Electrical` and a `Spatial` designer, switched by the top tabs.
 
+> **Spaces are designed in the Portal now** (darkfactory ADR 0025): an outline
+> with an optional plan per level, under BUILD → Spaces, and the same rules for
+> claude.ai's spatial tools. The rules come from the T-Box
+> (`scripts/spatial-rules.mjs` → `amplify/functions/spatial-shared/`). The
+> `Spatial` workspace here stays as a reference; its floor-plan geometry
+> (`floorplan/geometry.mjs`) was copied into the Portal.
+
 ```bash
 npm run preview:blockly               # unified designer, Electrical tab → :8767
 npm run preview:blockly:spatial       # …opens on the Spatial tab (?ws=spatial)

@@ -1,0 +1,107 @@
+# DigitalHome.Cloud's engineering practice (darkfactory ADR 0028): what DHC
+# asks of a board beyond the norm, and how its components are matched to
+# articles. Versioned here, reviewed like the norms' C-Boxes, and named by the
+# template packs that sell it (dhe:TemplatePack, an article of the seller
+# digitalhome-cloud).
+#
+# - A house rule is a WARNING, never a refusal. Its check is one the board
+#   functions know (amplify/functions/board-shared/board.ts, practice checks);
+#   its numbers and its words are here, so a new version changes the practice
+#   without a code change.
+# - An equivalence says two articles of different sellers may stand for each
+#   other on a board. The bill of materials still checks that the article fits
+#   the component and is sold in the home's country.
+# - A preferred article is chosen first among those that fit.
+#
+# scripts/practice.mjs generates amplify/functions/board-shared/practice.generated.ts.
+# Facts from public catalogues; unverified until DHC has checked them.
+
+@prefix dhe:  <https://digitalhome.cloud/practice#> .
+@prefix dhc:  <https://digitalhome.cloud/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix hager:     <https://digitalhome.cloud/id/market/hager/> .
+@prefix schneider: <https://digitalhome.cloud/id/market/schneider/> .
+
+<https://digitalhome.cloud/practice> a owl:Ontology ;
+    rdfs:label "DigitalHome.Cloud engineering practice"@en , "DigitalHome.Cloud Planungspraxis"@de , "Pratique d'ingénierie DigitalHome.Cloud"@fr .
+
+# ── vocabulary ──────────────────────────────────────────────────────────────
+
+dhe:Practice a owl:Class ; rdfs:label "Practice"@en , "Planungspraxis"@de , "Pratique"@fr ;
+    rdfs:comment "A versioned set of house rules."@en .
+dhe:HouseRule a owl:Class ; rdfs:label "House rule"@en , "Hausregel"@de , "Règle maison"@fr ;
+    rdfs:comment "A check DHC makes beyond the norm, given as a warning."@en .
+dhe:TemplatePack a owl:Class ; rdfs:label "Template pack"@en , "Vorlagenpaket"@de , "Pack de modèles"@fr ;
+    rdfs:comment "Verified board templates of one country, with a preferred seller and the practice version they follow; an article of the seller digitalhome-cloud."@en .
+
+dhe:version a owl:DatatypeProperty ; rdfs:domain dhe:Practice ; rdfs:range xsd:string .
+dhe:hasRule a owl:ObjectProperty ; rdfs:domain dhe:Practice ; rdfs:range dhe:HouseRule .
+dhe:check a owl:DatatypeProperty ; rdfs:domain dhe:HouseRule ; rdfs:range xsd:string ;
+    rdfs:comment "The check the board functions run: spareModules, surgeProtector, rcdCircuits, lightingSpread, boardCircuits."@en .
+dhe:minFraction a owl:DatatypeProperty ; rdfs:domain dhe:HouseRule ; rdfs:range xsd:decimal .
+dhe:max a owl:DatatypeProperty ; rdfs:domain dhe:HouseRule ; rdfs:range xsd:integer .
+dhe:message a owl:DatatypeProperty ; rdfs:domain dhe:HouseRule ; rdfs:range rdf:langString ;
+    rdfs:comment "The warning's words; {label} and the check's own values in braces."@en .
+dhe:equivalentTo a owl:SymmetricProperty ;
+    rdfs:comment "Two sellers' articles that may stand for each other on a board."@en .
+dhe:preferred a owl:DatatypeProperty ; rdfs:range xsd:boolean ;
+    rdfs:comment "Chosen first among the articles that fit."@en .
+dhe:packTemplate a owl:DatatypeProperty ; rdfs:domain dhe:TemplatePack ; rdfs:range xsd:anyURI .
+dhe:packCountry a owl:ObjectProperty ; rdfs:domain dhe:TemplatePack ; rdfs:range dhc:Country .
+dhe:preferredSeller a owl:DatatypeProperty ; rdfs:domain dhe:TemplatePack ; rdfs:range xsd:string .
+dhe:practiceVersion a owl:DatatypeProperty ; rdfs:domain dhe:TemplatePack ; rdfs:range xsd:string .
+
+# ── the practice in force ───────────────────────────────────────────────────
+
+dhe:practice a dhe:Practice ;
+    dhe:version "2026.1" ;
+    dhe:hasRule dhe:SpareModules , dhe:SurgeProtection , dhe:RcdCircuits , dhe:LightingSpread , dhe:BoardCircuits .
+
+dhe:SpareModules a dhe:HouseRule ; dhe:check "spareModules" ; dhe:minFraction 0.2 ;
+    rdfs:label "Spare modules"@en , "Reserveplätze"@de , "Modules de réserve"@fr ;
+    dhe:message "{label} has {free} of {cap} modules free; keep about a fifth ({need}) for later."@en ,
+        "{label} hat {free} von {cap} Teilungseinheiten frei; halten Sie etwa ein Fünftel ({need}) als Reserve."@de ,
+        "{label} a {free} modules libres sur {cap} ; gardez environ un cinquième ({need}) en réserve."@fr .
+
+dhe:SurgeProtection a dhe:HouseRule ; dhe:check "surgeProtector" ;
+    rdfs:label "Surge protector in every board"@en , "Überspannungsschutz in jedem Verteiler"@de , "Parafoudre dans chaque tableau"@fr ;
+    dhe:message "{label} has no surge protector."@en , "{label} hat keinen Überspannungsschutz."@de , "{label} n'a pas de parafoudre."@fr .
+
+dhe:RcdCircuits a dhe:HouseRule ; dhe:check "rcdCircuits" ; dhe:max 6 ;
+    rdfs:label "Circuits per RCD"@en , "Stromkreise je FI"@de , "Circuits par différentiel"@fr ;
+    dhe:message "{n} circuits are below {label}; DHC keeps it to {max}, so a trip leaves less of the home dark."@en ,
+        "{n} Stromkreise liegen hinter {label}; DHC begrenzt auf {max}, damit eine Auslösung weniger vom Haus abschaltet."@de ,
+        "{n} circuits sont en aval de {label} ; DHC se limite à {max}, pour qu'un déclenchement coupe moins du logement."@fr .
+
+dhe:LightingSpread a dhe:HouseRule ; dhe:check "lightingSpread" ;
+    rdfs:label "Lighting on more than one RCD"@en , "Beleuchtung auf mehr als einem FI"@de , "Éclairage sur plus d'un différentiel"@fr ;
+    dhe:message "All lighting circuits of {label} are below {rcd}; spread them so one trip does not leave the home dark."@en ,
+        "Alle Beleuchtungsstromkreise von {label} liegen hinter {rcd}; verteilen Sie sie, damit eine Auslösung nicht das ganze Haus verdunkelt."@de ,
+        "Tous les circuits d'éclairage de {label} sont en aval de {rcd} ; répartissez-les pour qu'un déclenchement ne plonge pas le logement dans le noir."@fr .
+
+dhe:BoardCircuits a dhe:HouseRule ; dhe:check "boardCircuits" ; dhe:max 24 ;
+    rdfs:label "Circuits per board"@en , "Stromkreise je Verteiler"@de , "Circuits par tableau"@fr ;
+    dhe:message "{label} feeds {n} circuits; above {max}, a sub-board per level keeps it clear."@en ,
+        "{label} versorgt {n} Stromkreise; über {max} schafft ein Unterverteiler je Geschoss Übersicht."@de ,
+        "{label} alimente {n} circuits ; au-delà de {max}, un tableau divisionnaire par niveau garde l'ensemble lisible."@fr .
+
+# ── equivalences and preferences ────────────────────────────────────────────
+
+# France: Hager's 1P+N C-curve breakers and Schneider's Resi9
+hager:MFN710 dhe:equivalentTo schneider:R9PFC610 .
+hager:MFN716 dhe:equivalentTo schneider:R9PFC616 .
+hager:MFN720 dhe:equivalentTo schneider:R9PFC620 .
+hager:MFN732 dhe:equivalentTo schneider:R9PFC632 .
+hager:CDA763F dhe:equivalentTo schneider:R9PRA263 .
+
+# Germany: 1P C-curve breakers (6 kA) and 2P type A RCDs
+hager:MCN116 dhe:equivalentTo schneider:A9F04116 .
+hager:MCN120 dhe:equivalentTo schneider:A9F04120 .
+hager:CDA240D dhe:equivalentTo schneider:A9Z21240 .
+
+hager:MCN116 dhe:preferred true .
+hager:CDA240D dhe:preferred true .
+schneider:R9PFC616 dhe:preferred true .

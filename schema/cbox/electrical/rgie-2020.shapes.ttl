@@ -1,0 +1,31 @@
+@prefix dhc:     <https://digitalhome.cloud/ontology#> .
+@prefix sh:      <http://www.w3.org/ns/shacl#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix rgie20:  <https://digitalhome.cloud/cbox/rgie2020#> .
+
+# ═══════════════════════════════════════════════════════════════════════
+#  C-Box SHACL profile: RGIE / AREI Book 1 (Belgium), edition 2020
+#  Binds to: dhc:Norm_RGIE, edition dhc:NormEdition_RGIE_2020
+#  A DELTA over rgie-1981.shapes.ttl (dhc:supersedes): the effective rules
+#  are this file concatenated with that one.
+#
+#  ⚠ AN EMPTY DELTA, ON PURPOSE. Book 1 of 2020 rewrote the regulation's
+#  structure; what it changed for a dwelling's board has not been encoded
+#  yet. Until it is, checking against 2020 is checking against the 1981
+#  DRAFT rules, and a "passes" says no more than that. The file exists so
+#  that templates can be kept for the edition in force.
+# ═══════════════════════════════════════════════════════════════════════
+
+rgie20:Profile
+  a owl:Ontology ;
+  rdfs:label "RGIE 2020 C-Box profile (empty delta over the 1981 DRAFT)"@en ;
+  rdfs:label "AREI/RGIE 2020 C-Box-Profil (leeres Delta über den ENTWURF 1981)"@de ;
+  rdfs:label "Profil C-Box RGIE 2020 (delta vide sur le BROUILLON 1981)"@fr ;
+  owl:versionInfo "0.1.0" ;
+  dhc:normId       "rgie" ;
+  dhc:normCountry  "BE" ;
+  dhc:normVersion  "2020" ;
+  dhc:normDomain   "electrical" .

@@ -1,0 +1,318 @@
+# Inventory categories of a DigitalHome.Cloud home (darkfactory ADR 0021):
+# what a thing in the inventory is, in two levels, each matched to the
+# Brick/REC/dhc class it is where one exists. A SKOS vocabulary, not classes:
+# the inventory keeps a category per article; the twin keeps the class.
+# scripts/inventory-categories.mjs turns it into
+# amplify/functions/inventory/categories.generated.ts.
+@prefix dhci:  <https://digitalhome.cloud/inventory#> .
+@prefix dhc:   <https://digitalhome.cloud/ontology#> .
+@prefix brick: <https://brickschema.org/schema/Brick#> .
+@prefix skos:  <http://www.w3.org/2004/02/skos/core#> .
+@prefix owl:   <http://www.w3.org/2002/07/owl#> .
+
+dhci:Categories a skos:ConceptScheme ;
+    skos:prefLabel "Inventory categories"@en , "Inventarkategorien"@de , "Catégories d'inventaire"@fr .
+
+dhci:Category-network a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:topConceptOf dhci:Categories ;
+    skos:notation "network" ;
+    skos:prefLabel "Network"@en , "Netzwerk"@de , "Réseau"@fr .
+
+dhci:Category-network--router a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-network ;
+    skos:exactMatch brick:Network_Router ;
+    skos:notation "network/router" ;
+    skos:prefLabel "Router"@en , "Router"@de , "Routeur"@fr .
+
+dhci:Category-network--switch a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-network ;
+    skos:exactMatch brick:Ethernet_Switch ;
+    skos:notation "network/switch" ;
+    skos:prefLabel "Ethernet switch"@en , "Ethernet-Switch"@de , "Commutateur Ethernet"@fr .
+
+dhci:Category-network--access-point a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-network ;
+    skos:exactMatch brick:Wireless_Access_Point ;
+    skos:notation "network/access-point" ;
+    skos:prefLabel "Wi-Fi access point"@en , "WLAN-Zugangspunkt"@de , "Point d'accès Wi-Fi"@fr .
+
+dhci:Category-network--modem a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-network ;
+    skos:broadMatch brick:Network_Router ;
+    skos:notation "network/modem" ;
+    skos:prefLabel "Modem, fibre box"@en , "Modem, Glasfaserbox"@de , "Modem, box fibre"@fr .
+
+dhci:Category-computing a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:topConceptOf dhci:Categories ;
+    skos:notation "computing" ;
+    skos:prefLabel "Computers"@en , "Computer"@de , "Ordinateurs"@fr .
+
+dhci:Category-computing--pc a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-computing ;
+    skos:broadMatch brick:Server ;
+    skos:notation "computing/pc" ;
+    skos:prefLabel "PC, workstation"@en , "PC, Arbeitsplatz"@de , "PC, poste de travail"@fr .
+
+dhci:Category-computing--laptop a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-computing ;
+    skos:notation "computing/laptop" ;
+    skos:prefLabel "Laptop"@en , "Laptop"@de , "Ordinateur portable"@fr .
+
+dhci:Category-computing--tablet a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-computing ;
+    skos:exactMatch brick:Tablet ;
+    skos:notation "computing/tablet" ;
+    skos:prefLabel "Tablet"@en , "Tablet"@de , "Tablette"@fr .
+
+dhci:Category-computing--phone a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-computing ;
+    skos:notation "computing/phone" ;
+    skos:prefLabel "Phone"@en , "Telefon"@de , "Téléphone"@fr .
+
+dhci:Category-computing--server a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-computing ;
+    skos:exactMatch brick:Server ;
+    skos:notation "computing/server" ;
+    skos:prefLabel "Server, NAS"@en , "Server, NAS"@de , "Serveur, NAS"@fr .
+
+dhci:Category-media a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:topConceptOf dhci:Categories ;
+    skos:exactMatch brick:Audio_Visual_Equipment ;
+    skos:notation "media" ;
+    skos:prefLabel "Audio and video"@en , "Audio und Video"@de , "Audio et vidéo"@fr .
+
+dhci:Category-media--tv a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-media ;
+    skos:broadMatch brick:Audio_Visual_Equipment ;
+    skos:notation "media/tv" ;
+    skos:prefLabel "TV, screen"@en , "Fernseher, Bildschirm"@de , "Téléviseur, écran"@fr .
+
+dhci:Category-media--audio a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-media ;
+    skos:broadMatch brick:Audio_Visual_Equipment ;
+    skos:notation "media/audio" ;
+    skos:prefLabel "Speaker, amplifier"@en , "Lautsprecher, Verstärker"@de , "Enceinte, amplificateur"@fr .
+
+dhci:Category-media--player a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-media ;
+    skos:broadMatch brick:Audio_Visual_Equipment ;
+    skos:notation "media/player" ;
+    skos:prefLabel "Player, set-top box"@en , "Player, Set-Top-Box"@de , "Lecteur, décodeur"@fr .
+
+dhci:Category-lighting a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:topConceptOf dhci:Categories ;
+    skos:exactMatch brick:Lighting ;
+    skos:notation "lighting" ;
+    skos:prefLabel "Lighting"@en , "Beleuchtung"@de , "Éclairage"@fr .
+
+dhci:Category-lighting--luminaire a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-lighting ;
+    skos:exactMatch brick:Luminaire ;
+    skos:notation "lighting/luminaire" ;
+    skos:prefLabel "Luminaire"@en , "Leuchte"@de , "Luminaire"@fr .
+
+dhci:Category-lighting--driver a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-lighting ;
+    skos:exactMatch brick:Luminaire_Driver ;
+    skos:notation "lighting/driver" ;
+    skos:prefLabel "Driver, dimmer"@en , "Treiber, Dimmer"@de , "Driver, variateur"@fr .
+
+dhci:Category-climate a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:topConceptOf dhci:Categories ;
+    skos:notation "climate" ;
+    skos:prefLabel "Heating and air"@en , "Heizung und Lüftung"@de , "Chauffage et air"@fr .
+
+dhci:Category-climate--thermostat a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-climate ;
+    skos:exactMatch brick:Thermostat ;
+    skos:notation "climate/thermostat" ;
+    skos:prefLabel "Thermostat"@en , "Thermostat"@de , "Thermostat"@fr .
+
+dhci:Category-climate--boiler a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-climate ;
+    skos:exactMatch brick:Boiler ;
+    skos:notation "climate/boiler" ;
+    skos:prefLabel "Boiler"@en , "Heizkessel"@de , "Chaudière"@fr .
+
+dhci:Category-climate--water-heater a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-climate ;
+    skos:exactMatch brick:Water_Heater ;
+    skos:notation "climate/water-heater" ;
+    skos:prefLabel "Water heater"@en , "Warmwasserbereiter"@de , "Chauffe-eau"@fr .
+
+dhci:Category-climate--ventilation a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-climate ;
+    skos:broadMatch brick:Ventilation_Air_System ;
+    skos:notation "climate/ventilation" ;
+    skos:prefLabel "Ventilation"@en , "Lüftung"@de , "Ventilation"@fr .
+
+dhci:Category-energy a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:topConceptOf dhci:Categories ;
+    skos:notation "energy" ;
+    skos:prefLabel "Energy"@en , "Energie"@de , "Énergie"@fr .
+
+dhci:Category-energy--meter a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-energy ;
+    skos:exactMatch brick:Electrical_Meter ;
+    skos:notation "energy/meter" ;
+    skos:prefLabel "Electricity meter"@en , "Stromzähler"@de , "Compteur électrique"@fr .
+
+dhci:Category-energy--inverter a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-energy ;
+    skos:exactMatch brick:Inverter ;
+    skos:notation "energy/inverter" ;
+    skos:prefLabel "Inverter"@en , "Wechselrichter"@de , "Onduleur"@fr .
+
+dhci:Category-energy--battery a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-energy ;
+    skos:exactMatch brick:Battery ;
+    skos:notation "energy/battery" ;
+    skos:prefLabel "Battery storage"@en , "Batteriespeicher"@de , "Batterie de stockage"@fr .
+
+dhci:Category-energy--ev-charger a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-energy ;
+    skos:broadMatch brick:Electric_Vehicle_Charging_Hub ;
+    skos:notation "energy/ev-charger" ;
+    skos:prefLabel "EV charger"@en , "Wallbox"@de , "Borne de recharge"@fr .
+
+dhci:Category-electrical a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:topConceptOf dhci:Categories ;
+    skos:notation "electrical" ;
+    skos:prefLabel "Electrical installation"@en , "Elektroinstallation"@de , "Installation électrique"@fr .
+
+dhci:Category-electrical--board a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-electrical ;
+    skos:exactMatch dhc:DistributionBoard ;
+    skos:notation "electrical/board" ;
+    skos:prefLabel "Distribution board"@en , "Verteiler"@de , "Tableau électrique"@fr .
+
+dhci:Category-electrical--protection a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-electrical ;
+    skos:exactMatch dhc:ProtectionDevice ;
+    skos:notation "electrical/protection" ;
+    skos:prefLabel "Protection device"@en , "Schutzgerät"@de , "Appareil de protection"@fr .
+
+dhci:Category-electrical--socket a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-electrical ;
+    skos:exactMatch dhc:Socket ;
+    skos:notation "electrical/socket" ;
+    skos:prefLabel "Socket"@en , "Steckdose"@de , "Prise"@fr .
+
+dhci:Category-electrical--power-supply a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-electrical ;
+    skos:notation "electrical/power-supply" ;
+    skos:prefLabel "Power supply"@en , "Netzteil"@de , "Alimentation"@fr .
+
+dhci:Category-security a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:topConceptOf dhci:Categories ;
+    skos:notation "security" ;
+    skos:prefLabel "Security"@en , "Sicherheit"@de , "Sécurité"@fr .
+
+dhci:Category-security--camera a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-security ;
+    skos:exactMatch brick:Camera ;
+    skos:notation "security/camera" ;
+    skos:prefLabel "Camera"@en , "Kamera"@de , "Caméra"@fr .
+
+dhci:Category-security--smoke a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-security ;
+    skos:exactMatch brick:Smoke_Detector ;
+    skos:notation "security/smoke" ;
+    skos:prefLabel "Smoke detector"@en , "Rauchmelder"@de , "Détecteur de fumée"@fr .
+
+dhci:Category-security--access a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-security ;
+    skos:exactMatch brick:Access_Control_Equipment ;
+    skos:notation "security/access" ;
+    skos:prefLabel "Lock, access control"@en , "Schloss, Zutritt"@de , "Serrure, contrôle d'accès"@fr .
+
+dhci:Category-security--intrusion a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-security ;
+    skos:exactMatch brick:Intrusion_Detection_Equipment ;
+    skos:notation "security/intrusion" ;
+    skos:prefLabel "Alarm system"@en , "Alarmanlage"@de , "Système d'alarme"@fr .
+
+dhci:Category-security--intercom a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-security ;
+    skos:exactMatch brick:Video_Intercom ;
+    skos:notation "security/intercom" ;
+    skos:prefLabel "Intercom, doorbell"@en , "Sprechanlage, Klingel"@de , "Interphone, sonnette"@fr .
+
+dhci:Category-sensors a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:topConceptOf dhci:Categories ;
+    skos:notation "sensors" ;
+    skos:prefLabel "Sensors"@en , "Sensoren"@de , "Capteurs"@fr .
+
+dhci:Category-sensors--motion a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-sensors ;
+    skos:exactMatch brick:Motion_Sensor ;
+    skos:notation "sensors/motion" ;
+    skos:prefLabel "Motion sensor"@en , "Bewegungsmelder"@de , "Détecteur de mouvement"@fr .
+
+dhci:Category-sensors--contact a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-sensors ;
+    skos:exactMatch brick:Contact_Sensor ;
+    skos:notation "sensors/contact" ;
+    skos:prefLabel "Door and window contact"@en , "Tür- und Fensterkontakt"@de , "Contact de porte et fenêtre"@fr .
+
+dhci:Category-sensors--leak a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-sensors ;
+    skos:exactMatch brick:Leak_Detector_Equipment ;
+    skos:notation "sensors/leak" ;
+    skos:prefLabel "Water leak sensor"@en , "Wassermelder"@de , "Détecteur de fuite"@fr .
+
+dhci:Category-appliances a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:topConceptOf dhci:Categories ;
+    skos:notation "appliances" ;
+    skos:prefLabel "Appliances"@en , "Haushaltsgeräte"@de , "Électroménager"@fr .
+
+dhci:Category-appliances--kitchen a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-appliances ;
+    skos:notation "appliances/kitchen" ;
+    skos:prefLabel "Kitchen"@en , "Küche"@de , "Cuisine"@fr .
+
+dhci:Category-appliances--laundry a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-appliances ;
+    skos:notation "appliances/laundry" ;
+    skos:prefLabel "Laundry"@en , "Wäsche"@de , "Linge"@fr .
+
+dhci:Category-appliances--cleaning a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-appliances ;
+    skos:notation "appliances/cleaning" ;
+    skos:prefLabel "Cleaning"@en , "Reinigung"@de , "Nettoyage"@fr .
+
+dhci:Category-cables a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:topConceptOf dhci:Categories ;
+    skos:notation "cables" ;
+    skos:prefLabel "Cables"@en , "Kabel"@de , "Câbles"@fr .
+
+dhci:Category-cables--power a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-cables ;
+    skos:notation "cables/power" ;
+    skos:prefLabel "Power cable"@en , "Stromkabel"@de , "Câble d'alimentation"@fr .
+
+dhci:Category-cables--network a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-cables ;
+    skos:notation "cables/network" ;
+    skos:prefLabel "Network cable"@en , "Netzwerkkabel"@de , "Câble réseau"@fr .
+
+dhci:Category-cables--video a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-cables ;
+    skos:notation "cables/video" ;
+    skos:prefLabel "Video cable"@en , "Videokabel"@de , "Câble vidéo"@fr .
+
+dhci:Category-cables--usb a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:broader dhci:Category-cables ;
+    skos:notation "cables/usb" ;
+    skos:prefLabel "USB cable"@en , "USB-Kabel"@de , "Câble USB"@fr .
+
+dhci:Category-furniture a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:topConceptOf dhci:Categories ;
+    skos:exactMatch brick:Furniture ;
+    skos:notation "furniture" ;
+    skos:prefLabel "Furniture"@en , "Möbel"@de , "Mobilier"@fr .
+
+dhci:Category-other a skos:Concept ; skos:inScheme dhci:Categories ;
+    skos:topConceptOf dhci:Categories ;
+    skos:notation "other" ;
+    skos:prefLabel "Other"@en , "Sonstiges"@de , "Autre"@fr .

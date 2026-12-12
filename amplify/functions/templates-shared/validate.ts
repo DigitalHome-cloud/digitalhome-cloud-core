@@ -13,7 +13,12 @@ import type { Verdict } from "../graph-store/store";
 
 const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 const TEMPLATE = `${DHT}BoardTemplate`;
-const PART_TYPES = new Set([`${DHC}RCD`, `${DHC}Circuit`]);
+const BRICK_HAS_PART = "https://brickschema.org/schema/Brick#hasPart";
+/** What a template's parts may be: RCDs and circuits, more boards (ADR 0027) and a meter cabinet's fields. */
+const PART_TYPES = new Set([`${DHC}RCD`, `${DHC}Circuit`, `${DHC}DistributionBoard`, `${DHC}MeterCabinet`,
+  `${DHC}MeterField`, `${DHC}ApzField`, `${DHC}UpperConnectionArea`, `${DHC}DistributionField`]);
+/** How a template lists its parts: directly, or a board its fields. */
+const LISTS = new Set([`${DHT}hasRCD`, `${DHT}hasCircuit`, `${DHT}hasBoard`, BRICK_HAS_PART]);
 
 export interface Edition { id: string; iri: string; norm: string; label: string; supersedes: string | null; latest: boolean }
 
@@ -46,14 +51,29 @@ export function editions(): Edition[] {
 
 export const editionOf = (id: string): Edition | undefined => editions().find((e) => e.id === id);
 
-/** The edition's own shapes plus every file down dhc:supersedes. */
+/**
+ * The editions whose shapes an edition runs: itself, every edition down
+ * dhc:supersedes, and every edition it dhc:buildsOn (DIN 18015 on DIN VDE
+ * 0100 and VDE-AR-N 4100), each with its own chain. Each once.
+ */
+export function chainOf(iri: string): string[] {
+  const out: string[] = [];
+  const visit = (e: string | undefined) => {
+    if (!e || out.includes(e)) return;
+    out.push(e);
+    visit(one(e, `${DHC}supersedes`)?.value);
+    for (const q of tboxQuads()) if (q.subject.value === e && q.predicate.value === `${DHC}buildsOn`) visit(q.object.value);
+  };
+  visit(iri);
+  return out;
+}
+
+/** The shapes of every edition in the edition's chain. */
 export function effectiveShapes(edition: Edition): ReturnType<typeof rdf.dataset> {
   const cached = shapesCache.get(edition.id);
   if (cached) return cached;
   const d = rdf.dataset();
-  const seen = new Set<string>();
-  for (let e: string | undefined = edition.iri; e && !seen.has(e); e = one(e, `${DHC}supersedes`)?.value) {
-    seen.add(e);
+  for (const e of chainOf(edition.iri)) {
     const file = one(e, `${DHC}shapesFile`)?.value;
     if (!file) continue;
     const ttl = NORM_SHAPES[file];
@@ -116,8 +136,13 @@ export async function validateTemplates(ttl: string, edition: string): Promise<V
   const prefix = editionPrefix(edition);
   const problems: string[] = [];
   const templates = new Set(quads.filter((q) => q.predicate.value === RDF_TYPE && q.object.value === TEMPLATE).map((q) => q.subject.value));
-  const linked = new Set(quads.filter((q) => q.predicate.value === `${DHT}hasRCD` || q.predicate.value === `${DHT}hasCircuit`)
-    .map((q) => `${q.subject.value} ${q.object.value}`));
+  // A part is listed when it can be reached from its template: dht:hasRCD,
+  // dht:hasCircuit, dht:hasBoard, and a board's brick:hasPart for its fields.
+  const listed = new Set<string>();
+  const next = new Map<string, string[]>();
+  for (const q of quads) if (LISTS.has(q.predicate.value)) (next.get(q.subject.value) ?? next.set(q.subject.value, []).get(q.subject.value)!).push(q.object.value);
+  const reach = (from: string) => { for (const to of next.get(from) ?? []) if (!listed.has(to)) { listed.add(to); reach(to); } };
+  templates.forEach(reach);
 
   for (const q of quads) {
     const s = q.subject;
@@ -135,8 +160,7 @@ export async function validateTemplates(ttl: string, edition: string): Promise<V
   }
   const parts = new Set(quads.map((q) => q.subject.value).filter((s) => ownerOf(s, prefix)?.part));
   for (const p of parts) {
-    const t = ownerOf(p, prefix)!.template;
-    if (!linked.has(`${t} ${p}`)) problems.push(`${p}: not listed by its template (dht:hasRCD / dht:hasCircuit)`);
+    if (!listed.has(p)) problems.push(`${p}: not listed by its template (dht:hasRCD / dht:hasCircuit / dht:hasBoard, a board's brick:hasPart)`);
   }
   for (const t of templates) {
     const forEd = quads.filter((q) => q.subject.value === t && q.predicate.value === `${DHT}forEdition`).map((q) => q.object.value);
@@ -167,4 +191,41 @@ export async function validateTemplates(ttl: string, edition: string): Promise<V
     }))] as string[], quads.length);
   }
   return { ok: true, problems: [], triples: quads.length, counts: { templates: templates.size } };
+}
+
+/**
+ * A configuration graph against an edition's norm shapes (its whole chain),
+ * for the boards page and the MCP (darkfactory ADR 0027): one line per
+ * result, naming the node and the rule. Empty when it conforms or when the
+ * edition has no shapes.
+ */
+export async function normFindings(ttl: string, edition: string): Promise<Array<{ item: string; shape: string; message: string }>> {
+  const ed = editionOf(edition);
+  if (!ed) return [];
+  const quads = new N3.Parser().parse(ttl);
+  const shapes = effectiveShapes(ed);
+  const report = await shacl(shapes, quads);
+  if (report.conforms) return [];
+  // a property shape is a blank node: name the node shape that holds it
+  const SH = "http://www.w3.org/ns/shacl#";
+  const nameOf = (t: any): string => {
+    if (!t) return "";
+    if (t.termType === "NamedNode") return t.value.replace(/^.*[#/]/, "");
+    for (const q of shapes.match(null, rdf.namedNode(SH + "property"), t)) return nameOf(q.subject);
+    for (const q of shapes.match(null, null, t)) if (q.subject.termType === "NamedNode" || q.subject.termType === "BlankNode") return nameOf(q.subject);
+    return "";
+  };
+  const english = (r: any) => (r.message || []).find((m: any) => m.language === "en")?.value ?? r.message?.[0]?.value;
+  const seen = new Set<string>();
+  const out: Array<{ item: string; shape: string; message: string }> = [];
+  for (const r of report.results as any[]) {
+    const item = String(r.focusNode?.value ?? "");
+    const shape = nameOf(r.sourceShape);
+    const message = english(r) ?? (shape ? `breaks ${shape}` : "breaks a rule");
+    const key = `${item} ${shape} ${message}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ item: item.slice(Math.max(item.lastIndexOf("/"), item.lastIndexOf("#")) + 1), shape, message });
+  }
+  return out;
 }

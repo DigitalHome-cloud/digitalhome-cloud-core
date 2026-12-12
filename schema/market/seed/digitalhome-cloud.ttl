@@ -1,0 +1,24 @@
+# The platform seller's own catalogue (darkfactory ADR 0028): DHC's template
+# packs. Seeded unverified; DHC verifies the templates before it sells them.
+@prefix dhp: <https://digitalhome.cloud/pro#> .
+@prefix dhe: <https://digitalhome.cloud/practice#> .
+@prefix dhc: <https://digitalhome.cloud/ontology#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix m: <https://digitalhome.cloud/id/market/digitalhome-cloud/> .
+@prefix t: <https://digitalhome.cloud/id/templates/> .
+
+m:pack-fr-electric-heating a dhp:Article , dhe:TemplatePack ;
+    dhp:partner "digitalhome-cloud" ; dhp:reference "pack-fr-electric-heating" ; dhp:brand "DigitalHome.Cloud" ;
+    rdfs:label "DHC pack France: electric heating T1–T6"@en , "DHC-Paket Frankreich: Elektroheizung T1–T6"@de , "Pack DHC France : chauffage électrique T1–T6"@fr ;
+    dhe:packTemplate <https://digitalhome.cloud/id/templates/nfc15100-2024/t1-electric-heating> , <https://digitalhome.cloud/id/templates/nfc15100-2024/t2-electric-heating> ,
+        <https://digitalhome.cloud/id/templates/nfc15100-2024/t3-electric-heating> , <https://digitalhome.cloud/id/templates/nfc15100-2024/t4-electric-heating> ,
+        <https://digitalhome.cloud/id/templates/nfc15100-2024/t5-electric-heating> , <https://digitalhome.cloud/id/templates/nfc15100-2024/t6-electric-heating> ;
+    dhe:packCountry dhc:Country_FR ; dhe:preferredSeller "hager" ; dhe:practiceVersion "2026.1" ;
+    dhp:status "unverified" .
+
+m:pack-de-aw2 a dhp:Article , dhe:TemplatePack ;
+    dhp:partner "digitalhome-cloud" ; dhp:reference "pack-de-aw2" ; dhp:brand "DigitalHome.Cloud" ;
+    rdfs:label "DHC pack Germany: equipment level AW2"@en , "DHC-Paket Deutschland: Ausstattungswert 2"@de , "Pack DHC Allemagne : niveau d'équipement AW2"@fr ;
+    dhe:packTemplate <https://digitalhome.cloud/id/templates/din18015-2020/flat-aw2> , <https://digitalhome.cloud/id/templates/din18015-2020/house-aw2> ;
+    dhe:packCountry dhc:Country_DE ; dhe:preferredSeller "hager" ; dhe:practiceVersion "2026.1" ;
+    dhp:status "unverified" .

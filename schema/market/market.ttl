@@ -65,3 +65,34 @@ dhp:image a owl:DatatypeProperty ; rdfs:domain dhp:Article ; rdfs:range xsd:stri
 dhp:datasheet a owl:DatatypeProperty ; rdfs:domain dhp:Article ; rdfs:range xsd:string ;
     rdfs:label "datasheet"@en , "Datenblatt"@de , "fiche technique"@fr ;
     rdfs:comment "<sha256>.<ext> of a file under public/market/<seller>/sha256/."@en .
+
+# ── Electrical catalogue (darkfactory ADR 0026) ──────────────────────────────
+#
+# An electrical article is ALSO typed with a vendor family class from
+# schema/vendors/<seller>.ttl (e.g. schneider:Resi9XP_MiniatureCircuitBreaker,
+# a subclass of dhc:MiniatureCircuitBreaker) and carries the vendor-agnostic
+# values of the T-Box below, so that a board's devices can be matched to any
+# seller's articles. dhp:usableIn stays for older graphs; dhc:availableIn is
+# its successor for electrical articles (a dhc:Country, narrowing the range's).
+# The closed shapes for these are GENERATED: scripts/catalogue-shapes.mjs.
+
+dhp:articleProperty a owl:AnnotationProperty ;
+    rdfs:label "article property"@en , "Artikeleigenschaft"@de , "propriété d'article"@fr ;
+    rdfs:comment "A T-Box property a dhp:Article may carry. catalogue-shapes.mjs writes a closed shape for each."@en .
+
+dhp:Article dhp:articleProperty
+    dhc:availableIn , dhc:certificationMark , dhc:inRange , dhc:mountsOn ,
+    dhc:moduleWidth , dhc:poles , dhc:ratedCurrent , dhc:tripCurve , dhc:breakingCapacityKA ,
+    dhc:sensitivityMA , dhc:rcdType , dhc:rows , dhc:modulesPerRow .
+
+dhp:status a owl:DatatypeProperty ; rdfs:domain dhp:Article ; rdfs:range xsd:string ;
+    rdfs:label "status"@en , "Status"@de , "statut"@fr ;
+    rdfs:comment "Absent for an article the seller stands behind. \"unverified\": seeded from public catalogue knowledge, not yet checked against the vendor's data. \"proposed\": compiled by an assistant and waiting for a seller's editor to accept it; a bill of materials never uses a proposal."@en .
+
+# ── Template packs (darkfactory ADR 0028) ───────────────────────────────────
+#
+# The platform seller (digitalhome-cloud) sells DHC's verified board templates
+# of a country as an article typed dhe:TemplatePack (schema/practice/
+# practice.ttl), with dhe:packTemplate, dhe:packCountry, dhe:preferredSeller
+# and dhe:practiceVersion. Who may build from a pack's templates is a Cognito
+# group (board-shared/packs.ts); prices stay off the graph.

@@ -51,6 +51,13 @@ dhc:appMode a owl:AnnotationProperty ;
     sh:defaultValue "private" ;
     sh:in ( "private" "residential-pro" "tertiary" "industrial" ) .
 
+dhc:offeredInSpaces a owl:AnnotationProperty ;
+    rdfs:label "Im Raumdesigner angeboten"@de,
+        "Offered in the spaces designer"@en,
+        "Proposé dans le concepteur d'espaces"@fr ;
+    rdfs:comment "Boolean flag: true if the Portal's spaces designer and the MCP's spatial tools offer this class (darkfactory ADR 0025). Where it may go follows from its superclass: rec:Building and rec:OutdoorSpace under the home, rec:Level under a building, rec:Room under a level."@en ;
+    rdfs:range xsd:boolean .
+
 dhc:isInstantiated a owl:AnnotationProperty ;
     rdfs:label "Wird instanziiert"@de,
         "Is instantiated"@en,
@@ -282,11 +289,73 @@ brick:Space rdfs:label "Raum"@de,
         "Espace"@fr ;
     dhc:designView "spatial" .
 
+dhc:AnimalRun rdfs:label "Auslauf"@de,
+        "Enclos"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:AnimalShelter rdfs:label "Tierstall"@de,
+        "Abri pour animaux"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "rec:Building" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
 dhc:Barbecue rdfs:label "Grill"@de,
         "Barbecue"@fr ;
-    rdfs:comment "q"@fr ;
     dhc:blocklyDisposition "variable" ;
     dhc:designView "spatial" .
+
+dhc:Barn rdfs:label "Scheune"@de,
+        "Grange"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "rec:Building" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Carport rdfs:label "Carport"@de,
+        "Carport"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "rec:Building" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:CompostArea rdfs:label "Kompostplatz"@de,
+        "Aire de compostage"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Courtyard rdfs:label "Hof"@de,
+        "Cour"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:DetachedGarage rdfs:label "Garage (freistehend)"@de,
+        "Garage indépendant"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "rec:Building" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
 
 dhc:DetachedHouse rdfs:label "Freistehendes Haus"@de,
         "Maison isolée"@fr ;
@@ -294,7 +363,8 @@ dhc:DetachedHouse rdfs:label "Freistehendes Haus"@de,
     dhc:blocklyBlockTemplate "rec:Building" ;
     dhc:blocklyDisposition "block" ;
     dhc:designView "spatial" ;
-    dhc:isInstantiated true .
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
 
 dhc:DigitalHome rdfs:label "Digitales Zuhause"@de,
         "Maison numérique"@fr ;
@@ -302,7 +372,26 @@ dhc:DigitalHome rdfs:label "Digitales Zuhause"@de,
     dhc:blocklyBlockTemplate "dhc:DigitalHome" ;
     dhc:blocklyDisposition "block" ;
     dhc:designView "spatial" ;
-    dhc:isInstantiated "1" .
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Driveway rdfs:label "Zufahrt"@de,
+        "Allée d'accès"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:FoodForest rdfs:label "Waldgarten"@de,
+        "Forêt comestible"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
 
 dhc:Garden rdfs:label "Garten"@de,
         "Jardin"@fr ;
@@ -310,20 +399,128 @@ dhc:Garden rdfs:label "Garten"@de,
     dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
     dhc:blocklyDisposition "block" ;
     dhc:designView "spatial" ;
-    dhc:isInstantiated true .
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:GardenBed rdfs:label "Beet"@de,
+        "Planche de culture"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:GardenPath rdfs:label "Gartenweg"@de,
+        "Allée de jardin"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:GardenShed rdfs:label "Gartenhaus"@de,
+        "Abri de jardin"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "rec:Building" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
 
 dhc:GrandTownhouse rdfs:label "Stadtpalais"@de,
         "Grande maison de ville"@fr ;
     dhc:blocklyBlockTemplate "rec:Building" ;
     dhc:blocklyDisposition "block" ;
     dhc:designView "spatial" ;
-    dhc:isInstantiated true .
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Greenhouse rdfs:label "Gewächshaus"@de,
+        "Serre"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "rec:Building" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:HerbSpiral rdfs:label "Kräuterspirale"@de,
+        "Spirale aromatique"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Kitchen rdfs:label "Küche"@de,
+        "Kitchen"@en,
+        "Cuisine"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+dhc:KitchenGarden rdfs:label "Gemüsegarten"@de,
+        "Potager"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Lawn rdfs:label "Rasen"@de,
+        "Pelouse"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Meadow rdfs:label "Wiese"@de,
+        "Prairie"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Orchard rdfs:label "Obstgarten"@de,
+        "Verger"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Outbuilding rdfs:label "Nebengebäude"@de,
+        "Dépendance"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "rec:Building" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
 
 dhc:OutdoorArea rdfs:label "Außenbereich"@de,
         "Espace extérieur"@fr ;
     dhc:appMode "private" ;
     dhc:designView "spatial" ;
-    dhc:isInstantiated false .
+    dhc:isInstantiated false ;
+    dhc:offeredInSpaces true .
+
+dhc:ParkingArea rdfs:label "Stellplatz"@de,
+        "Aire de stationnement"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
 
 dhc:Patio rdfs:label "Innenhof"@de,
         "Patio"@fr ;
@@ -331,21 +528,118 @@ dhc:Patio rdfs:label "Innenhof"@de,
     dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
     dhc:blocklyDisposition "block" ;
     dhc:designView "spatial" ;
-    dhc:isInstantiated true .
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:PermacultureGarden rdfs:label "Permakulturgarten"@de,
+        "Jardin en permaculture"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:PlayArea rdfs:label "Spielbereich"@de,
+        "Aire de jeux"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Pond rdfs:label "Teich"@de,
+        "Mare"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:PoolArea rdfs:label "Poolbereich"@de,
+        "Espace piscine"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:PoolHouse rdfs:label "Poolhaus"@de,
+        "Pool house"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "rec:Building" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:RaisedBed rdfs:label "Hochbeet"@de,
+        "Bac surélevé"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
 
 dhc:RowHouse rdfs:label "Reihenhaus"@de,
         "Maison de rangée"@fr ;
     dhc:blocklyBlockTemplate "rec:Building" ;
     dhc:blocklyDisposition "block" ;
     dhc:designView "spatial" ;
-    dhc:isInstantiated true .
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
 
 dhc:SemiDetachedHouse rdfs:label "Doppelhaushälfte"@de,
         "Maison jumelée"@fr ;
     dhc:blocklyBlockTemplate "rec:Building" ;
     dhc:blocklyDisposition "block" ;
     dhc:designView "spatial" ;
-    dhc:isInstantiated true .
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Swale rdfs:label "Versickerungsmulde"@de,
+        "Baissière"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:SwimmingPool rdfs:label "Schwimmbecken"@de,
+        "Piscine"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:WaterBody rdfs:label "Gewässer"@de,
+        "Plan d'eau"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:Woodland rdfs:label "Gehölz"@de,
+        "Bois"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyBlockTemplate "dhc:OutdoorArea" ;
+    dhc:blocklyDisposition "block" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
+
+dhc:elevationM rdfs:label "Höhe (m)"@de,
+        "Altitude (m)"@fr ;
+    dhc:designView "spatial" .
 
 dhc:fenced rdfs:label "Eingezäunt"@de,
         "Clôturé"@fr ;
@@ -353,6 +647,10 @@ dhc:fenced rdfs:label "Eingezäunt"@de,
     dhc:blocklyFieldType "checkbox" ;
     dhc:designView "spatial" ;
     dhc:isInstantiated true .
+
+dhc:floorAreaM2 rdfs:label "Wohnfläche (m²)"@de,
+        "Surface (m²)"@fr ;
+    dhc:designView "spatial" .
 
 dhc:geocodeVerified rdfs:label "Geokodierung geprüft"@de,
         "géocodage vérifié"@fr ;
@@ -363,6 +661,31 @@ dhc:geocodeVerified rdfs:label "Geokodierung geprüft"@de,
 dhc:hasVehicle rdfs:label "hat Fahrzeug"@de,
         "possède un véhicule"@fr ;
     dhc:appMode "private" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true .
+
+dhc:heated rdfs:label "Beheizt"@de,
+        "Chauffée"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyFieldType "checkbox" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true .
+
+dhc:irrigated rdfs:label "Bewässert"@de,
+        "Irrigué"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyFieldType "checkbox" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true .
+
+dhc:levelNumber rdfs:label "Geschossnummer"@de,
+        "Numéro de niveau"@fr ;
+    dhc:designView "spatial" .
+
+dhc:permacultureZone rdfs:label "Permakultur-Zone (0–5)"@de,
+        "Zone de permaculture (0–5)"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyFieldType "number" ;
     dhc:designView "spatial" ;
     dhc:isInstantiated true .
 
@@ -378,10 +701,36 @@ dhc:placeIdProvider rdfs:label "Orts-ID-Anbieter"@de,
     dhc:designView "spatial" ;
     dhc:isInstantiated true .
 
+dhc:planGeometry rdfs:label "Grundrissgeometrie"@de,
+        "Géométrie du plan"@fr ;
+    dhc:designView "spatial" .
+
+dhc:planOpening rdfs:label "Öffnung im Grundriss"@de,
+        "Ouverture sur le plan"@fr ;
+    dhc:designView "spatial" .
+
+dhc:planPosition rdfs:label "Position im Grundriss"@de,
+        "Position sur le plan"@fr ;
+    dhc:designView "spatial" .
+
+dhc:sunExposure rdfs:label "Besonnung"@de,
+        "Ensoleillement"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyFieldType "dropdown" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true .
+
 dhc:surfaceType rdfs:label "Bodenbelag"@de,
         "Type de surface"@fr ;
     dhc:appMode "private" ;
     dhc:blocklyFieldType "dropdown" ;
+    dhc:designView "spatial" ;
+    dhc:isInstantiated true .
+
+dhc:waterVolumeM3 rdfs:label "Wasservolumen (m³)"@de,
+        "Volume d'eau (m³)"@fr ;
+    dhc:appMode "private" ;
+    dhc:blocklyFieldType "number" ;
     dhc:designView "spatial" ;
     dhc:isInstantiated true .
 
@@ -397,9 +746,22 @@ rec:Architecture rdfs:label "Architektur"@de,
     dhc:designView "spatial" ;
     dhc:isInstantiated false .
 
+rec:BasementLevel rdfs:label "Untergeschoss"@de,
+        "Basement"@en,
+        "Sous-sol"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
 rec:Bathroom rdfs:label "Badezimmer"@de,
         "Salle de bain"@fr ;
-    dhc:designView "spatial" .
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:BicycleGarage rdfs:label "Fahrradraum"@de,
+        "Bicycle storage"@en,
+        "Local vélos"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
 
 rec:Building rdfs:label "Gebäude"@de,
         "Bâtiment"@fr ;
@@ -412,6 +774,42 @@ rec:BuildingElement rdfs:label "Gebäudeelement"@de,
     dhc:designView "spatial" ;
     dhc:isInstantiated false .
 
+rec:Cinema rdfs:label "Heimkino"@de,
+        "Home cinema"@en,
+        "Home cinéma"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:DressingRoom rdfs:label "Ankleidezimmer"@de,
+        "Dressing room"@en,
+        "Dressing"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Entrance rdfs:label "Eingang"@de,
+        "Entrance"@en,
+        "Entrée"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:ExerciseRoom rdfs:label "Fitnessraum"@de,
+        "Exercise room"@en,
+        "Salle de sport"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Garage rdfs:label "Garage"@de,
+        "Garage"@en,
+        "Garage"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Hallway rdfs:label "Flur"@de,
+        "Hallway"@en,
+        "Couloir"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
 rec:Hospital rdfs:label "Krankenhaus"@de,
         "Hôpital"@fr ;
     dhc:blocklyBlockTemplate "rec:Building" ;
@@ -419,11 +817,47 @@ rec:Hospital rdfs:label "Krankenhaus"@de,
     dhc:designView "spatial" ;
     dhc:isInstantiated true .
 
+rec:LaundryRoom rdfs:label "Waschküche"@de,
+        "Laundry room"@en,
+        "Buanderie"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Library rdfs:label "Bibliothek"@de,
+        "Library"@en,
+        "Bibliothèque"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:LivingRoom rdfs:label "Wohnzimmer"@de,
+        "Living room"@en,
+        "Séjour"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
 rec:MeditationRoom rdfs:label "Meditationsraum"@de,
         "Salle de méditation"@fr ;
     dhc:blocklyBlockTemplate "dhc_blockly_room_template" ;
     dhc:blocklyDisposition "block" ;
     dhc:designView "spatial" .
+
+rec:Office rdfs:label "Arbeitszimmer"@de,
+        "Office"@en,
+        "Bureau"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:RoofLevel rdfs:label "Dachgeschoss"@de,
+        "Attic"@en,
+        "Combles"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Sauna rdfs:label "Sauna"@de,
+        "Sauna"@en,
+        "Sauna"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
 
 rec:School rdfs:label "Schule"@de,
         "École"@fr ;
@@ -432,6 +866,12 @@ rec:School rdfs:label "Schule"@de,
     dhc:blocklyDisposition "block" ;
     dhc:designView "spatial" ;
     dhc:isInstantiated true .
+
+rec:ShowerRoom rdfs:label "Duschbad"@de,
+        "Shower room"@en,
+        "Salle d'eau"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
 
 rec:Site rdfs:label "Standort"@de,
         "Site"@fr ;
@@ -442,14 +882,37 @@ rec:Space rdfs:label "Raum"@de,
     dhc:designView "spatial" ;
     dhc:isInstantiated false .
 
+rec:Stairwell rdfs:label "Treppenhaus"@de,
+        "Stairwell"@en,
+        "Cage d'escalier"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:Storage rdfs:label "Abstellraum"@de,
+        "Storage"@en,
+        "Rangement"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
 rec:SubBuilding rdfs:label "Nebengebäude"@de,
         "Outbuilding"@en,
         "Dépendance"@fr ;
     rdfs:comment "dsfkdskjfkjdsf"@fr ;
-    dhc:blocklyBlockTemplate "test" ;
     dhc:blocklyDisposition "block" ;
     dhc:defaultValue "0" ;
     dhc:designView "spatial" .
+
+rec:Toilet rdfs:label "WC"@de,
+        "Toilet"@en,
+        "WC"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
+
+rec:UtilitiesRoom rdfs:label "Hauswirtschaftsraum"@de,
+        "Utility room"@en,
+        "Local technique"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
 
 rec:Wing rdfs:label "Flügel"@de,
         "Aile"@fr ;
@@ -458,6 +921,12 @@ rec:Wing rdfs:label "Flügel"@de,
     dhc:blocklyDisposition "block" ;
     dhc:designView "spatial" ;
     dhc:isInstantiated true .
+
+rec:Workshop rdfs:label "Werkstatt"@de,
+        "Workshop"@en,
+        "Atelier"@fr ;
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
 
 rec:Zone rdfs:label "Zone"@de,
         "Zone"@fr ;
@@ -487,7 +956,8 @@ dhc:Door rdfs:label "Tür"@de,
 rec:Bedroom rdfs:label "Schlafzimmer"@de,
         "Chambre"@fr ;
     dhc:blocklyDisposition "block" ;
-    dhc:designView "building" .
+    dhc:designView "building" ;
+    dhc:offeredInSpaces true .
 
 rec:Level rdfs:label "Stockwerk"@de,
         "Étage"@fr ;
@@ -497,7 +967,8 @@ rec:Level rdfs:label "Stockwerk"@de,
     dhc:blocklyDisposition "block" ;
     dhc:defaultValue "0" ;
     dhc:designView "building" ;
-    dhc:isInstantiated true .
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
 
 rec:Room rdfs:label "Raum"@de,
         "Pièce"@fr ;
@@ -506,7 +977,8 @@ rec:Room rdfs:label "Raum"@de,
     dhc:blocklyCategory "spatial" ;
     dhc:blocklyDisposition "block" ;
     dhc:designView "building" ;
-    dhc:isInstantiated true .
+    dhc:isInstantiated true ;
+    dhc:offeredInSpaces true .
 
 
 # ════════════════════════════════════════════════════════════
@@ -614,8 +1086,16 @@ brick:Photovoltaic_Inverter rdfs:label "Photovoltaik-Wechselrichter"@de,
         "Onduleur photovoltaïque"@fr ;
     dhc:designView "electrical" .
 
+dhc:ApzField rdfs:label "APZ-Feld"@de,
+        "Champ APZ"@fr ;
+    dhc:designView "electrical" .
+
 dhc:BusBar rdfs:label "Sammelschiene"@de,
         "Barre de distribution"@fr ;
+    dhc:designView "electrical" .
+
+dhc:CertificationMark rdfs:label "Prüfzeichen"@de,
+        "Marque de certification"@fr ;
     dhc:designView "electrical" .
 
 dhc:Circuit rdfs:label "Stromkreis"@de,
@@ -657,12 +1137,36 @@ dhc:CircuitType_Socket rdfs:label "Steckdose"@de,
         "Prise de courant"@fr ;
     dhc:designView "electrical" .
 
+dhc:CircuitType_SubBoardFeed rdfs:label "Zuleitung Unterverteilung"@de,
+        "Alimentation de tableau divisionnaire"@fr ;
+    dhc:designView "electrical" .
+
 dhc:CircuitType_WaterHeater rdfs:label "Warmwasserbereiter"@de,
         "Chauffe-eau"@fr ;
     dhc:designView "electrical" .
 
+dhc:CombBusbar rdfs:label "Phasenschiene"@de,
+        "Peigne de raccordement"@fr ;
+    dhc:designView "electrical" .
+
 dhc:Contactor rdfs:label "Schütz"@de,
         "Contacteur"@fr ;
+    dhc:designView "electrical" .
+
+dhc:Country rdfs:label "Land"@de,
+        "Pays"@fr ;
+    dhc:designView "electrical" .
+
+dhc:Country_BE rdfs:label "Belgien"@de,
+        "Belgique"@fr ;
+    dhc:designView "electrical" .
+
+dhc:Country_DE rdfs:label "Deutschland"@de,
+        "Allemagne"@fr ;
+    dhc:designView "electrical" .
+
+dhc:Country_FR rdfs:label "Frankreich"@de,
+        "France"@fr ;
     dhc:designView "electrical" .
 
 dhc:Distribution rdfs:label "Verteilung"@de,
@@ -673,13 +1177,22 @@ dhc:DistributionBoard rdfs:label "Verteilerkasten"@de,
         "Tableau électrique"@fr ;
     dhc:designView "electrical" .
 
+dhc:DistributionField rdfs:label "Verteilerfeld"@de,
+        "Champ de distribution"@fr ;
+    dhc:designView "electrical" .
+
 dhc:ElectricalTechnicalSpace rdfs:label "Elektro-Technikraum"@de,
         "Espace technique électrique"@fr ;
-    dhc:designView "electrical" .
+    dhc:designView "electrical" ;
+    dhc:offeredInSpaces true .
 
 dhc:EmergencyDisconnect rdfs:label "Notabschaltung"@de,
         "Appareil Général de Commande et de Protection (AGCP)"@fr,
         "Coupure d'urgence"@fr ;
+    dhc:designView "electrical" .
+
+dhc:Enclosure rdfs:label "Verteilergehäuse"@de,
+        "Coffret"@fr ;
     dhc:designView "electrical" .
 
 dhc:EnergyDelivery rdfs:label "Energieeinspeisung"@de,
@@ -690,8 +1203,72 @@ dhc:EnergyMeter rdfs:label "Stromzähler"@de,
         "Compteur d'énergie"@fr ;
     dhc:designView "electrical" .
 
+dhc:EquipmentLevel rdfs:label "Ausstattungswert"@de,
+        "Niveau d'équipement"@fr ;
+    dhc:designView "electrical" .
+
+dhc:EquipmentLevel_1 rdfs:label "Ausstattungswert 1 (Mindestausstattung)"@de,
+        "Niveau 1 (minimum)"@fr ;
+    dhc:designView "electrical" .
+
+dhc:EquipmentLevel_1plus rdfs:label "Ausstattungswert 1 plus"@de,
+        "Niveau 1 plus"@fr ;
+    dhc:designView "electrical" .
+
+dhc:EquipmentLevel_2 rdfs:label "Ausstattungswert 2 (Standard)"@de,
+        "Niveau 2 (standard)"@fr ;
+    dhc:designView "electrical" .
+
+dhc:EquipmentLevel_3 rdfs:label "Ausstattungswert 3 (Komfort)"@de,
+        "Niveau 3 (confort)"@fr ;
+    dhc:designView "electrical" .
+
 dhc:EquipotentialBonding rdfs:label "Potentialausgleich"@de,
         "Liaison équipotentielle"@fr ;
+    dhc:designView "electrical" .
+
+dhc:Feeder rdfs:label "Einspeiseklemme"@de,
+        "Borne d'arrivée"@fr ;
+    dhc:designView "electrical" .
+
+dhc:IsolatorSwitch rdfs:label "Lasttrennschalter"@de,
+        "Interrupteur-sectionneur"@fr ;
+    dhc:designView "electrical" .
+
+dhc:Mark_CEBEC rdfs:label "CEBEC"@de,
+        "CEBEC"@fr ;
+    dhc:designView "electrical" .
+
+dhc:Mark_NF rdfs:label "NF"@de,
+        "NF"@fr ;
+    dhc:designView "electrical" .
+
+dhc:Mark_VDE rdfs:label "VDE"@de,
+        "VDE"@fr ;
+    dhc:designView "electrical" .
+
+dhc:MeterCabinet rdfs:label "Zählerschrank"@de,
+        "Armoire de comptage"@fr ;
+    dhc:designView "electrical" .
+
+dhc:MeterCabinetField rdfs:label "Zählerschrankfeld"@de,
+        "Champ d'armoire de comptage"@fr ;
+    dhc:designView "electrical" .
+
+dhc:MeterField rdfs:label "Zählerfeld"@de,
+        "Champ compteur"@fr ;
+    dhc:designView "electrical" .
+
+dhc:MiniatureCircuitBreaker rdfs:label "Leitungsschutzschalter (LS)"@de,
+        "Disjoncteur divisionnaire"@fr ;
+    dhc:designView "electrical" .
+
+dhc:MountingSystem rdfs:label "Montagesystem"@de,
+        "Système de montage"@fr ;
+    dhc:designView "electrical" .
+
+dhc:ProductRange rdfs:label "Produktserie"@de,
+        "Gamme de produits"@fr ;
     dhc:designView "electrical" .
 
 dhc:ProtectionDevice rdfs:label "Schutzeinrichtung"@de,
@@ -714,8 +1291,28 @@ dhc:SurgeProtector rdfs:label "Überspannungsschutz"@de,
         "Parafoudre"@fr ;
     dhc:designView "electrical" .
 
+dhc:TerminalBlock rdfs:label "Reihenklemme"@de,
+        "Bornier"@fr ;
+    dhc:designView "electrical" .
+
+dhc:UpperConnectionArea rdfs:label "Oberer Anschlussraum"@de,
+        "Espace de raccordement supérieur"@fr ;
+    dhc:designView "electrical" .
+
 dhc:WiringSegment rdfs:label "Leitungsabschnitt"@de,
         "Segment de câblage"@fr ;
+    dhc:designView "electrical" .
+
+dhc:availableIn rdfs:label "erhältlich in"@de,
+        "disponible en"@fr ;
+    dhc:designView "electrical" .
+
+dhc:breakingCapacityKA rdfs:label "Schaltvermögen (kA)"@de,
+        "pouvoir de coupure (kA)"@fr ;
+    dhc:designView "electrical" .
+
+dhc:certificationMark rdfs:label "Prüfzeichen"@de,
+        "marque de certification"@fr ;
     dhc:designView "electrical" .
 
 dhc:circuitTopology rdfs:label "Schaltungstopologie"@de,
@@ -724,6 +1321,10 @@ dhc:circuitTopology rdfs:label "Schaltungstopologie"@de,
 
 dhc:contractedPowerKVA rdfs:label "Vertragsleistung (kVA)"@de,
         "puissance souscrite (kVA)"@fr ;
+    dhc:designView "electrical" .
+
+dhc:countryCode rdfs:label "Ländercode"@de,
+        "code pays"@fr ;
     dhc:designView "electrical" .
 
 dhc:crossSection rdfs:label "Leiterquerschnitt (mm²)"@de,
@@ -770,8 +1371,28 @@ dhc:hasWiring rdfs:label "hat Verdrahtung"@de,
         "a pour câblage"@fr ;
     dhc:designView "electrical" .
 
+dhc:inRange rdfs:label "gehört zur Serie"@de,
+        "de la gamme"@fr ;
+    dhc:designView "electrical" .
+
+dhc:markCountry rdfs:label "Land des Prüfzeichens"@de,
+        "pays de la marque"@fr ;
+    dhc:designView "electrical" .
+
 dhc:maxPoints rdfs:label "max. Punkte pro Stromkreis"@de,
         "points max. par circuit"@fr ;
+    dhc:designView "electrical" .
+
+dhc:moduleWidth rdfs:label "Breite (TE)"@de,
+        "largeur (modules)"@fr ;
+    dhc:designView "electrical" .
+
+dhc:modulesPerRow rdfs:label "Module je Reihe"@de,
+        "modules par rangée"@fr ;
+    dhc:designView "electrical" .
+
+dhc:mountsOn rdfs:label "montiert auf"@de,
+        "se monte sur"@fr ;
     dhc:designView "electrical" .
 
 dhc:neutralSystem rdfs:label "Erdungssystem"@de,
@@ -780,6 +1401,10 @@ dhc:neutralSystem rdfs:label "Erdungssystem"@de,
 
 dhc:phase rdfs:label "Phase"@de,
         "phase"@fr ;
+    dhc:designView "electrical" .
+
+dhc:poles rdfs:label "Polzahl"@de,
+        "nombre de pôles"@fr ;
     dhc:designView "electrical" .
 
 dhc:powerRating rdfs:label "Nennleistung (W)"@de,
@@ -798,8 +1423,16 @@ dhc:routedThrough rdfs:label "geführt durch"@de,
         "acheminé par"@fr ;
     dhc:designView "electrical" .
 
+dhc:rows rdfs:label "Reihen"@de,
+        "rangées"@fr ;
+    dhc:designView "electrical" .
+
 dhc:sensitivityMA rdfs:label "Auslösestrom (mA)"@de,
         "Sensibilité (mA)"@fr ;
+    dhc:designView "electrical" .
+
+dhc:tripCurve rdfs:label "Auslösecharakteristik"@de,
+        "courbe de déclenchement"@fr ;
     dhc:designView "electrical" .
 
 dhc:wiring rdfs:label "Verdrahtung"@de,
@@ -1486,6 +2119,38 @@ brick:Zone_Air_Temperature_Setpoint rdfs:label "Zonentemperatur-Sollwert"@de,
         "Consigne de température d'air de zone"@fr ;
     dhc:designView "automation" .
 
+dhc:RoomAutomationFunction rdfs:label "Raumautomationsfunktion"@de,
+        "Fonction d'automatisation de pièce"@fr ;
+    dhc:designView "automation" .
+
+dhc:RoomAutomationFunction_ConstantLight rdfs:label "Konstantlichtregelung"@de,
+        "Régulation d'éclairage constant"@fr ;
+    dhc:designView "automation" .
+
+dhc:RoomAutomationFunction_LightDimming rdfs:label "Licht dimmen"@de,
+        "Variation de l'éclairage"@fr ;
+    dhc:designView "automation" .
+
+dhc:RoomAutomationFunction_LightSwitching rdfs:label "Licht schalten"@de,
+        "Commutation de l'éclairage"@fr ;
+    dhc:designView "automation" .
+
+dhc:RoomAutomationFunction_Presence rdfs:label "Präsenzerkennung"@de,
+        "Détection de présence"@fr ;
+    dhc:designView "automation" .
+
+dhc:RoomAutomationFunction_RoomTemperature rdfs:label "Raumtemperaturregelung"@de,
+        "Régulation de la température"@fr ;
+    dhc:designView "automation" .
+
+dhc:RoomAutomationFunction_SunShading rdfs:label "Sonnenschutz"@de,
+        "Protection solaire"@fr ;
+    dhc:designView "automation" .
+
+dhc:RoomAutomationFunction_WindowMonitoring rdfs:label "Fensterüberwachung"@de,
+        "Surveillance des fenêtres"@fr ;
+    dhc:designView "automation" .
+
 rec:TemperatureObservation rdfs:label "Temperaturmessung"@de,
         "Observation de température"@fr ;
     dhc:designView "automation" .
@@ -1501,6 +2166,10 @@ dhc:Norm rdfs:label "Norm"@de,
 
 dhc:NormEdition rdfs:label "Normausgabe"@de,
         "Édition de norme"@fr ;
+    dhc:designView "compliance" .
+
+dhc:NormEdition_DIN18015_2020 rdfs:label "DIN 18015-1:2020"@de,
+        "DIN 18015-1:2020"@fr ;
     dhc:designView "compliance" .
 
 dhc:NormEdition_NFC14100_2008 rdfs:label "NF C 14-100:2008"@de,
@@ -1531,6 +2200,30 @@ dhc:NormEdition_NFC15100_2024 rdfs:label "NF C 15-100:2024"@de,
         "NF C 15-100:2024"@fr ;
     dhc:designView "compliance" .
 
+dhc:NormEdition_RGIE_1981 rdfs:label "AREI / RGIE (1981)"@de,
+        "RGIE / AREI (1981)"@fr ;
+    dhc:designView "compliance" .
+
+dhc:NormEdition_RGIE_2020 rdfs:label "AREI / RGIE Buch 1 (2020)"@de,
+        "RGIE / AREI Livre 1 (2020)"@fr ;
+    dhc:designView "compliance" .
+
+dhc:NormEdition_VDE0100_2024 rdfs:label "DIN VDE 0100 (Stand 2024)"@de,
+        "DIN VDE 0100 (état 2024)"@fr ;
+    dhc:designView "compliance" .
+
+dhc:NormEdition_VDEARN4100_2019 rdfs:label "VDE-AR-N 4100:2019"@de,
+        "VDE-AR-N 4100:2019"@fr ;
+    dhc:designView "compliance" .
+
+dhc:NormEdition_VDI3813_2011 rdfs:label "VDI 3813 Blatt 2:2011"@de,
+        "VDI 3813 partie 2:2011"@fr ;
+    dhc:designView "compliance" .
+
+dhc:Norm_DIN18015 rdfs:label "DIN 18015"@de,
+        "DIN 18015"@fr ;
+    dhc:designView "compliance" .
+
 dhc:Norm_NFC14100 rdfs:label "NF C 14-100"@de,
         "NF C 14-100"@fr ;
     dhc:designView "compliance" .
@@ -1543,12 +2236,20 @@ dhc:Norm_RGIE rdfs:label "AREI / RGIE"@de,
         "RGIE / AREI"@fr ;
     dhc:designView "compliance" .
 
-dhc:NormEdition_RGIE_1981 rdfs:label "AREI / RGIE (1981)"@de,
-        "RGIE / AREI (1981)"@fr ;
+dhc:Norm_VDE0100 rdfs:label "DIN VDE 0100"@de,
+        "DIN VDE 0100"@fr ;
     dhc:designView "compliance" .
 
-dhc:NormEdition_RGIE_2020 rdfs:label "AREI / RGIE Buch 1 (2020)"@de,
-        "RGIE / AREI Livre 1 (2020)"@fr ;
+dhc:Norm_VDEARN4100 rdfs:label "VDE-AR-N 4100"@de,
+        "VDE-AR-N 4100"@fr ;
+    dhc:designView "compliance" .
+
+dhc:Norm_VDI3813 rdfs:label "VDI 3813"@de,
+        "VDI 3813"@fr ;
+    dhc:designView "compliance" .
+
+dhc:buildsOn rdfs:label "baut auf"@de,
+        "s'appuie sur"@fr ;
     dhc:designView "compliance" .
 
 dhc:builtUnder rdfs:label "errichtet nach"@de,

@@ -35,10 +35,14 @@ export interface Head { homeId: string; version: "HEAD"; live: string; liveKey: 
 export interface VersionRow {
   homeId: string; version: string; id: string; kind: "first" | "major" | "minor"; s3Key: string;
   basedOn?: string; fromOption?: string; triples: number; summary: string; at: string; by: string;
+  /** "baseline": the as-is of the home, recorded (ADR 0029); from the option it was promoted from. */
+  purpose?: string;
 }
 export type Status = "live" | "superseded" | "legacy";
 export interface OptionRow extends GraphRow {
   homeId?: string; basedOn?: string; label?: string; status?: "open" | "promoted"; promotedTo?: string;
+  /** "baseline" (the as-is, ADR 0029) or "design"; none is a design. */
+  purpose?: string;
   createdAt?: string; createdBy?: string;
 }
 
@@ -205,7 +209,8 @@ export class HomeConfigs {
   }
 
   /** A new planning option, starting as a copy of `basedOn`. */
-  async createOption(home: string, basedOn: string, label: string, by: string): Promise<OptionRow> {
+  async createOption(home: string, basedOn: string, label: string, by: string, purpose?: string): Promise<OptionRow> {
+    if (purpose !== undefined && purpose !== "baseline" && purpose !== "design") throw new BadRequest("an option's purpose is baseline or design");
     const base = await this.versionById(basedOn);
     if (base.homeId !== home) throw new BadRequest(`${basedOn} is not a version of this home`);
     const name = String(label ?? "").trim();
@@ -221,13 +226,13 @@ export class HomeConfigs {
     const now = new Date().toISOString();
     await this.c.ddb.send(new UpdateItemCommand({
       TableName: OPTIONS(), Key: marshall({ id }),
-      UpdateExpression: "SET homeId = :h, basedOn = :b, label = :l, #s = :open, createdAt = :now, createdBy = :by",
+      UpdateExpression: `SET homeId = :h, basedOn = :b, label = :l, #s = :open, createdAt = :now, createdBy = :by${purpose ? ", purpose = :p" : ""}`,
       ExpressionAttributeNames: { "#s": "status" },
-      ExpressionAttributeValues: marshall({ ":h": home, ":b": base.id, ":l": name, ":open": "open", ":now": now, ":by": by }),
+      ExpressionAttributeValues: marshall({ ":h": home, ":b": base.id, ":l": name, ":open": "open", ":now": now, ":by": by, ...(purpose ? { ":p": purpose } : {}) }),
     }));
     const saved = await this.options.write(row, await this.text(base.s3Key), by, { trusted: true });
     if (saved.status !== "ok") throw new Error(`option ${id}: first save ${saved.status}`);
-    return { ...row, homeId: home, basedOn: base.id, label: name, status: "open", version: saved.version, createdAt: now, createdBy: by };
+    return { ...row, homeId: home, basedOn: base.id, label: name, status: "open", version: saved.version, createdAt: now, createdBy: by, ...(purpose ? { purpose } : {}) };
   }
 
   /** Save an option's graph (the graph-store's check on the version read). */
@@ -266,6 +271,7 @@ export class HomeConfigs {
     const row: VersionRow = {
       homeId: home, version, id: versionId(home, version), kind: "major", s3Key: await this.putVersionObject(home, version, ttl),
       basedOn: base.id, fromOption: id, triples: check.triples, summary: summary(liveQuads, merged), at: new Date().toISOString(), by,
+      ...(opt.purpose ? { purpose: opt.purpose } : {}),
     };
     const close = { Update: {
       TableName: OPTIONS(), Key: marshall({ id }),

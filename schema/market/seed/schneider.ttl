@@ -1,0 +1,238 @@
+# Schneider Electric — SEED of the seller graph "schneider" (darkfactory ADR 0026).
+#
+# ⚠ UNVERIFIED. 29 articles written by hand from public catalogue knowledge on
+# 2026-12-09, each with dhp:status "unverified". 14 of the references (marked
+# "# ✓ listing") were seen in a vendor or shop listing with the same rating; the
+# others follow the vendor's numbering and may not exist or may differ. No EANs,
+# images or datasheets: those come from the vendor's own data (BMEcat/ETIM).
+#
+# This is a seed, not the source: the seller graph lives in the cloud (ADR 0016),
+# written once to stage with scripts/market.mjs or the Portal's import, then
+# edited there. It must pass schema/market/market.shapes.ttl
+# (tests/market/catalogue.test.js).
+
+@prefix dhc:  <https://digitalhome.cloud/ontology#> .
+@prefix dhp:  <https://digitalhome.cloud/pro#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix schneider: <https://digitalhome.cloud/vendor/schneider#> .
+@prefix a:    <https://digitalhome.cloud/id/market/schneider/> .
+
+# ── Resi9XP · circuit breaker ──
+
+a:R9PFC610 a dhp:Article , schneider:Resi9XP_MiniatureCircuitBreaker ;   # ✓ listing
+    dhp:partner "schneider" ; dhp:reference "R9PFC610" ; dhp:brand "Schneider Electric" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P+N C10 3 kA"@en , "Leitungsschutzschalter 1P+N C10 3 kA"@de , "disjoncteur 1P+N C10 3 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 10.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 3.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:R9PFC616 a dhp:Article , schneider:Resi9XP_MiniatureCircuitBreaker ;   # ✓ listing
+    dhp:partner "schneider" ; dhp:reference "R9PFC616" ; dhp:brand "Schneider Electric" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P+N C16 3 kA"@en , "Leitungsschutzschalter 1P+N C16 3 kA"@de , "disjoncteur 1P+N C16 3 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 3.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:R9PFC620 a dhp:Article , schneider:Resi9XP_MiniatureCircuitBreaker ;
+    dhp:partner "schneider" ; dhp:reference "R9PFC620" ; dhp:brand "Schneider Electric" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P+N C20 3 kA"@en , "Leitungsschutzschalter 1P+N C20 3 kA"@de , "disjoncteur 1P+N C20 3 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 20.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 3.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:R9PFC632 a dhp:Article , schneider:Resi9XP_MiniatureCircuitBreaker ;   # ✓ listing
+    dhp:partner "schneider" ; dhp:reference "R9PFC632" ; dhp:brand "Schneider Electric" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P+N C32 3 kA"@en , "Leitungsschutzschalter 1P+N C32 3 kA"@de , "disjoncteur 1P+N C32 3 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 32.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 3.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:R9PFD616 a dhp:Article , schneider:Resi9XP_MiniatureCircuitBreaker ;   # ✓ listing
+    dhp:partner "schneider" ; dhp:reference "R9PFD616" ; dhp:brand "Schneider Electric" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P+N D16 3 kA"@en , "Leitungsschutzschalter 1P+N D16 3 kA"@de , "disjoncteur 1P+N D16 3 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "D" ; dhc:breakingCapacityKA 3.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+# ── Resi9XP · RCD ──
+
+a:R9PRC240 a dhp:Article , schneider:Resi9XP_RCD ;   # ✓ listing
+    dhp:partner "schneider" ; dhp:reference "R9PRC240" ; dhp:brand "Schneider Electric" ; dhp:deviceType "RCD" ;
+    rdfs:label "RCD 2P 40 A 30 mA type AC"@en , "FI-Schutzschalter 2P 40 A 30 mA type AC"@de , "interrupteur différentiel 2P 40 A 30 mA type AC"@fr ;
+    dhc:poles "2P" ; dhc:ratedCurrent 40.0 ; dhc:rcdType "AC" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61008-1" ;
+    dhp:status "unverified" .
+
+a:R9PRA240 a dhp:Article , schneider:Resi9XP_RCD ;   # ✓ listing
+    dhp:partner "schneider" ; dhp:reference "R9PRA240" ; dhp:brand "Schneider Electric" ; dhp:deviceType "RCD" ;
+    rdfs:label "RCD 2P 40 A 30 mA type A"@en , "FI-Schutzschalter 2P 40 A 30 mA type A"@de , "interrupteur différentiel 2P 40 A 30 mA type A"@fr ;
+    dhc:poles "2P" ; dhc:ratedCurrent 40.0 ; dhc:rcdType "A" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61008-1" ;
+    dhp:status "unverified" .
+
+a:R9PRF240 a dhp:Article , schneider:Resi9XP_RCD ;
+    dhp:partner "schneider" ; dhp:reference "R9PRF240" ; dhp:brand "Schneider Electric" ; dhp:deviceType "RCD" ;
+    rdfs:label "RCD 2P 40 A 30 mA type F"@en , "FI-Schutzschalter 2P 40 A 30 mA type F"@de , "interrupteur différentiel 2P 40 A 30 mA type F"@fr ;
+    dhc:poles "2P" ; dhc:ratedCurrent 40.0 ; dhc:rcdType "F" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61008-1" ;
+    dhp:status "unverified" .
+
+a:R9PRC263 a dhp:Article , schneider:Resi9XP_RCD ;
+    dhp:partner "schneider" ; dhp:reference "R9PRC263" ; dhp:brand "Schneider Electric" ; dhp:deviceType "RCD" ;
+    rdfs:label "RCD 2P 63 A 30 mA type AC"@en , "FI-Schutzschalter 2P 63 A 30 mA type AC"@de , "interrupteur différentiel 2P 63 A 30 mA type AC"@fr ;
+    dhc:poles "2P" ; dhc:ratedCurrent 63.0 ; dhc:rcdType "AC" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61008-1" ;
+    dhp:status "unverified" .
+
+a:R9PRA263 a dhp:Article , schneider:Resi9XP_RCD ;
+    dhp:partner "schneider" ; dhp:reference "R9PRA263" ; dhp:brand "Schneider Electric" ; dhp:deviceType "RCD" ;
+    rdfs:label "RCD 2P 63 A 30 mA type A"@en , "FI-Schutzschalter 2P 63 A 30 mA type A"@de , "interrupteur différentiel 2P 63 A 30 mA type A"@fr ;
+    dhc:poles "2P" ; dhc:ratedCurrent 63.0 ; dhc:rcdType "A" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61008-1" ;
+    dhp:status "unverified" .
+
+a:R9PRF263 a dhp:Article , schneider:Resi9XP_RCD ;
+    dhp:partner "schneider" ; dhp:reference "R9PRF263" ; dhp:brand "Schneider Electric" ; dhp:deviceType "RCD" ;
+    rdfs:label "RCD 2P 63 A 30 mA type F"@en , "FI-Schutzschalter 2P 63 A 30 mA type F"@de , "interrupteur différentiel 2P 63 A 30 mA type F"@fr ;
+    dhc:poles "2P" ; dhc:ratedCurrent 63.0 ; dhc:rcdType "F" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61008-1" ;
+    dhp:status "unverified" .
+
+# ── Resi9XP · RCBO ──
+
+a:R9PDCF16 a dhp:Article , schneider:Resi9XP_RCBO ;   # ✓ listing
+    dhp:partner "schneider" ; dhp:reference "R9PDCF16" ; dhp:brand "Schneider Electric" ; dhp:deviceType "RCBO" ;
+    rdfs:label "RCBO 1P+N C16 30 mA type F 3 kA"@en , "FI/LS-Schalter 1P+N C16 30 mA type F 3 kA"@de , "disjoncteur différentiel 1P+N C16 30 mA type F 3 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 3.0 ; dhc:rcdType "F" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61009-1" ;
+    dhp:status "unverified" .
+
+a:R9PDCS16 a dhp:Article , schneider:Resi9XP_RCBO ;   # ✓ listing
+    dhp:partner "schneider" ; dhp:reference "R9PDCS16" ; dhp:brand "Schneider Electric" ; dhp:deviceType "RCBO" ;
+    rdfs:label "RCBO 3P+N C16 30 mA type A 3 kA"@en , "FI/LS-Schalter 3P+N C16 30 mA type A 3 kA"@de , "disjoncteur différentiel 3P+N C16 30 mA type A 3 kA"@fr ;
+    dhc:poles "3P+N" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 3.0 ; dhc:rcdType "A" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 5.0 ;
+    dhp:conformsTo "EN 61009-1" ;
+    dhp:status "unverified" .
+
+# ── Resi9XP · surge protector ──
+
+a:R9L16610 a dhp:Article , schneider:Resi9XP_SurgeProtector ;
+    dhp:partner "schneider" ; dhp:reference "R9L16610" ; dhp:brand "Schneider Electric" ; dhp:deviceType "SPD" ;
+    rdfs:label "surge protector 1P+N"@en , "Überspannungsschutz 1P+N"@de , "parafoudre 1P+N"@fr ;
+    dhc:poles "1P+N" ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61643-11" ;
+    dhp:status "unverified" .
+
+# ── Resi9XP · comb busbar ──
+
+a:R9PXH213 a dhp:Article , schneider:Resi9XP_CombBusbar ;
+    dhp:partner "schneider" ; dhp:reference "R9PXH213" ; dhp:brand "Schneider Electric" ; dhp:deviceType "COMB" ;
+    rdfs:label "comb busbar 1P+N"@en , "Phasenschiene 1P+N"@de , "peigne 1P+N"@fr ;
+    dhc:poles "1P+N" ;
+    dhp:status "unverified" .
+
+# ── Resi9XP · enclosure ──
+
+a:R9H13401 a dhp:Article , schneider:Resi9XP_Enclosure ;   # ✓ listing
+    dhp:partner "schneider" ; dhp:reference "R9H13401" ; dhp:brand "Schneider Electric" ; dhp:deviceType "ENC" ;
+    rdfs:label "enclosure 1 × 13"@en , "Kleinverteiler 1 × 13"@de , "coffret 1 × 13"@fr ;
+    dhc:rows 1 ; dhc:modulesPerRow 13 ;
+    dhp:conformsTo "EN 60670-24" ;
+    dhp:status "unverified" .
+
+a:R9H13402 a dhp:Article , schneider:Resi9XP_Enclosure ;   # ✓ listing
+    dhp:partner "schneider" ; dhp:reference "R9H13402" ; dhp:brand "Schneider Electric" ; dhp:deviceType "ENC" ;
+    rdfs:label "enclosure 2 × 13"@en , "Kleinverteiler 2 × 13"@de , "coffret 2 × 13"@fr ;
+    dhc:rows 2 ; dhc:modulesPerRow 13 ;
+    dhp:conformsTo "EN 60670-24" ;
+    dhp:status "unverified" .
+
+a:R9H13403 a dhp:Article , schneider:Resi9XP_Enclosure ;   # ✓ listing
+    dhp:partner "schneider" ; dhp:reference "R9H13403" ; dhp:brand "Schneider Electric" ; dhp:deviceType "ENC" ;
+    rdfs:label "enclosure 3 × 13"@en , "Kleinverteiler 3 × 13"@de , "coffret 3 × 13"@fr ;
+    dhc:rows 3 ; dhc:modulesPerRow 13 ;
+    dhp:conformsTo "EN 60670-24" ;
+    dhp:status "unverified" .
+
+a:R9H13404 a dhp:Article , schneider:Resi9XP_Enclosure ;   # ✓ listing
+    dhp:partner "schneider" ; dhp:reference "R9H13404" ; dhp:brand "Schneider Electric" ; dhp:deviceType "ENC" ;
+    rdfs:label "enclosure 4 × 13"@en , "Kleinverteiler 4 × 13"@de , "coffret 4 × 13"@fr ;
+    dhc:rows 4 ; dhc:modulesPerRow 13 ;
+    dhp:conformsTo "EN 60670-24" ;
+    dhp:status "unverified" .
+
+# ── Acti9 · circuit breaker ──
+
+a:A9F79616 a dhp:Article , schneider:Acti9_MiniatureCircuitBreaker ;   # ✓ listing
+    dhp:partner "schneider" ; dhp:reference "A9F79616" ; dhp:brand "Schneider Electric" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P+N C16 6 kA"@en , "Leitungsschutzschalter 1P+N C16 6 kA"@de , "disjoncteur 1P+N C16 6 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 6.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:A9F04110 a dhp:Article , schneider:Acti9_MiniatureCircuitBreaker ;
+    dhp:partner "schneider" ; dhp:reference "A9F04110" ; dhp:brand "Schneider Electric" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P C10 6 kA"@en , "Leitungsschutzschalter 1P C10 6 kA"@de , "disjoncteur 1P C10 6 kA"@fr ;
+    dhc:poles "1P" ; dhc:ratedCurrent 10.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 6.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:A9F04116 a dhp:Article , schneider:Acti9_MiniatureCircuitBreaker ;
+    dhp:partner "schneider" ; dhp:reference "A9F04116" ; dhp:brand "Schneider Electric" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P C16 6 kA"@en , "Leitungsschutzschalter 1P C16 6 kA"@de , "disjoncteur 1P C16 6 kA"@fr ;
+    dhc:poles "1P" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 6.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:A9F04120 a dhp:Article , schneider:Acti9_MiniatureCircuitBreaker ;
+    dhp:partner "schneider" ; dhp:reference "A9F04120" ; dhp:brand "Schneider Electric" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P C20 6 kA"@en , "Leitungsschutzschalter 1P C20 6 kA"@de , "disjoncteur 1P C20 6 kA"@fr ;
+    dhc:poles "1P" ; dhc:ratedCurrent 20.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 6.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:A9F04132 a dhp:Article , schneider:Acti9_MiniatureCircuitBreaker ;
+    dhp:partner "schneider" ; dhp:reference "A9F04132" ; dhp:brand "Schneider Electric" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P C32 6 kA"@en , "Leitungsschutzschalter 1P C32 6 kA"@de , "disjoncteur 1P C32 6 kA"@fr ;
+    dhc:poles "1P" ; dhc:ratedCurrent 32.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 6.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+a:A9F03116 a dhp:Article , schneider:Acti9_MiniatureCircuitBreaker ;
+    dhp:partner "schneider" ; dhp:reference "A9F03116" ; dhp:brand "Schneider Electric" ; dhp:deviceType "MCB" ;
+    rdfs:label "circuit breaker 1P B16 6 kA"@en , "Leitungsschutzschalter 1P B16 6 kA"@de , "disjoncteur 1P B16 6 kA"@fr ;
+    dhc:poles "1P" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "B" ; dhc:breakingCapacityKA 6.0 ; dhc:moduleWidth 1.0 ;
+    dhp:conformsTo "EN 60898-1" ;
+    dhp:status "unverified" .
+
+# ── Acti9 · RCD ──
+
+a:A9Z21240 a dhp:Article , schneider:Acti9_RCD ;
+    dhp:partner "schneider" ; dhp:reference "A9Z21240" ; dhp:brand "Schneider Electric" ; dhp:deviceType "RCD" ;
+    rdfs:label "RCD 2P 40 A 30 mA type A"@en , "FI-Schutzschalter 2P 40 A 30 mA type A"@de , "interrupteur différentiel 2P 40 A 30 mA type A"@fr ;
+    dhc:poles "2P" ; dhc:ratedCurrent 40.0 ; dhc:rcdType "A" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ;
+    dhp:conformsTo "EN 61008-1" ;
+    dhp:status "unverified" .
+
+a:A9Z21440 a dhp:Article , schneider:Acti9_RCD ;
+    dhp:partner "schneider" ; dhp:reference "A9Z21440" ; dhp:brand "Schneider Electric" ; dhp:deviceType "RCD" ;
+    rdfs:label "RCD 4P 40 A 30 mA type A"@en , "FI-Schutzschalter 4P 40 A 30 mA type A"@de , "interrupteur différentiel 4P 40 A 30 mA type A"@fr ;
+    dhc:poles "4P" ; dhc:ratedCurrent 40.0 ; dhc:rcdType "A" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 4.0 ;
+    dhp:conformsTo "EN 61008-1" ;
+    dhp:status "unverified" .
+
+a:A9Z21463 a dhp:Article , schneider:Acti9_RCD ;
+    dhp:partner "schneider" ; dhp:reference "A9Z21463" ; dhp:brand "Schneider Electric" ; dhp:deviceType "RCD" ;
+    rdfs:label "RCD 4P 63 A 30 mA type A"@en , "FI-Schutzschalter 4P 63 A 30 mA type A"@de , "interrupteur différentiel 4P 63 A 30 mA type A"@fr ;
+    dhc:poles "4P" ; dhc:ratedCurrent 63.0 ; dhc:rcdType "A" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 4.0 ;
+    dhp:conformsTo "EN 61008-1" ;
+    dhp:status "unverified" .
+
+# ── Acti9 · RCBO ──
+
+a:A9DXB2616 a dhp:Article , schneider:Acti9_RCBO ;   # ✓ listing
+    dhp:partner "schneider" ; dhp:reference "A9DXB2616" ; dhp:brand "Schneider Electric" ; dhp:deviceType "RCBO" ;
+    rdfs:label "RCBO 1P+N C16 30 mA type A 4.5 kA"@en , "FI/LS-Schalter 1P+N C16 30 mA type A 4.5 kA"@de , "disjoncteur différentiel 1P+N C16 30 mA type A 4.5 kA"@fr ;
+    dhc:poles "1P+N" ; dhc:ratedCurrent 16.0 ; dhc:tripCurve "C" ; dhc:breakingCapacityKA 4.5 ; dhc:rcdType "A" ; dhc:sensitivityMA 30.0 ; dhc:moduleWidth 2.0 ; dhc:availableIn dhc:Country_FR ;
+    dhp:conformsTo "EN 61009-1" ;
+    dhp:status "unverified" .

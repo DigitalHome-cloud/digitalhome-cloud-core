@@ -5,8 +5,12 @@ import { edgeDeviceApproval } from "../functions/edgeDeviceApproval/resource";
 import { adminDebug } from "../functions/adminDebug/resource";
 import { market } from "../functions/market/resource";
 import { templates } from "../functions/templates/resource";
+import { terms } from "../functions/terms/resource";
 import { configurations } from "../functions/configurations/resource";
 import { homeVault } from "../functions/homeVault/resource";
+import { inventory } from "../functions/inventory/resource";
+import { organisations } from "../functions/organisations/resource";
+import { labels } from "../functions/labels/resource";
 
 /**
  * AppSync data layer. Models + custom mutations.
@@ -116,6 +120,15 @@ const schema = a.schema({
       // (configuration versions, options, the vault) uses this. Minted by
       // initiateDigitalHome, or by the first function that needs it.
       homeId: a.string(),
+      // The organisation (o-…, a rec:Organization) that owns the home
+      // (rec:owns) and keeps its inventory's catalogue (ADR 0021, amended).
+      // Set by the organisations-shared functions only: an owner who could
+      // write it would join their home to any organisation and read its
+      // catalogue, so owners read it and only dhc-admins may change it.
+      organizationId: a.string().authorization((allow) => [
+        allow.ownersDefinedIn("owners").to(["read"]),
+        allow.group("dhc-admins"),
+      ]),
     })
     .identifier(["smartHomeId"])
     .authorization((allow) => [
@@ -551,6 +564,23 @@ const schema = a.schema({
     .handler(a.handler.function(market))
     .authorization((allow) => [allow.group("dhc-admins")]),
 
+  // ─── proposals of new T-Box terms (the terms Lambda; ADR 0026) ──────────
+  // Checked and kept under ontology/proposals/; never written into the
+  // T-Box. The Lambda decides who: modelers, professional plans and admins
+  // propose (also from claude.ai); each sees their own, admins and modelers all.
+  proposeTerms: a
+    .mutation()
+    .arguments({ turtle: a.string().required(), why: a.string().required() })
+    .returns(a.json())
+    .handler(a.handler.function(terms))
+    .authorization((allow) => [allow.authenticated()]),
+
+  termProposals: a
+    .query()
+    .returns(a.json())
+    .handler(a.handler.function(terms))
+    .authorization((allow) => [allow.authenticated()]),
+
   // ─── board templates (backed by the templates Lambda; ADR-0017) ─────────
   // One template graph per norm edition (Turtle in S3, a version in
   // NormTemplates), read by every signed-in user, written and verified by
@@ -633,6 +663,7 @@ const schema = a.schema({
     summary: a.string(),
     at: a.string(),
     by: a.string(),
+    purpose: a.string(),                    // baseline (the as-is, ADR 0029) or none
   }),
   HomeConfigOption: a.customType({
     id: a.string().required(),              // <homeId>-pNN
@@ -643,6 +674,7 @@ const schema = a.schema({
     version: a.integer(),                   // the option graph's save counter
     updatedAt: a.string(),
     updatedBy: a.string(),
+    purpose: a.string(),                    // baseline | design
   }),
   HomeConfigurations: a.customType({
     homeId: a.string().required(),
@@ -686,6 +718,69 @@ const schema = a.schema({
     .query()
     .arguments({ homeId: a.string().required(), id: a.string().required() })
     .returns(a.ref("HomeConfigGraph"))
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  // a home's spaces (ADR 0025): the tree of a version or option (live when no id), and edits as ops
+  homeSpaces: a
+    .query()
+    .arguments({ homeId: a.string().required(), id: a.string(), rules: a.boolean() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  changeHomeSpaces: a
+    .mutation()
+    // purpose of a new option: "baseline" (the as-is, ADR 0029) or "design" (the default)
+    .arguments({ homeId: a.string().required(), option: a.string(), baseVersion: a.integer(), ops: a.json().required(), label: a.string(), purpose: a.string() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  // ─── A home's distribution boards (ADR 0027): read, change into an option, BOM, catalogue ──
+  homeBoards: a
+    .query()
+    .arguments({ homeId: a.string().required(), id: a.string(), types: a.boolean(), lang: a.string() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  changeHomeBoards: a
+    .mutation()
+    .arguments({ homeId: a.string().required(), option: a.string(), baseVersion: a.integer(), ops: a.json().required(), label: a.string(), lang: a.string(), purpose: a.string() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  homeBoardBom: a
+    .query()
+    .arguments({ homeId: a.string().required(), id: a.string(), sellers: a.string().array() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  // query: { cls, poles?, rating?, curve?, sensitivity?, rcdType?, rows?, modulesPerRow?, sellers?, limit? }
+  boardCatalogue: a
+    .query()
+    .arguments({ homeId: a.string().required(), query: a.json().required() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  // ─── Recording a home's as-is on a phone (ADR 0029): the walks, their drafts, the inbox ──
+  // op: links | draft {id} | photo {sha256, size: thumb|full}
+  homeCapture: a
+    .query()
+    .arguments({ homeId: a.string().required(), op: a.string().required(), args: a.json() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  // op: createLink {label?, hours?} | withdrawLink {id} | comment {id, entry?, text} | status {id, status, option?}
+  changeHomeCapture: a
+    .mutation()
+    .arguments({ homeId: a.string().required(), op: a.string().required(), args: a.json() })
+    .returns(a.json())
     .handler(a.handler.function(configurations))
     .authorization((allow) => [allow.authenticated()]),
 
@@ -827,6 +922,55 @@ const schema = a.schema({
     .arguments({ homeId: a.string().required(), sha256: a.string().required(), configVersion: a.string() })
     .returns(a.ref("HomeVaultResult"))
     .handler(a.handler.function(homeVault))
+    .authorization((allow) => [allow.authenticated()]),
+
+  // A person's labels (ADR 0024, copied from Maker-5's): one print queue, label
+  // folders and designed labels, keyed by the caller's sub. Op-named, as inventory.
+  labels: a
+    .query()
+    .arguments({ op: a.string().required(), args: a.json() })
+    .returns(a.json())
+    .handler(a.handler.function(labels))
+    .authorization((allow) => [allow.authenticated()]),
+
+  changeLabels: a
+    .mutation()
+    .arguments({ op: a.string().required(), args: a.json() })
+    .returns(a.json())
+    .handler(a.handler.function(labels))
+    .authorization((allow) => [allow.authenticated()]),
+
+  // Organisations (ADR 0021, amended): the rec:Organization owning homes and
+  // keeping their one catalogue; its members and homes. Op-named, as inventory.
+  organisations: a
+    .query()
+    .arguments({ op: a.string().required(), args: a.json() })
+    .returns(a.json())
+    .handler(a.handler.function(organisations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  changeOrganisations: a
+    .mutation()
+    .arguments({ op: a.string().required(), args: a.json() })
+    .returns(a.json())
+    .handler(a.handler.function(organisations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  // An organisation's inventory (darkfactory ADR 0021, amended): one query and
+  // one mutation with an operation name, as @dlab5/inventory's store; args
+  // carry the homeId (a home's devices and places) or the orgId (the catalogue).
+  inventory: a
+    .query()
+    .arguments({ op: a.string().required(), args: a.json() })
+    .returns(a.json())
+    .handler(a.handler.function(inventory))
+    .authorization((allow) => [allow.authenticated()]),
+
+  changeInventory: a
+    .mutation()
+    .arguments({ op: a.string().required(), args: a.json() })
+    .returns(a.json())
+    .handler(a.handler.function(inventory))
     .authorization((allow) => [allow.authenticated()]),
 
   // several items at once → JSON { status, items: [{ sha256, tags }] }

@@ -49,6 +49,7 @@ import type {
   AppSyncResolverEvent,
   AppSyncIdentityCognito,
 } from "aws-lambda";
+import { noChat } from "../mcp-shared/clientName";
 
 const REGION = process.env.AWS_REGION || "eu-central-1";
 const BUCKET = process.env.STORAGE_BUCKET_NAME;
@@ -74,7 +75,7 @@ interface ProxyResponse {
   contentType: string | null;
 }
 
-export const handler = async (
+const handle = async (
   event: AppSyncResolverEvent<ProxyArgs>
 ): Promise<ProxyResponse> => {
   // Amplify Gen 2's JS pipeline resolver flattens the AppSync $context,
@@ -327,3 +328,6 @@ export const handler = async (
 
   throw new Error(`Unknown field: ${fieldName}`);
 };
+
+// claude.ai's token (dhc-claude, darkfactory ADR 0022) is refused here: no tool uses it.
+export const handler = noChat("The design storage", handle);
