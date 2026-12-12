@@ -238,7 +238,7 @@ async function changeBoardsOf(port: Port, homeId: string, option: unknown, ops: 
 const OPTION = { type: "string", description: "The open planning option to change (<homeId>-pNN). Left out: a new option from the live configuration." };
 
 /* -- recording a home's as-is on a phone (ADR 0029) -- */
-interface Walk { id: string; label: string; status: string; entries: number; createdAt: string; createdBy: string; submittedAt?: string; takenAt?: string; option?: string; withdrawn: boolean; expiresAt: string }
+interface Walk { id: string; label: string; status: string; entries: number; createdAt: string; createdBy: string; submittedAt?: string; takenAt?: string; option?: string; source?: string; withdrawn: boolean; expiresAt: string }
 async function captureOf<T>(port: Port, homeId: string, op: string, args: Record<string, unknown> = {}): Promise<T> {
   return unwrap((await port.gql<{ homeCapture: unknown }>(Q.capture, { homeId, op, args: JSON.stringify(args) })).homeCapture) as T;
 }
@@ -668,7 +668,7 @@ export const TOOLS: Tool[] = [
         }
       }
       return {
-        walk: { id: d.walk.id, name: d.walk.label, status: d.walk.status, handedIn: d.walk.submittedAt ?? null },
+        walk: { id: d.walk.id, name: d.walk.label, status: d.walk.status, handedIn: d.walk.submittedAt ?? null, roomsFrom: d.walk.source ?? "live" },
         entries: d.entries.map((e) => ({ id: e.id, room: e.room, functions: e.functions, device: e.device, ...(e.notes ? { notes: e.notes } : {}),
           ...(e.barcode ? { barcode: e.barcode } : {}), photos: e.photos, ...(e.comments?.length ? { comments: e.comments } : {}) })),
         comments: d.comments, images,
@@ -710,7 +710,7 @@ export const TOOLS: Tool[] = [
     title: "Make the baseline from a walk",
     description: "CHANGES a planning option, never the live configuration: writes a handed-in walk as the home's baseline (its as-is, to modernise from) — the new rooms on their levels, every thing seen as a device in its room with its functions, notes and barcode — plus what you add: spaces (spatial ops first, e.g. a missing level; name it in levelFor), devices (addRoomDevice / setRoomDevice, missing parts, brand and model read from the photos in notes, guesses toVerify) and end points (addEndpoint on circuits, when the boards are known). The option is marked as a baseline; the walk becomes taken. Show the person what you will add first. Promoting it is the person's step (promote_option for professional plans, else the site).",
     inputSchema: obj({
-      home: HOME, walk: WALK, option: OPTION, label: { type: "string", description: "A new option's name; default Baseline: <walk>." },
+      home: HOME, walk: WALK, option: { type: "string", description: "The open option to write into. Left out: the option the walk read its rooms from (roomsFrom), else a new baseline option from the live configuration." }, label: { type: "string", description: "A new option's name; default Baseline: <walk>." },
       skip: { type: "array", items: { type: "string" }, description: "Entry ids to leave out (doubles, mistakes)." },
       levelFor: { type: "object", additionalProperties: { type: "string" }, description: "A new room's name → the level it is on (an id from spaces), for rooms recorded without one." },
       spaces: { type: "array", items: { type: "object" }, description: "Spatial ops to apply first (as change_spaces)." },
@@ -722,7 +722,13 @@ export const TOOLS: Tool[] = [
       const id = str(a.walk, "The walk");
       const d = await captureOf<Draft & { walk: Walk }>(port, h.homeId, "draft", { id });
       if (d.walk.status !== "submitted") throw new Error(`${id} is ${d.walk.status}; only a handed-in walk becomes a baseline.`);
-      const before = await boardsOf(port, h.homeId, typeof a.option === "string" && a.option ? a.option : null);
+      // into the option the walk read its rooms from, unless another is named
+      let option = typeof a.option === "string" && a.option.trim() ? a.option.trim() : "";
+      if (!option && d.walk.source) {
+        const v = (await port.gql<{ homeConfigurations: { options: Array<{ id: string; status: string }> } }>(Q.overview, { homeId: h.homeId })).homeConfigurations;
+        if (v.options.some((o) => o.id === d.walk.source && o.status === "open")) option = d.walk.source;
+      }
+      const before = await boardsOf(port, h.homeId, option || null);
       const existing = Object.fromEntries((before.devices ?? []).map((x) => [String(x.iri), { functions: (x.functions as string[]) ?? [], notes: x.notes as string | undefined }]));
       const levelFor = Object.fromEntries(Object.entries((a.levelFor ?? {}) as Record<string, string>).map(([k, v]) => [k, String(v)]));
       // a level named by its id: the full IRI, as the walk holds them
@@ -731,7 +737,6 @@ export const TOOLS: Tool[] = [
       const ops = baselineOps(d, { skip: (a.skip as string[]) ?? [], levelFor, existing });
       if (ops.problems.length) return { status: "invalid", problems: ops.problems, note: "Nothing was written." };
       const label = typeof a.label === "string" && a.label.trim() ? a.label.trim() : `Baseline: ${d.walk.label}`.slice(0, 80);
-      let option = typeof a.option === "string" && a.option.trim() ? a.option.trim() : "";
       let made: Record<string, string> = {};
       const spaceOps = [...((a.spaces as Op[]) ?? []), ...(ops.spaces as Op[])];
       if (spaceOps.length) {

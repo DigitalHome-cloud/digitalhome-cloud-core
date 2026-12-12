@@ -7,7 +7,8 @@
 //     photo {sha256, size}     a photo of the home's vault: "thumb" (its
 //                              thumbnail as base64, small) or "full" (a 5-minute link)
 //   changeHomeCapture(homeId, op, args)
-//     createLink {label?, hours?}       a new walk: its link, with the token once
+//     createLink {label?, hours?, source?}  a new walk: its link, with the token once;
+//                                       source: an open option, or "live" (default: see sourceOf)
 //     withdrawLink {id}                 the link stops; the draft stays
 //     comment {id, entry?, text}        a comment on the walk or one entry
 //     status {id, status, option?}      submitted ↔ open, taken (into an option), done
@@ -20,6 +21,7 @@ import { homeVault } from "../home-vault-shared/store";
 import { BadRequest } from "./rules";
 import { CaptureRefused, comment, shownLink, type Status } from "../capture-shared/capture";
 import { captures } from "../capture-shared/store";
+import { store as configs } from "./store";
 
 type Args = Record<string, unknown>;
 export const CHAT_CAPTURE_OPS = new Set(["links", "draft", "photo", "comment", "status"]);
@@ -58,7 +60,7 @@ export async function change(home: string, smartHomeId: string | undefined, op: 
     const s = captures();
     switch (op) {
       case "createLink": {
-        const { row, key } = await s.create(home, smartHomeId, a.label, a.hours, by);
+        const { row, key } = await s.create(home, smartHomeId, a.label, a.hours, by, await sourceOf(home, a.source));
         return { walk: shownLink(row), key, url: `${site.replace(/\/?$/, "/")}c/?k=${encodeURIComponent(key)}` };
       }
       case "withdrawLink": return { walk: shownLink(await s.withdraw(await s.ofHome(home, a.id))) };
@@ -79,4 +81,21 @@ export async function change(home: string, smartHomeId: string | undefined, op: 
       default: throw new BadRequest(`changeHomeCapture: no op ${op} (createLink, withdrawLink, comment, status)`);
     }
   });
+}
+
+/**
+ * Where a new walk reads its rooms from: the option asked for (open, of this
+ * home), "live" for the live configuration, or by default the newest open
+ * baseline option, else the newest open option, else the live configuration.
+ */
+async function sourceOf(home: string, asked: unknown): Promise<string | undefined> {
+  const open = (await configs().listOptions(home)).filter((o) => (o.status ?? "open") === "open");
+  if (asked === "live") return undefined;
+  if (asked !== undefined && asked !== null && asked !== "") {
+    const o = open.find((x) => x.id === String(asked));
+    if (!o) throw new BadRequest(`${asked} is no open option of this home`);
+    return o.id;
+  }
+  const newest = (xs: typeof open) => xs.sort((x, y) => x.id.localeCompare(y.id, undefined, { numeric: true })).at(-1)?.id;
+  return newest(open.filter((o) => o.purpose === "baseline")) ?? newest(open);
 }

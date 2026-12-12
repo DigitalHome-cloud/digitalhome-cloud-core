@@ -90,7 +90,8 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
       return JSON.stringify(await boards.catalogueSearch(row.smartHomeId, q));
     }
     case "homeCapture": return JSON.stringify(await capture.read(home, String(args.op), parsedArgs(args.args)));
-    case "changeHomeCapture": return JSON.stringify(await capture.change(home, row.smartHomeId, String(args.op), parsedArgs(args.args), by, SITE_URL));
+    // a comment from claude.ai says so (claude:…); the person's own say user:…
+    case "changeHomeCapture": return JSON.stringify(await capture.change(home, row.smartHomeId, String(args.op), parsedArgs(args.args), kind === "chat" ? `claude:${identity.username}` : by, SITE_URL));
     default: throw new Error(`configurations: unknown field ${field}`);
   }
 };

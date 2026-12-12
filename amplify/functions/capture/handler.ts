@@ -50,10 +50,12 @@ async function handle(row: LinkRow, op: string, body: Record<string, unknown>) {
   if (why) return json(why.includes("handed in") ? 409 : 403, { error: why });
   switch (op) {
     case "hello": {
-      const g = await graphOf(home, null);
+      // the walk's source: an open option (rooms designed, not yet live), else the live configuration
+      let g = row.source ? await graphOf(home, row.source).catch(() => null) : null;
+      if (!g || g.kind !== "option") g = await graphOf(home, null);
       const draft = await store.readDraft(row);
       return json(200, {
-        link: shownLink(row), smartHomeId: row.smartHomeId ?? null, ...placesOf(g.ttl),
+        link: shownLink(row), smartHomeId: row.smartHomeId ?? null, from: g.id || null, ...placesOf(g.ttl),
         devices: readDevices(g.ttl).map((d) => ({ iri: d.iri, label: d.label, functions: d.functions, room: d.room?.iri ?? null })),
         functions: FUNCTIONS, entries: draft.entries,
       });
@@ -74,12 +76,12 @@ async function handle(row: LinkRow, op: string, body: Record<string, unknown>) {
     }
     case "photo": {
       const f = photoOf(body.file);
-      const r = await homeVault().upload(home, [{ ...f, thumb: true }], false);
+      const r = await homeVault().upload(home, [f], false);
       return json(200, r.files[0]);
     }
     case "photoDone": {
       const f = photoOf(body.file);
-      const r = await homeVault().commit(home, { ...f, thumb: true, caption: `Recorded on a walk (${row.label})` }, `capture:${row.id}`);
+      const r = await homeVault().commit(home, { ...f, caption: `Recorded on a walk (${row.label})` }, `capture:${row.id}`);
       return json(200, { status: r.status, sha256: r.item.sha256 });
     }
     case "submit": {
@@ -91,12 +93,12 @@ async function handle(row: LinkRow, op: string, body: Record<string, unknown>) {
   }
 }
 
-/** A photo as the phone offers it: a JPEG, PNG or WebP of at most 15 MB. */
+/** A photo as the phone offers it: a JPEG, PNG or WebP of at most 15 MB, with a thumbnail unless the phone could not make one. */
 function photoOf(raw: unknown): FileOffer {
   const f = (raw ?? {}) as FileOffer;
   if (!/\.(jpe?g|png|webp)$/i.test(String(f.name ?? ""))) throw new CaptureRefused("A photo is a JPEG, PNG or WebP.");
   if (!(Number(f.size) > 0 && Number(f.size) <= 15 * 1024 * 1024)) throw new CaptureRefused("A photo is at most 15 MB.");
-  return { sha256: f.sha256, size: Number(f.size), name: f.name, contentType: f.contentType || "image/jpeg", ...(f.takenAt ? { takenAt: String(f.takenAt) } : {}) };
+  return { sha256: f.sha256, size: Number(f.size), name: f.name, contentType: f.contentType || "image/jpeg", thumb: f.thumb !== false, ...(f.takenAt ? { takenAt: String(f.takenAt) } : {}) };
 }
 
 export const handler = async (event: LambdaFunctionURLEvent): Promise<LambdaFunctionURLResult> => {

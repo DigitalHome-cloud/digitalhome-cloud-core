@@ -81,6 +81,39 @@ describe("capture links", () => {
   });
 });
 
+describe("the walk's rooms", () => {
+  it("come from the newest open option (rooms designed, not yet live), else the live configuration", async () => {
+    const c = configs();
+    const opt = await c.createOption(H, `${H}-0001-0000`, "Spaces", "user:a");
+    const sp = applySpatial(LIVE, [{ op: "add", parent: LEVEL, cls: "rec:Garage", label: "Garage" }], { homeId: H });
+    const up = await c.options.stageUpload(opt.id);
+    f.objects.set(up.key, sp.ttl);
+    await c.saveOption(opt.id, up.key, 1, "user:a");
+    const w = await walk();
+    expect(w.walk.source).toBe(opt.id);
+    expect((await call(w.key, { op: "hello" })).body.rooms.map((r) => r.label).sort()).toEqual(["Garage", "Kitchen"]);
+    // asked for the live one, or an option that is not this home's
+    expect((await desk.change(H, undefined, "createLink", { source: "live" }, "user:a", "")).walk.source).toBeUndefined();
+    await expect(desk.change(H, undefined, "createLink", { source: `${OTHER}-p01` }, "user:a", "")).rejects.toThrow(/no open option/);
+    // once the option is live, the walk reads the live configuration
+    await c.promote(opt.id, "user:a");
+    const hello = await call(w.key, { op: "hello" });
+    expect(hello.body.from).toBe(`${H}-0002-0000`);
+    expect(hello.body.rooms.map((r) => r.label).sort()).toEqual(["Garage", "Kitchen"]);
+  });
+});
+
+describe("a home with no configuration yet", () => {
+  it("offers only new rooms, on floors named on the phone", async () => {
+    const EMPTY = "h-emptyhomea";
+    const w = await walk(EMPTY);
+    const hello = await call(w.key, { op: "hello" });
+    expect(hello).toMatchObject({ status: 200, body: { rooms: [], levels: [], devices: [] } });
+    const e = await call(w.key, { op: "saveEntry", entry: { room: { label: "Kitchen", cls: "dhc:Kitchen", levelName: "Ground floor" }, functions: ["sockets/passive/socket"], device: { label: "Socket" } } });
+    expect(e.status).toBe(200);
+  });
+});
+
 describe("a walk", () => {
   it("fills entry by entry, keeps photos in the vault, and goes to the inbox", async () => {
     const w = await walk();

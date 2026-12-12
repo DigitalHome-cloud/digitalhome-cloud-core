@@ -31,6 +31,8 @@ export interface LinkRow {
   /** Epoch seconds; also the table's TTL once a draft is done or the link withdrawn long ago. */
   expiresAt: number; withdrawn?: boolean;
   status: Status; entries: number; submittedAt?: string; takenAt?: string; option?: string;
+  /** Where the phone's rooms and devices come from: an open option (<homeId>-pNN), or none for the live configuration. The baseline goes into that option. */
+  source?: string;
 }
 
 const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -55,6 +57,7 @@ export const shownLink = (r: LinkRow) => ({
   id: r.id, label: r.label, createdAt: r.createdAt, createdBy: r.createdBy, expiresAt: new Date(r.expiresAt * 1000).toISOString(),
   withdrawn: Boolean(r.withdrawn), status: r.status, entries: r.entries,
   ...(r.submittedAt ? { submittedAt: r.submittedAt } : {}), ...(r.takenAt ? { takenAt: r.takenAt } : {}), ...(r.option ? { option: r.option } : {}),
+  ...(r.source ? { source: r.source } : {}),
 });
 
 /* --------------------------------------------------------------- drafts -- */

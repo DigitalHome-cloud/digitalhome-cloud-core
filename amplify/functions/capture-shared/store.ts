@@ -24,7 +24,7 @@ export class CaptureStore {
   private get c(): Clients { return this.clients ?? awsClients(); }
 
   /** A new link and its empty draft; the token is returned once, here. */
-  async create(home: string, smartHomeId: string | undefined, label: unknown, hours: unknown, by: string): Promise<{ row: LinkRow; key: string }> {
+  async create(home: string, smartHomeId: string | undefined, label: unknown, hours: unknown, by: string, source?: string): Promise<{ row: LinkRow; key: string }> {
     const h = hours === undefined || hours === null || hours === "" ? DEFAULT_HOURS : Number(hours);
     if (!Number.isFinite(h) || h < 1 || h > LIMIT.hours) throw new CaptureRefused(`A link lasts 1 to ${LIMIT.hours} hours.`);
     const name = String(label ?? "").trim().slice(0, LIMIT.label) || `Walk ${new Date().toISOString().slice(0, 10)}`;
@@ -32,6 +32,7 @@ export class CaptureStore {
     const row: LinkRow = {
       id: mintId("c"), homeId: home, ...(smartHomeId ? { smartHomeId } : {}), label: name, keyHash: hashKey(key),
       createdAt: new Date().toISOString(), createdBy: by, expiresAt: Math.floor(Date.now() / 1000 + h * 3600), status: "open", entries: 0,
+      ...(source ? { source } : {}),
     };
     await this.writeDraft({ id: row.id, homeId: home, label: name, entries: [], comments: [] });
     await this.c.ddb.send(new PutItemCommand({ TableName: TABLE(), Item: marshall(row), ConditionExpression: "attribute_not_exists(id)" }));
