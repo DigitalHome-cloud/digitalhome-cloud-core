@@ -20,6 +20,7 @@ import { articles, parse } from "../market-shared/articles";
 import { PACK_SELLER, packOf, packRefusal, packsOf, type Pack } from "../board-shared/packs";
 import { DEVICE_OPS, applyDevices, isDeviceOp, readDevices, type DeviceOp } from "../device-shared/device";
 import { FUNCTIONS } from "../capture-shared/functions.generated";
+import { PRACTICE } from "../board-shared/practice.generated";
 
 /** The boards and what is in the rooms: what the boards page, the circuit designer and claude.ai read. */
 const view = (ttl: string) => ({ ...readBoards(ttl), devices: readDevices(ttl) });
@@ -44,6 +45,8 @@ export const BOARD_TYPES = {
   endpointKinds: ["socket", "light", "switch", "appliance", "outlet"],
   /** room → function → device: the three levels, with each device type's class, symbol and circuits. */
   functions: FUNCTIONS,
+  /** DHC's house rules an editor keeps as it goes: at most this many circuits below one RCD. */
+  rcdMaxCircuits: Number(PRACTICE.rules.find((r) => r.check === "rcdCircuits")?.params?.max ?? 8),
 };
 
 /** A template's pack (ADR 0028): its name, its preferred seller, and whether this person may build from it. */
