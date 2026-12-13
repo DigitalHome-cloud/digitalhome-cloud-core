@@ -51,7 +51,10 @@ const tail = (iri: string) => iri.slice(Math.max(iri.lastIndexOf("/"), iri.lastI
 
 export type Value = string | number | boolean | Point[];
 export type Point = [number, number];
-export interface Located { iri: string; id: string; label: string; types: string[]; /** Where it is drawn on its level's plan, in metres. */ at?: Point }
+export interface Located {
+  iri: string; id: string; label: string; types: string[]; /** Where it is drawn on its level's plan, in metres. */ at?: Point;
+  /** The cabinet it is mounted on (rec:mountedOn, ADR 0032): drawn with the cabinet, not on its own. */ on?: string;
+}
 /** A door or window in a room's wall: its centre on the plan (it sits on the nearest wall) and its width, in metres. */
 export interface Opening { iri: string; id: string; cls: string; kind: "door" | "window"; label: string; at?: Point; width?: number }
 export interface SpaceNode {
@@ -161,7 +164,11 @@ export function readSpatial(ttl: string): Tree {
         const ok = openingOf(g, x.value);
         if (ok) { n.openings.push(ok); continue; }
         const spot = spotOf(one(g, x.value, SPOT)?.value);
-        n.located.push({ iri: x.value, id: tail(x.value), label: one(g, x.value, LABEL)?.value ?? "", types: g.getObjects(x, TYPE, null).map((t) => short(t.value)), ...(spot ? { at: spot } : {}) });
+        const on = one(g, x.value, REC + "mountedOn")?.value;
+        n.located.push({
+          iri: x.value, id: tail(x.value), label: one(g, x.value, LABEL)?.value ?? "", types: g.getObjects(x, TYPE, null).map((t) => short(t.value)),
+          ...(spot ? { at: spot } : {}), ...(on ? { on } : {}),
+        });
       }
     }
   }

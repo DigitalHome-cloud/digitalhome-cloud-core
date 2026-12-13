@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { Parser, Store } from "n3";
 import { applyDevices } from "../../amplify/functions/device-shared/device.ts";
+import { readSpatial } from "../../amplify/functions/spatial-shared/spatial.ts";
 import {
   applyNetwork, ipNumber, macText, networkFindings, readNetwork, reservations, subnetOf, suggestAddresses,
 } from "../../amplify/functions/network-shared/network.ts";
@@ -136,6 +137,14 @@ describe("the cabinet", () => {
     expect(m.devices.find((d) => d.label === "Hue bridge").room.label).toBe("2.4 Cedrik");
     const g = graph(c.ttl);
     expect(g.getObjects(c.refs.ccu, `${REC}mountedOn`, null)[0].value).toBe(c.refs.shelf);
+    // on the floor plan the cabinet is in its room, and what is mounted on it says so
+    const located = [];
+    const walk = (n) => { located.push(...n.located); n.children.forEach(walk); };
+    const tree = readSpatial(c.ttl);
+    [tree.site, ...tree.loose].filter(Boolean).forEach(walk);
+    expect(located.find((l) => l.iri === c.refs.shelf)).toMatchObject({ label: "Network shelf", types: expect.arrayContaining(["brick:ICT_Rack"]) });
+    expect(located.find((l) => l.iri === c.refs.ccu).on).toBe(c.refs.shelf);
+    expect(located.find((l) => l.label === "Washer").on).toBeUndefined();
   });
 
   it("keeps height units apart in a rack", () => {

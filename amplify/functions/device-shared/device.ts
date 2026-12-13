@@ -7,7 +7,9 @@
  * A device is one node, typed with the class of each function it has (the
  * function vocabulary, schema/skos/capture-functions.ttl), located in a space
  * both ways (rec:locatedIn, rec:isLocationOf, as the boards), with the
- * concepts picked (dhp:function), notes, a barcode and an article. A device
+ * concepts picked (dhp:function), notes, a barcode and an article. The unit of
+ * the home's inventory it is (darkfactory ADR 0032) is REC's: rec:assetTag (the
+ * unit's id) and rec:serialNumber. A device
  * with several functions stays one node. What feeds it is the board's business
  * (dhp:onCircuit, board-shared addEndpoint), as the pro edge's points.
  *
@@ -33,12 +35,13 @@ export const INSTANCE = "https://digitalhome.cloud/instance/";
 const PREFIXES = { rdf: RDF, rdfs: RDFS, dhc: DHC, dhp: DHP, rec: REC, brick: BRICK, s223: S223, dhf: FUNCTIONS_IRI };
 const P = {
   fn: DHP + "function", notes: RDFS + "comment", barcode: DHP + "barcode", partner: DHP + "partner", reference: DHP + "reference",
+  assetTag: REC + "assetTag", serial: REC + "serialNumber",
   located: REC + "locatedIn", locationOf: REC + "isLocationOf", onCircuit: DHP + "onCircuit", kind: DHP + "kind", toVerify: DHP + "toVerify",
 };
 const POINT = DHP + "Point";
 const LONG: Record<string, string> = { "brick:": BRICK, "rec:": REC, "dhc:": DHC, "s223:": S223 };
 const long = (c: string) => { for (const [p, l] of Object.entries(LONG)) if (c.startsWith(p)) return l + c.slice(p.length); return c; };
-const LIMIT = { ops: 300, label: 80, notes: 2000, functions: 6, barcode: 64 };
+const LIMIT = { ops: 300, label: 80, notes: 2000, functions: 6, barcode: 64, unit: 64 };
 
 export const BY_CODE: Record<string, FunctionConcept> = Object.fromEntries(FUNCTIONS.map((f) => [f.code, f]));
 const conceptIri = (code: string) => FUNCTIONS_IRI + code.replace(/\//g, "-");
@@ -51,6 +54,8 @@ export interface Device {
   notes?: string; barcode?: string; article?: { seller: string; reference: string };
   /** The circuit it hangs on (board-shared), and the pro edge's end-point kind. */
   circuit?: string; kind?: string; toVerify?: boolean;
+  /** The unit of the home's inventory it is: the unit's id (rec:assetTag) and serial (rec:serialNumber). */
+  unit?: { id: string; serial?: string };
 }
 
 const parse = (ttl: string) => new Store(new Parser().parse(ttl ?? ""));
@@ -74,6 +79,8 @@ export function readDevices(ttl: string): Device[] {
     const seller = str(g, iri, P.partner), reference = str(g, iri, P.reference); if (seller && reference) d.article = { seller, reference };
     const c = str(g, iri, P.onCircuit); if (c) d.circuit = tail(c);
     if (str(g, iri, P.toVerify) === "true") d.toVerify = true;
+    const unit = str(g, iri, P.assetTag), serial = str(g, iri, P.serial);
+    if (unit) d.unit = { id: unit, ...(serial ? { serial } : {}) };
     return d;
   }).sort((a, b) => (a.room?.label ?? "~").localeCompare(b.room?.label ?? "~") || a.label.localeCompare(b.label));
 }
@@ -87,13 +94,16 @@ const mint = (kind: string) => {
   return `${kind}-${s}`;
 };
 
+/** The unit of the inventory a device is: its id, and its serial when it has one. */
+type Unit = { id: string; serial?: string };
+
 /** A function: a level-3 code of the vocabulary, or "other:<text>" (its class then comes from `cls`, else brick:Equipment). */
 type Fn = string;
 export type DeviceOp =
   | { op: "addRoomDevice"; label: string; room?: string; functions: Fn[]; cls?: string; notes?: string; barcode?: string;
-      article?: { seller: string; reference: string }; toVerify?: boolean; ref?: string }
+      article?: { seller: string; reference: string }; toVerify?: boolean; unit?: Unit; ref?: string }
   | { op: "setRoomDevice"; device: string; label?: string; room?: string | null; functions?: Fn[]; notes?: string | null; barcode?: string | null;
-      article?: { seller: string; reference: string } | null; toVerify?: boolean }
+      article?: { seller: string; reference: string } | null; toVerify?: boolean; unit?: Unit | null }
   | { op: "removeRoomDevice"; device: string };
 
 export interface DeviceOptions { homeId: string; refs?: Record<string, string> }
@@ -174,6 +184,16 @@ export function applyDevices(ttl: string, ops: DeviceOp[], o: DeviceOptions): { 
     put(d, P.partner, a ? literal(text(a.seller, "A seller", LIMIT.label)) : null);
     put(d, P.reference, a ? literal(text(a.reference, "A reference", LIMIT.label)) : null);
   };
+  /** One unit is one device: linking it here unlinks no other, it is refused. */
+  const unit = (d: string, u: Unit | null | undefined) => {
+    if (u === undefined) return;
+    if (u === null) { put(d, P.assetTag, null); put(d, P.serial, null); return; }
+    const id = text(u?.id, "A unit's id", LIMIT.unit);
+    const other = g.getSubjects(P.assetTag, null, null).map((t) => t.value).find((x) => x !== d && str(g, x, P.assetTag) === id);
+    if (other) throw new DeviceRefused(`That unit is already ${nameOf(g, other)}.`);
+    put(d, P.assetTag, literal(id));
+    put(d, P.serial, u.serial ? literal(text(u.serial, "A serial number", LIMIT.unit)) : null);
+  };
   const optional = (d: string, p: string, v: unknown, what: string, max: number) => {
     if (v === undefined) return;
     put(d, p, v === null || v === "" ? null : literal(text(v, what, max)));
@@ -192,6 +212,7 @@ export function applyDevices(ttl: string, ops: DeviceOp[], o: DeviceOptions): { 
             optional(d, P.notes, op.notes, "Notes", LIMIT.notes);
             optional(d, P.barcode, op.barcode, "A barcode", LIMIT.barcode);
             article(d, op.article);
+            unit(d, op.unit);
             if (op.toVerify) put(d, P.toVerify, literal("true"));
             if (op.ref) refs[op.ref] = d;
             break;
@@ -204,6 +225,7 @@ export function applyDevices(ttl: string, ops: DeviceOp[], o: DeviceOptions): { 
             optional(d, P.notes, op.notes, "Notes", LIMIT.notes);
             optional(d, P.barcode, op.barcode, "A barcode", LIMIT.barcode);
             article(d, op.article);
+            unit(d, op.unit);
             if (op.toVerify !== undefined) put(d, P.toVerify, op.toVerify ? literal("true") : null);
             break;
           }
