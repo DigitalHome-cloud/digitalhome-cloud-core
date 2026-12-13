@@ -800,6 +800,15 @@ edgeNetworkFn.addToRolePolicy(new PolicyStatement({
   actions: ["s3:PutObject"],
   resources: [`${bucket.bucketArn}/configurations/scans/*`],
 }));
+// The Portal's /network and claude.ai's network tool read the latest scan
+// (configurations function): with no scan yet, GetObject answers 404 (not
+// 403) only with ListBucket on that prefix.
+configurationsFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["s3:ListBucket"],
+  resources: [bucket.bucketArn],
+  conditions: { StringLike: { "s3:prefix": ["configurations/scans/*"] } },
+}));
 backend.edgeNetwork.addEnvironment("HOME_CONFIG_VERSIONS_TABLE_NAME", homeConfigVersionsTable.tableName);
 backend.edgeNetwork.addEnvironment("HOME_CONFIG_OPTIONS_TABLE_NAME", homeConfigOptionsTable.tableName);
 backend.edgeNetwork.addEnvironment("DIGITALHOME_TABLE_NAME", digitalHomeTable.tableName);
