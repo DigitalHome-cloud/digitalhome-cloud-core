@@ -73,6 +73,8 @@ const Q = {
   termProposals: `query TP { termProposals }`,
   changeSpaces: `mutation CS($homeId: String!, $option: String, $ops: AWSJSON!, $label: String, $purpose: String) { changeHomeSpaces(homeId: $homeId, option: $option, ops: $ops, label: $label, purpose: $purpose) }`,
   boards: `query HB($homeId: String!, $id: String, $types: Boolean) { homeBoards(homeId: $homeId, id: $id, types: $types) }`,
+  network: `query HN($homeId: String!, $id: String, $types: Boolean) { homeNetwork(homeId: $homeId, id: $id, types: $types) }`,
+  changeNetwork: `mutation CN($homeId: String!, $option: String, $ops: AWSJSON!, $label: String) { changeHomeNetwork(homeId: $homeId, option: $option, ops: $ops, label: $label) }`,
   changeBoards: `mutation CB($homeId: String!, $option: String, $ops: AWSJSON!, $label: String, $purpose: String) { changeHomeBoards(homeId: $homeId, option: $option, ops: $ops, label: $label, purpose: $purpose) }`,
   capture: `query HC($homeId: String!, $op: String!, $args: AWSJSON) { homeCapture(homeId: $homeId, op: $op, args: $args) }`,
   changeCapture: `mutation CC($homeId: String!, $op: String!, $args: AWSJSON) { changeHomeCapture(homeId: $homeId, op: $op, args: $args) }`,
@@ -233,6 +235,45 @@ async function changeBoardsOf(port: Port, homeId: string, option: unknown, ops: 
     ...shownBoards(r),
     next: r.status === "ok" ? `The option ${r.option} holds it; nothing is live yet. ${mayPromote(port.groups) ? "promote_option makes it live, after the person says so." : `Promote it on the site when ready: ${port.site}configurations/`}` : undefined,
   };
+}
+
+/* The network (darkfactory ADR 0032): ids, not IRIs, and the scan beside each device. */
+type NetAnswer = {
+  id?: string; kind?: string; status?: string; option?: string; version?: number; problems?: string[]; refs?: Record<string, string>;
+  network: { subnet?: string; dhcpStart?: string; dhcpEnd?: string; gateway?: { label: string; ip?: string };
+    devices: Array<{ iri: string; id: string; label: string; role: string; room?: { label: string }; ip?: string; mac?: string; hostname?: string; addressing?: string;
+      uplink?: { iri: string; label: string; medium?: string }; mount?: { cabinet: string; position: number; height: number }; toVerify?: boolean }>;
+    cabinets: Array<{ id: string; label: string; form: string; size: number; room?: { label: string }; devices: Array<{ label: string; position: number; height: number }> }> };
+  findings: Array<{ level: string; message: string }>; reservations: Array<Record<string, string>>;
+  suggestion: { ops: Array<{ device: string; ip?: string; addressing?: string }>; left: string[] };
+  scan?: { at: string; devices: Array<{ iri: string; status: string; seen?: Record<string, unknown> }>; unknown: Array<Record<string, unknown>> } | null;
+  types?: unknown;
+};
+const idOf = (iri: string) => iri.replace(/^.*\//, "");
+function shownNetwork(r: NetAnswer) {
+  const n = r.network;
+  const seen = new Map((r.scan?.devices ?? []).map((d) => [d.iri, d]));
+  const label = new Map(n.devices.map((d) => [d.iri, d.label]));
+  return {
+    network: { subnet: n.subnet ?? null, dhcpRange: n.dhcpStart && n.dhcpEnd ? `${n.dhcpStart}–${n.dhcpEnd}` : null, gateway: n.gateway ?? null },
+    devices: n.devices.map((d) => ({
+      id: d.id, name: d.label, role: d.role, room: d.room?.label ?? null, ip: d.ip ?? null, mac: d.mac ?? null, hostname: d.hostname ?? null,
+      addressing: d.addressing ?? null, uplink: d.uplink ? `${d.uplink.label}${d.uplink.medium ? ` (${d.uplink.medium})` : ""}` : null,
+      ...(d.mount ? { cabinet: { id: idOf(d.mount.cabinet), at: d.mount.position, height: d.mount.height } } : {}),
+      ...(d.toVerify ? { toVerify: true } : {}),
+      ...(r.scan ? { scan: seen.get(d.iri)?.status ?? "notSeen", ...(seen.get(d.iri)?.seen ? { seenAs: seen.get(d.iri)!.seen } : {}) } : {}),
+    })),
+    cabinets: n.cabinets.map((c) => ({ id: c.id, name: c.label, form: c.form, [c.form === "rack" ? "units" : "shelves"]: c.size, room: c.room?.label ?? null,
+      holds: c.devices.map((d) => `${c.form === "rack" ? "U" : "shelf "}${d.position}${d.height > 1 ? `–${d.position + d.height - 1}` : ""}: ${d.label}`) })),
+    findings: r.findings.map((f) => `${f.level}: ${f.message}`),
+    reservations: r.reservations,
+    suggested: r.suggestion.ops.map((o) => `${label.get(o.device) ?? idOf(o.device)} → ${o.ip} (${o.addressing})`),
+    ...(r.scan ? { scan: { at: r.scan.at, notInConfiguration: r.scan.unknown } } : { scan: null }),
+  };
+}
+async function networkOf(port: Port, homeId: string, version: unknown, types = false): Promise<NetAnswer> {
+  const id = typeof version === "string" && version.trim() ? version.trim() : null;
+  return unwrap((await port.gql<{ homeNetwork: unknown }>(Q.network, { homeId, id, types })).homeNetwork) as NetAnswer;
 }
 
 const OPTION = { type: "string", description: "The open planning option to change (<homeId>-pNN). Left out: a new option from the live configuration." };
@@ -631,6 +672,42 @@ export const TOOLS: Tool[] = [
       const bad = (a.changes as Array<{ op?: string }>).find((c) => !allowed.includes(String(c?.op)));
       if (bad) throw new Error(`${bad.op ?? "?"} is not a device change: ${allowed.join(", ")}. Boards change with change_board.`);
       return changeBoardsOf(port, h.homeId, a.option, a.changes, a.label);
+    },
+  },
+  {
+    name: "network",
+    title: "A home's network",
+    description: "The home's LAN from its configuration: subnet, DHCP range, the router (gateway), every network device with its room, IP, MAC, hostname, how it gets its address (reserved on the router, set on the device, or dynamic) and what it connects through (ethernet, WiFi, powerline); the cabinets (a rack with height units or a wall shelf) and what sits where; the findings (duplicates, fixed addresses inside the DHCP range, reservations without a MAC or over the router's limit, infrastructure without a fixed address, no edge server); the reservations to enter on the router; suggested fixed addresses; and, when the home's devops edge has scanned the LAN, what it saw beside each device and what answered that the configuration lacks. Those are often personal phones and laptops: never add them unless the person says so.",
+    inputSchema: obj({ home: HOME, version: VERSION }, ["home"]),
+    annotations: READ,
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const r = await networkOf(port, h.homeId, a.version);
+      return { version: r.id, kind: r.kind, ...shownNetwork(r) };
+    },
+  },
+  {
+    name: "change_network",
+    title: "Change the network",
+    description: "CHANGES a planning option, never the live configuration, all or nothing: the home's network and its cabinet. Each change is {op, …}: setNetwork {subnet? (\"192.168.1.0/24\"), dhcpStart?, dhcpEnd?}, setAddress {device, ip?, mac?, hostname?, addressing? (reserved | device | dynamic)} (null clears), leaveNetwork {device}, connect {device, to (its uplink), medium? (ethernet | wifi-2.4 | wifi-5 | wifi-6 | powerline)}, disconnect {device}, addCabinet {label, form (rack | shelf), size (height units or shelves), room?, ref?}, setCabinet {cabinet, label?, size?, room?}, removeCabinet {cabinet}, mount {device, cabinet, position (rack: lowest unit, 1 at the bottom; shelf: 1 at the top), height?}, unmount {device}, suggestAddresses {} (applies the suggested fixed addresses); and the device changes of change_devices (addRoomDevice …) to add a network device first. Devices and cabinets are named by their id from network; an op may carry ref:\"x\" and a later one name \"$x\". The router keeps reservations only when someone enters them on its page: give the person the list from network afterwards.",
+    inputSchema: obj({
+      home: HOME, option: OPTION, label: { type: "string", description: "A new option's name, e.g. Network." },
+      changes: { type: "array", items: { type: "object" }, description: "e.g. [{op:\"addRoomDevice\", label:\"DHC edge server\", room:\"room-ab12cd34\", functions:[\"network/controlled/gateway\"], cls:\"brick:Server\", toVerify:true, ref:\"e\"}, {op:\"setAddress\", device:\"$e\", ip:\"192.168.1.4\", addressing:\"reserved\"}]" },
+    }, ["home", "changes"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      if (!Array.isArray(a.changes) || !a.changes.length) throw new Error("changes is a list of changes.");
+      const r = unwrap((await port.gql<{ changeHomeNetwork: unknown }>(Q.changeNetwork, {
+        homeId: h.homeId, option: typeof a.option === "string" && a.option.trim() ? a.option.trim() : null, ops: JSON.stringify(a.changes),
+        label: typeof a.label === "string" && a.label.trim() ? a.label.trim() : null,
+      })).changeHomeNetwork) as NetAnswer;
+      return {
+        status: r.status, option: r.option, version: r.version, ...(r.problems?.length ? { problems: r.problems } : {}),
+        ...(r.refs && Object.keys(r.refs).length ? { made: Object.fromEntries(Object.entries(r.refs).map(([k, v]) => [k, idOf(v)])) } : {}),
+        ...shownNetwork(r),
+        next: r.status === "ok" ? `The option ${r.option} holds it; nothing is live yet. ${mayPromote(port.groups) ? "promote_option makes it live, after the person says so." : `Promote it on the site when ready: ${port.site}configurations/`} Reservations still have to be entered on the router.` : undefined,
+      };
     },
   },
   {

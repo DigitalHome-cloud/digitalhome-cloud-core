@@ -20,6 +20,8 @@
 //   boardCatalogue(homeId, query)                                  articles on offer in the home's country
 //   homeCapture(homeId, op, args?)                                 the home's walks (ADR 0029): links, draft, photo
 //   changeHomeCapture(homeId, op, args?)                           createLink, withdrawLink, comment, status
+//   homeNetwork(homeId, id?, types?, scan?, reservationLimit?)      the LAN, cabinets, findings, the edge's scan beside it (ADR 0032)
+//   changeHomeNetwork(homeId, option?, baseVersion?, ops, label?)  edits to an option's network and devices, all or none
 
 import type { AppSyncIdentityCognito, AppSyncResolverEvent } from "aws-lambda";
 import { clientKindOf } from "../mcp-shared/clientName";
@@ -28,6 +30,7 @@ import * as api from "../configurations-shared/api";
 import * as boards from "../configurations-shared/boards";
 import * as tags from "../configurations-shared/tags";
 import * as capture from "../configurations-shared/capture";
+import * as network from "../configurations-shared/network";
 
 const SITE_URL = process.env.SITE_URL || "http://localhost:8000/";
 
@@ -39,7 +42,8 @@ type Args = Record<string, unknown>;
  * dhc-professional; seeding, minors, withdrawals and tags are the site's.
  */
 export const CHAT_FIELDS = new Set(["homeConfigurations", "homeConfigurationGraph", "createHomeConfigOption", "saveHomeConfigOption", "promoteHomeConfigOption",
-  "homeSpaces", "changeHomeSpaces", "homeBoards", "changeHomeBoards", "homeBoardBom", "boardCatalogue", "homeCapture", "changeHomeCapture"]);
+  "homeSpaces", "changeHomeSpaces", "homeBoards", "changeHomeBoards", "homeBoardBom", "boardCatalogue", "homeCapture", "changeHomeCapture",
+  "homeNetwork", "changeHomeNetwork"]);
 export const CHAT_PROMOTERS = ["dhc-admins", "dhc-professional"];
 
 export const handler = async (event: AppSyncResolverEvent<Args>) => {
@@ -84,6 +88,8 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
     case "changeHomeSpaces": return JSON.stringify(await api.changeSpaces(home, args, by));
     case "homeBoards": return JSON.stringify(await boards.boards(home, row.smartHomeId, args, who.groups));
     case "changeHomeBoards": return JSON.stringify(await boards.changeBoards(home, row.smartHomeId, args, by, who.groups));
+    case "homeNetwork": return JSON.stringify(await network.network(home, args));
+    case "changeHomeNetwork": return JSON.stringify(await network.changeNetwork(home, args, by));
     case "homeBoardBom": return JSON.stringify(await boards.boardBom(home, row.smartHomeId, args));
     case "boardCatalogue": {
       const q = typeof args.query === "string" ? JSON.parse(args.query) : (args.query ?? {});

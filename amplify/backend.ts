@@ -53,6 +53,7 @@ import { inventory } from "./functions/inventory/resource";
 import { labels } from "./functions/labels/resource";
 import { organisations } from "./functions/organisations/resource";
 import { edgeVault } from "./functions/edgeVault/resource";
+import { edgeNetwork } from "./functions/edgeNetwork/resource";
 import { edgeDeviceApproval } from "./functions/edgeDeviceApproval/resource";
 import { adminDebug } from "./functions/adminDebug/resource";
 import { adminMfaGate } from "./functions/adminMfaGate/resource";
@@ -92,6 +93,7 @@ const backend = defineBackend({
   labels,
   organisations,
   edgeVault,
+  edgeNetwork,
   edgeDeviceApproval,
   adminDebug,
   adminMfaGate,
@@ -415,6 +417,7 @@ for (const fn of [
   backend.edgeTemplates,
   backend.edgeConfigurations,
   backend.edgeVault,
+  backend.edgeNetwork,
 ]) {
   fn.addEnvironment("DEVICE_CODES_TABLE_NAME", deviceCodesTable.tableName);
   fn.addEnvironment("EDGE_REGISTRY_TABLE_NAME", edgeRegistryTable.tableName);
@@ -768,6 +771,40 @@ for (const [fn, def] of [[configurationsFn, backend.configurations], [edgeConfig
   def.addEnvironment("HOME_VAULT_TABLE_NAME", homeVaultTable.tableName);
 }
 
+// ─── A home's network for its devops edge (darkfactory ADR 0032) ────────────
+// edgeNetwork reads the configurations (never writes them) and keeps the
+// edge's latest LAN scan under configurations/scans/<homeId>/.
+const edgeNetworkFn = backend.edgeNetwork.resources.lambda;
+edgeNetworkFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["dynamodb:GetItem", "dynamodb:Query"],
+  resources: [homeConfigVersionsTable.tableArn, homeConfigOptionsTable.tableArn],
+}));
+edgeNetworkFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["dynamodb:GetItem", "dynamodb:Scan", "dynamodb:UpdateItem"],
+  resources: [digitalHomeTable.tableArn],
+}));
+edgeNetworkFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["dynamodb:GetItem"],
+  resources: [edgeRegistryTable.tableArn],
+}));
+edgeNetworkFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["s3:GetObject"],
+  resources: [`${bucket.bucketArn}/configurations/*`],
+}));
+edgeNetworkFn.addToRolePolicy(new PolicyStatement({
+  effect: Effect.ALLOW,
+  actions: ["s3:PutObject"],
+  resources: [`${bucket.bucketArn}/configurations/scans/*`],
+}));
+backend.edgeNetwork.addEnvironment("HOME_CONFIG_VERSIONS_TABLE_NAME", homeConfigVersionsTable.tableName);
+backend.edgeNetwork.addEnvironment("HOME_CONFIG_OPTIONS_TABLE_NAME", homeConfigOptionsTable.tableName);
+backend.edgeNetwork.addEnvironment("DIGITALHOME_TABLE_NAME", digitalHomeTable.tableName);
+backend.edgeNetwork.addEnvironment("STORAGE_BUCKET_NAME", bucket.bucketName);
+
 // ─── Recording a home's as-is on a phone (darkfactory ADR 0029) ──────────────
 // CaptureLinks: one row per walk — its link (the token's hash, found by the
 // byKey index), its home (byHome: the inbox), expiry, status and counts. The
@@ -1072,6 +1109,8 @@ const routes: Array<[string, typeof edgeAuthzFn]> = [
   ...["items", "upload", "commit", "url", "group", "tag"].map(
     (r) => [`/edge/v1/vault/${r}`, edgeVaultFn] as [string, typeof edgeAuthzFn]
   ),
+  ["/edge/v1/network/scan", edgeNetworkFn],
+  ["/edge/v1/network/get", edgeNetworkFn],
 ];
 for (const [path, fn] of routes) {
   edgeApi.addRoutes({

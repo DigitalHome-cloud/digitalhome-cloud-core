@@ -8,6 +8,7 @@ import { applyDevices } from "../../amplify/functions/device-shared/device.ts";
 import {
   applyNetwork, ipNumber, macText, networkFindings, readNetwork, reservations, subnetOf, suggestAddresses,
 } from "../../amplify/functions/network-shared/network.ts";
+import { cleanScan, compare } from "../../amplify/functions/configurations-shared/network.ts";
 
 const H = "h-example01";
 const I = `https://digitalhome.cloud/instance/${H}`;
@@ -201,5 +202,34 @@ describe("suggested addresses", () => {
 
   it("need a subnet", () => {
     expect(suggestAddresses(readNetwork(home().ttl)).left[0]).toMatch(/subnet/);
+  });
+});
+
+describe("the edge's scan", () => {
+  it("keeps only addresses that are addresses, trimmed, at most 512", () => {
+    const s = cleanScan({ at: "2026-12-13T10:00:00Z", devices: [
+      { ip: "192.168.1.2", mac: "B8:27:EB:F0:47:37", vendor: "Raspberry Pi", hostname: "ccu3-webui", ports: [80, 443, "x", 70000], role: "ccu" },
+      { ip: "not an ip", mac: "zz" }, { ip: "192.168.1.40", hostname: "x".repeat(500) },
+    ] }, "edge:e-1");
+    expect(s.by).toBe("edge:e-1");
+    expect(s.devices).toHaveLength(2);
+    expect(s.devices[0]).toEqual({ ip: "192.168.1.2", mac: "b8:27:eb:f0:47:37", vendor: "Raspberry Pi", hostname: "ccu3-webui", role: "ccu", ports: [80, 443] });
+    expect(s.devices[1].hostname).toHaveLength(120);
+    expect(() => cleanScan({ devices: "all" }, "edge:e-1")).toThrow(/devices is a list/);
+    expect(() => cleanScan({ devices: Array(513).fill({ ip: "192.168.1.9" }) }, "edge:e-1")).toThrow(/At most 512/);
+  });
+
+  it("is set beside the configuration by MAC, else by address; the rest is not in it", () => {
+    const net = readNetwork(today().ttl);
+    const c = compare(net, cleanScan({ devices: [
+      { ip: "192.168.1.2", mac: "b8:27:eb:f0:47:37" },     // CCU3: ok
+      { ip: "192.168.1.21", mac: "68:3a:48:5a:f8:27" },    // washer: another address than recorded
+      { ip: "192.168.1.1", mac: "aa:bb:cc:dd:ee:01" },     // modem, recorded without a MAC
+      { ip: "192.168.1.33", mac: "aa:bb:cc:dd:ee:ff", hostname: "someones-phone" },
+    ] }, "edge:e-1"));
+    const by = Object.fromEntries(c.devices.map((d) => [net.devices.find((x) => x.iri === d.iri).label, d.status]));
+    expect(by).toMatchObject({ CCU3: "ok", Washer: "otherIp", "Orange modem": "newMac", "Hue bridge": "notSeen" });
+    expect(c.unknown.map((d) => d.hostname)).toEqual(["someones-phone"]);
+    expect(compare(net, null)).toBeNull();
   });
 });
