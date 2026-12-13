@@ -451,8 +451,9 @@ export function networkFindings(net: Network, o: FindingOptions = {}): NetworkFi
     if (ip !== null) {
       byIp.set(ip, [...(byIp.get(ip) ?? []), d]);
       if (sub && !inSubnet(ip, sub)) out.push({ level: "error", code: "outside", message: `${d.label}: ${d.ip} isn't in ${net.subnet}.`, devices: [d.iri] });
-      else if (fixed && a !== null && b !== null && ip >= a && ip <= b) {
-        out.push({ level: "warning", code: "inRange", message: `${d.label}: the fixed address ${d.ip} is inside the DHCP range ${net.dhcpStart}–${net.dhcpEnd}, so the router may hand it to another device.`, devices: [d.iri] });
+      // a reservation inside the range is what routers expect; an address set on the device is not
+      else if (d.addressing === "device" && a !== null && b !== null && ip >= a && ip <= b) {
+        out.push({ level: "warning", code: "inRange", message: `${d.label} sets its own address ${d.ip}, inside the DHCP range ${net.dhcpStart}–${net.dhcpEnd}, so the router may hand it to another device too. Reserve it on the router (it needs the MAC), or move it outside the range.`, devices: [d.iri] });
       }
     }
     if (d.mac) byMac.set(d.mac, [...(byMac.get(d.mac) ?? []), d]);
@@ -484,11 +485,15 @@ export interface SuggestOptions {
 
 /**
  * setAddress ops that give every device on the network a fixed address: a
- * valid fixed address it already has is kept (set on the device stays so,
- * others become reservations); infrastructure gets the next free one in
- * .2–.9, the other devices with an address, a MAC or a network function in
- * .50–.79, never inside the DHCP range. Personal devices are not in the
- * configuration, so they stay dynamic.
+ * valid fixed address it already has is kept. Set on the device, it stays so
+ * outside the DHCP range; inside it, it becomes a reservation of the same
+ * address, so the router hands it to no one else (a router whose range takes
+ * the whole subnet, as Orange Belgium's). Infrastructure gets the next free
+ * address in .2–.9, the other devices with an address, a MAC or a network
+ * function in .50–.79, as reservations, which may lie inside the range. A
+ * device that holds a free address already keeps it, reserved: nothing
+ * changes for it.
+ * Personal devices are not in the configuration, so they stay dynamic.
  */
 export function suggestAddresses(net: Network, o: SuggestOptions = {}): { ops: NetworkOp[]; left: string[] } {
   const sub = net.subnet ? subnetOf(net.subnet) : null;
@@ -501,14 +506,14 @@ export function suggestAddresses(net: Network, o: SuggestOptions = {}): { ops: N
   for (const d of net.devices) { const ip = ipNumber(d.ip); if (ip !== null) count.set(ip, (count.get(ip) ?? 0) + 1); }
   const keeps = (d: NetDevice) => {
     const ip = ipNumber(d.ip);
-    return ip !== null && inSubnet(ip, sub) && !inDhcp(ip) && count.get(ip) === 1 && (d.addressing === "reserved" || d.addressing === "device");
+    return ip !== null && inSubnet(ip, sub) && count.get(ip) === 1 && (d.addressing === "reserved" || (d.addressing === "device" && !inDhcp(ip)));
   };
   for (const d of net.devices) if (keeps(d)) used.add(ipNumber(d.ip)!);
   const next = (role: Role) => {
     const [from, to] = ranges[role];
     for (let h = from; h <= to; h++) {
       const ip = sub.base + h;
-      if (inSubnet(ip, sub) && !used.has(ip) && !inDhcp(ip)) { used.add(ip); return ip; }
+      if (inSubnet(ip, sub) && !used.has(ip)) { used.add(ip); return ip; }
     }
     return null;
   };
@@ -517,10 +522,10 @@ export function suggestAddresses(net: Network, o: SuggestOptions = {}): { ops: N
   for (const d of [...wanted.filter((x) => x.role === "infrastructure"), ...wanted.filter((x) => x.role !== "infrastructure")]) {
     // a device that already holds a free, valid address outside the range keeps it
     const cur = ipNumber(d.ip);
-    let ip: number | null = cur !== null && inSubnet(cur, sub) && !inDhcp(cur) && !used.has(cur) && count.get(cur) === 1 ? cur : null;
+    let ip: number | null = cur !== null && inSubnet(cur, sub) && !used.has(cur) && count.get(cur) === 1 ? cur : null;
     if (ip !== null) used.add(ip); else ip = next(d.role);
     if (ip === null) { left.push(`${d.label}: no free address left in .${ranges[d.role][0]}–.${ranges[d.role][1]}.`); continue; }
-    ops.push({ op: "setAddress", device: d.iri, ip: ipText(ip), addressing: d.addressing === "device" ? "device" : "reserved" });
+    ops.push({ op: "setAddress", device: d.iri, ip: ipText(ip), addressing: d.addressing === "device" && !inDhcp(ip) ? "device" : "reserved" });
   }
   return { ops, left };
 }

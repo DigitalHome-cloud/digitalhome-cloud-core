@@ -39,11 +39,11 @@ function home() {
   ], { homeId: H }));
   return r;
 }
-/** The network as the modem shows it today (the DHCP range assumed .16–.49). */
+/** The network as the modem shows it today: its DHCP range takes the whole subnet, .2–.254. */
 function today() {
   const d = home();
   return ok(applyNetwork(d.ttl, [
-    { op: "setNetwork", subnet: "192.168.1.0/24", dhcpStart: "192.168.1.16", dhcpEnd: "192.168.1.49" },
+    { op: "setNetwork", subnet: "192.168.1.0/24", dhcpStart: "192.168.1.2", dhcpEnd: "192.168.1.254" },
     { op: "setAddress", device: "$modem", ip: "192.168.1.1", addressing: "device" },
     { op: "setAddress", device: "$ccu", ip: "192.168.1.2", mac: "B8-27-EB-F0-47-37", addressing: "device" },
     { op: "setAddress", device: "$ap", ip: "192.168.1.3", mac: "f4:06:8d:b5:aa:bf", addressing: "device" },
@@ -187,25 +187,30 @@ describe("findings", () => {
 });
 
 describe("suggested addresses", () => {
-  it("keep what is right, fix the infrastructure in .2–.9 and the devices in .50–.79", () => {
+  it("keep what is right, reserve what sets its own address inside the range, fix the infrastructure in .2–.9 and the devices in .50–.79", () => {
     const r = today();
     const net = readNetwork(r.ttl);
     const { ops, left } = suggestAddresses(net);
     expect(left).toEqual([]);
     const by = Object.fromEntries(ops.map((o) => [net.devices.find((d) => d.iri === o.device).label, `${o.ip} ${o.addressing}`]));
-    // the modem .1, CCU .2, devolo 1.4 .3 and the Hue .15 already are right: no op for them
+    // the modem .1 (outside the range) and the Hue .15 (reserved) already are right: no op for them;
+    // the CCU .2 and the devolo 1.4 .3 set their own address inside the range: reserved, same address
     expect(by).toEqual({
+      "CCU3": "192.168.1.2 reserved",
+      "devolo 1.4 Wohnzimmer": "192.168.1.3 reserved",
       "devolo 2.4 Cedrik": "192.168.1.4 reserved",
-      "Washer": "192.168.1.50 reserved",
-      "Dishwasher": "192.168.1.51 reserved",
+      // the washer keeps the address it has (.19), now reserved; the dishwasher had none: .50
+      "Washer": "192.168.1.19 reserved",
+      "Dishwasher": "192.168.1.50 reserved",
     });
     const after = readNetwork(ok(applyNetwork(r.ttl, ops, { homeId: H, refs: r.refs })).ttl);
     // only the devolo 2.4's MAC is missing: the modem needs it for the reservation
     const f = networkFindings(after).filter((x) => x.level !== "info");
     expect(f.map((x) => `${x.code} ${x.message.split(":")[0]}`)).toEqual(["noMac devolo 2.4 Cedrik"]);
     expect(reservations(after).map((x) => `${x.label} ${x.ip} ${x.mac ?? "-"}`)).toEqual([
+      "CCU3 192.168.1.2 b8:27:eb:f0:47:37", "devolo 1.4 Wohnzimmer 192.168.1.3 f4:06:8d:b5:aa:bf",
       "devolo 2.4 Cedrik 192.168.1.4 -", "Hue bridge 192.168.1.15 ec:b5:fa:94:94:4c",
-      "Washer 192.168.1.50 68:3a:48:5a:f8:27", "Dishwasher 192.168.1.51 48:26:4c:11:be:aa",
+      "Washer 192.168.1.19 68:3a:48:5a:f8:27", "Dishwasher 192.168.1.50 48:26:4c:11:be:aa",
     ]);
   });
 
