@@ -911,6 +911,50 @@ dhc:wiring a owl:DatatypeProperty ;
 # VIEW: network
 # ════════════════════════════════════════════════════════════
 
+dhc:addressing a owl:DatatypeProperty ;
+    rdfs:label "addressing"@en ;
+    rdfs:comment "How a device gets its rec:IPAddress: \"reserved\" (a reservation on the DHCP server), \"device\" (set on the device itself) or \"dynamic\" (any free address from the DHCP range)."@en ;
+    rdfs:range xsd:string .
+
+dhc:dhcpRangeEnd a owl:DatatypeProperty ;
+    rdfs:label "DHCP range end"@en ;
+    rdfs:comment "The last IPv4 address the network's DHCP server hands out by itself. On the rec:EquipmentCollection that is the network."@en ;
+    rdfs:domain rec:EquipmentCollection ;
+    rdfs:range xsd:string .
+
+dhc:dhcpRangeStart a owl:DatatypeProperty ;
+    rdfs:label "DHCP range start"@en ;
+    rdfs:comment "The first IPv4 address the network's DHCP server hands out by itself; fixed addresses belong outside the range. On the rec:EquipmentCollection that is the network."@en ;
+    rdfs:domain rec:EquipmentCollection ;
+    rdfs:range xsd:string .
+
+dhc:hostname a owl:DatatypeProperty ;
+    rdfs:label "hostname"@en ;
+    rdfs:comment "The name a device gives itself on the network (next to rec:IPAddress and rec:MACAddress). REC has no network name."@en ;
+    rdfs:range xsd:string .
+
+dhc:linkMedium a owl:DatatypeProperty ;
+    rdfs:label "link medium"@en ;
+    rdfs:comment "How a device reaches the device it is s223:connectedTo from: \"ethernet\", \"wifi-2.4\", \"wifi-5\", \"wifi-6\" or \"powerline\". 223P has wired and fibre Ethernet signals only."@en ;
+    rdfs:range xsd:string .
+
+dhc:mountPosition a owl:DatatypeProperty ;
+    rdfs:label "mount position"@en ;
+    rdfs:comment "Where a device sits on what it is rec:mountedOn: in a rack the lowest height unit it takes (1 at the bottom; its height is rec:heightRUs), on a shelf cabinet the shelf (1 at the top). REC records the mount, not the position."@en ;
+    rdfs:range xsd:integer .
+
+dhc:shelves a owl:DatatypeProperty ;
+    rdfs:label "shelves"@en ;
+    rdfs:comment "Number of shelves of a brick:ICT_Rack that is a wall shelf rather than a rack with height units (rec:heightRUs)."@en ;
+    rdfs:domain brick:ICT_Rack ;
+    rdfs:range xsd:integer .
+
+dhc:subnet a owl:DatatypeProperty ;
+    rdfs:label "subnet"@en ;
+    rdfs:comment "A home network's IPv4 subnet in CIDR notation, e.g. 192.168.1.0/24, on the rec:EquipmentCollection that is the network. Brick, REC and 223P have no subnet."@en ;
+    rdfs:domain rec:EquipmentCollection ;
+    rdfs:range xsd:string .
+
 
 # ════════════════════════════════════════════════════════════
 # VIEW: automation

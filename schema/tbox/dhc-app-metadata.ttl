@@ -1600,6 +1600,38 @@ rec:HVACZone rdfs:label "HLK-Zone"@de,
 # VIEW: network
 # ════════════════════════════════════════════════════════════
 
+dhc:addressing rdfs:label "Adressvergabe"@de,
+        "attribution d'adresse"@fr ;
+    dhc:designView "network" .
+
+dhc:dhcpRangeEnd rdfs:label "DHCP-Bereich Ende"@de,
+        "fin de la plage DHCP"@fr ;
+    dhc:designView "network" .
+
+dhc:dhcpRangeStart rdfs:label "DHCP-Bereich Anfang"@de,
+        "début de la plage DHCP"@fr ;
+    dhc:designView "network" .
+
+dhc:hostname rdfs:label "Hostname"@de,
+        "nom d'hôte"@fr ;
+    dhc:designView "network" .
+
+dhc:linkMedium rdfs:label "Verbindungsmedium"@de,
+        "support de liaison"@fr ;
+    dhc:designView "network" .
+
+dhc:mountPosition rdfs:label "Einbauposition"@de,
+        "position de montage"@fr ;
+    dhc:designView "network" .
+
+dhc:shelves rdfs:label "Fachböden"@de,
+        "étagères"@fr ;
+    dhc:designView "network" .
+
+dhc:subnet rdfs:label "Subnetz"@de,
+        "sous-réseau"@fr ;
+    dhc:designView "network" .
+
 
 # ════════════════════════════════════════════════════════════
 # VIEW: automation

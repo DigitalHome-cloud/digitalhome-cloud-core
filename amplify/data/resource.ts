@@ -752,6 +752,21 @@ const schema = a.schema({
     .handler(a.handler.function(configurations))
     .authorization((allow) => [allow.authenticated()]),
 
+  // ─── A home's network (ADR 0032): the LAN, addresses, cabinet, the edge's scan beside it ──
+  homeNetwork: a
+    .query()
+    .arguments({ homeId: a.string().required(), id: a.string(), types: a.boolean(), scan: a.boolean(), reservationLimit: a.integer() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  changeHomeNetwork: a
+    .mutation()
+    .arguments({ homeId: a.string().required(), option: a.string(), baseVersion: a.integer(), ops: a.json().required(), label: a.string(), reservationLimit: a.integer() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
   homeBoardBom: a
     .query()
     .arguments({ homeId: a.string().required(), id: a.string(), sellers: a.string().array() })

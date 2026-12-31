@@ -92,6 +92,24 @@ describe("devices in the rooms", () => {
   });
 });
 
+describe("the unit of the inventory a device is", () => {
+  it("is REC's asset tag and serial number, one unit to one device, and can be unlinked", () => {
+    let ttl = ok(applyDevices(SPACES, [
+      { op: "addRoomDevice", label: "Router", room: "room-living0", functions: ["network/controlled/router"], unit: { id: "u-router01", serial: "SN-1" }, ref: "r" },
+      { op: "addRoomDevice", label: "TV", room: "room-living0", functions: ["appliances/controlled/tv"], ref: "tv" },
+    ], { homeId: H }));
+    expect(ttl).toMatch(/rec:assetTag "u-router01"/);
+    expect(ttl).toMatch(/rec:serialNumber "SN-1"/);
+    const [router, tv] = ["Router", "TV"].map((l) => readDevices(ttl).find((d) => d.label === l));
+    expect(router.unit).toEqual({ id: "u-router01", serial: "SN-1" });
+    expect(tv.unit).toBeUndefined();
+    expect(applyDevices(ttl, [{ op: "setRoomDevice", device: tv.id, unit: { id: "u-router01" } }], { homeId: H }).problems[0]).toMatch(/already Router/);
+    ttl = ok(applyDevices(ttl, [{ op: "setRoomDevice", device: tv.id, unit: { id: "u-tv000001" } }, { op: "setRoomDevice", device: router.id, unit: null }], { homeId: H }));
+    expect(readDevices(ttl).map((d) => [d.label, d.unit])).toEqual([["Router", undefined], ["TV", { id: "u-tv000001" }]]);
+    expect(ttl).not.toMatch(/serialNumber/);
+  });
+});
+
 describe("end points on circuits", () => {
   const board = (ttl) => ok(applyBoards(ttl, [
     { op: "addBoard", label: "Main board", rows: 2, modulesPerRow: 13, ref: "b" },
