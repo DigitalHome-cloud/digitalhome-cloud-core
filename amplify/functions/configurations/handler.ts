@@ -38,13 +38,12 @@ type Args = Record<string, unknown>;
 
 /**
  * What claude.ai's token may do here (darkfactory ADR 0022): read, and work on
- * planning options. Making one live from a chat is for dhc-admins and
- * dhc-professional; seeding, minors, withdrawals and tags are the site's.
+ * planning options. Making one live is the person's approval, on the site only
+ * (ADR 0033); so are seeding, minors, withdrawals and tags.
  */
-export const CHAT_FIELDS = new Set(["homeConfigurations", "homeConfigurationGraph", "createHomeConfigOption", "saveHomeConfigOption", "promoteHomeConfigOption",
+export const CHAT_FIELDS = new Set(["homeConfigurations", "homeConfigurationGraph", "createHomeConfigOption", "saveHomeConfigOption",
   "homeSpaces", "changeHomeSpaces", "homeBoards", "changeHomeBoards", "homeBoardBom", "boardCatalogue", "homeCapture", "changeHomeCapture",
   "homeNetwork", "changeHomeNetwork"]);
-export const CHAT_PROMOTERS = ["dhc-admins", "dhc-professional"];
 
 export const handler = async (event: AppSyncResolverEvent<Args>) => {
   const identity = event.identity as AppSyncIdentityCognito | undefined;
@@ -56,10 +55,8 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
   const kind = await clientKindOf(event.identity);
   if (kind === "unknown") throw new Error("Which app this comes from could not be told just now. Try again in a moment.");
   if (kind === "chat") {
+    if (field === "promoteHomeConfigOption") throw new Error("An option is made live on the site, not from a chat.");
     if (!CHAT_FIELDS.has(String(field))) throw new Error("This is not done from a chat. Do it on the site.");
-    if (field === "promoteHomeConfigOption" && !who.groups.some((g) => CHAT_PROMOTERS.includes(g))) {
-      throw new Error("Making an option live from a chat is for professional plans and admins. Promote it on the site.");
-    }
     if ((field === "homeCapture" || field === "changeHomeCapture") && !capture.CHAT_CAPTURE_OPS.has(String(args.op))) {
       throw new Error("Capture links are made and withdrawn on the site.");
     }

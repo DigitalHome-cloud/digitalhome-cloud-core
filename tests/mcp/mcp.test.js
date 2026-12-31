@@ -5,10 +5,10 @@ import { describe, expect, it } from "vitest";
 
 import { CLAUDE_CALLBACKS, INSTRUCTIONS, authorizationServer, challenge, initialize, protectedResource, register, scopeOf } from "../../amplify/functions/mcp/protocol.ts";
 import { TokenRefused, verifyAccessToken } from "../../amplify/functions/mcp/token.ts";
-import { TOOLS, TURTLE_MAX, callTool, conceptsFor, mayPromote, toolList } from "../../amplify/functions/mcp/tools.ts";
+import { TOOLS, TURTLE_MAX, callTool, conceptsFor, toolList } from "../../amplify/functions/mcp/tools.ts";
 import { census, describe as describeIri, find, parse, rooms } from "../../amplify/functions/mcp/graph.ts";
 import { CHAT_CLIENT_NAME, clientKindOf, forgetClients, noChat } from "../../amplify/functions/mcp-shared/clientName.ts";
-import { CHAT_FIELDS, CHAT_PROMOTERS } from "../../amplify/functions/configurations/handler.ts";
+import { CHAT_FIELDS } from "../../amplify/functions/configurations/handler.ts";
 import { CHAT_OPS } from "../../amplify/functions/inventory/handler.ts";
 import { generated } from "../../scripts/mcp-concepts.mjs";
 import { applySpatial, choices, readSpatial } from "../../amplify/functions/spatial-shared/spatial.ts";
@@ -182,7 +182,7 @@ describe("tools", () => {
   it("lists every tool with a closed schema, and marks the changes", () => {
     for (const t of toolList()) expect(t.inputSchema.additionalProperties).toBe(false);
     const writes = TOOLS.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort();
-    expect(writes).toEqual(["add_device", "add_space", "apply_template", "baseline_from_capture", "change_board", "change_devices", "change_network", "change_space", "change_spaces", "comment_capture", "link_devices", "promote_option", "propose_terms", "put_in", "remove_space", "save_option", "take_out"]);
+    expect(writes).toEqual(["add_device", "add_space", "apply_template", "baseline_from_capture", "change_board", "change_devices", "change_network", "change_space", "change_spaces", "comment_capture", "link_devices", "propose_terms", "put_in", "remove_space", "save_option", "take_out"]);
     for (const t of TOOLS.filter((x) => !x.annotations.readOnlyHint)) expect(t.description).toMatch(/^CHANGES/);
   });
   it("finds a home by SmartHome ID and summarises its twin", async () => {
@@ -238,12 +238,13 @@ dhc:HeatPumpCircuitX a owl:Class ; rdfs:label "Heat pump circuit"@en ; rdfs:subC
     expect((await call("change_space", { home: "h-example01", space: "Nowhere", name: "x" }, port)).error).toMatch(/No space Nowhere/);
     expect(port.calls.some((c) => c.query.includes("promoteHomeConfigOption"))).toBe(false);
   });
-  it("promotes for professional plans and admins only", async () => {
-    expect(mayPromote(["dhc-standard"])).toBe(false);
-    const refused = await call("promote_option", { home: "h-example01", option: "h-example01-p01" }, fakePort(["dhc-standard"]));
-    expect(refused.out.refused).toBe(true);
-    const done = await call("promote_option", { home: "h-example01", option: "h-example01-p01" }, fakePort(["dhc-professional"]));
-    expect(done.out.status).toBe("ok");
+  it("cannot make an option live, whoever asks: that is approved on the site", async () => {
+    const port = fakePort(["dhc-admins", "dhc-professional"]);
+    expect(TOOLS.some((t) => t.name === "promote_option")).toBe(false);
+    const { out } = await call("save_option", { home: "h-example01", turtle: TTL }, port);
+    expect(out.next).toMatch(/approves it on the site/);
+    expect(INSTRUCTIONS).toMatch(/Only the person makes an option live/);
+    expect(JSON.stringify(toolList()) + INSTRUCTIONS).not.toMatch(/promote_option/);
   });
 });
 
@@ -259,9 +260,8 @@ describe("the second line", () => {
   it("lets the chat do what the tools do, and no more", () => {
     expect([...CHAT_OPS].sort()).toEqual(["article", "articles", "box", "boxes", "categories", "checkIn", "checkOut", "linkUnit", "receive", "resolve", "rooms", "unit", "units"]);
     expect(CHAT_FIELDS.has("seedHomeConfiguration")).toBe(false);
-    expect(CHAT_FIELDS.has("promoteHomeConfigOption")).toBe(true);
+    expect(CHAT_FIELDS.has("promoteHomeConfigOption")).toBe(false);
     for (const f of ["homeBoards", "changeHomeBoards", "homeBoardBom", "boardCatalogue", "homeNetwork", "changeHomeNetwork"]) expect(CHAT_FIELDS.has(f)).toBe(true);
-    expect(CHAT_PROMOTERS).toEqual(["dhc-admins", "dhc-professional"]);
   });
   it("noChat wraps a resolver", async () => {
     const fn = noChat("Thing", async () => "done");
