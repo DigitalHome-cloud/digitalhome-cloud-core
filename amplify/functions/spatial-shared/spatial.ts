@@ -1,7 +1,9 @@
 /**
  * A home's spaces in its configuration graph (darkfactory ADR 0025): the
  * site, its buildings and outdoor areas (an area holding its zones), the
- * buildings' levels and the rooms on them.
+ * buildings' levels, the rooms on them and the zones (rec:Zone) in a room: a
+ * part set aside for a use, without walls of its own. A zone on a level
+ * instead of in a room may span several of that level's rooms.
  *
  * Pure (n3 only), for the configurations function (the Portal's spaces page)
  * and the MCP's spatial tools, so a person and a chat follow the same rules,
@@ -14,7 +16,8 @@
  *
  * Only spatial facts are touched: everything else in the graph (the
  * electrical design, its rec:locatedIn) is kept, triple for triple.
- * Containment is written both ways, rec:hasPart and rec:isPartOf.
+ * Containment is written both ways, rec:hasPart and rec:isPartOf. The rooms a
+ * zone spans are brick:hasPart, one way: each room's place stays its level.
  */
 import { DataFactory, Parser, Store, Writer, type Quad, type Term } from "n3";
 import { RULES, type Field, type Kind } from "./rules.generated";
@@ -32,6 +35,8 @@ const REC = "https://w3id.org/rec#";
 const BRICK = "https://brickschema.org/schema/Brick#";
 const TYPE = RDF + "type", LABEL = RDFS + "label";
 const HAS_PART = REC + "hasPart", IS_PART_OF = REC + "isPartOf";
+/** A zone on a level → the rooms it spans. */
+const SPANS = BRICK + "hasPart";
 const LOCATED = [REC + "locatedIn", BRICK + "hasLocation"];
 const PLAN = DHC + "planGeometry", SPOT = DHC + "planPosition", OPENING = DHC + "planOpening", AREA = DHC + "floorAreaM2", LEVEL_NO = DHC + "levelNumber";
 export const INSTANCE = "https://digitalhome.cloud/instance/";
@@ -66,6 +71,8 @@ export interface SpaceNode {
   located: Located[];
   /** Its doors and windows (they are located in it, too, but not listed under located). */
   openings: Opening[];
+  /** The rooms a zone on a level spans, by IRI. */
+  spans?: string[];
   /** A pro edge room's level, as written there (dhp:level), until it is on a level node. */
   proLevel?: string;
 }
@@ -85,6 +92,8 @@ export type Op =
   | { op: "move"; iri: string; parent: string }
   | { op: "remove"; iri: string }
   | { op: "geometry"; iri: string; points: Point[] | null }
+  /** The rooms a zone on a level spans, all of that level (the whole list; empty: none). */
+  | { op: "span"; iri: string; rooms: string[] }
   /** A device or point drawn on the plan of the space it is located in (null: not drawn). */
   | { op: "place"; iri: string; at: Point | null }
   /** A door or window in a room's wall; at its centre, on the plan, width in metres. */
@@ -147,9 +156,10 @@ export function readSpatial(ttl: string): Tree {
     const pg = one(g, s, PLAN);
     if (pg) { try { const p = JSON.parse(pg.value).points; if (Array.isArray(p)) plan = p; } catch { /* a plan that is not JSON is left out */ } }
     const proLevel = one(g, s, DHP + "level")?.value;
+    const spans = c.kind === "zone" ? g.getObjects(s, SPANS, null).map((t) => t.value).filter((r) => classOf(g, r)?.kind === "room").sort() : [];
     nodes.set(s, {
       iri: s, id: tail(s), cls: short(c.cls), kind: c.kind, label: one(g, s, LABEL)?.value ?? "", fields,
-      ...(plan ? { plan } : {}), children: [], located: [], openings: [], ...(proLevel ? { proLevel } : {}),
+      ...(plan ? { plan } : {}), children: [], located: [], openings: [], ...(spans.length ? { spans } : {}), ...(proLevel ? { proLevel } : {}),
     });
   }
   const parentOf = (s: string) => g.getObjects(s, IS_PART_OF, null).map((t) => t.value).find((p) => nodes.has(p))
@@ -263,6 +273,7 @@ export function applySpatial(ttl: string, ops: Op[], o: { homeId: string }): { t
     return iri;
   };
   const kindOf = (iri: string) => classOf(g, iri)!.kind;
+  const kindOfOr = (iri: string) => classOf(g, iri)?.kind;
   const nameOf = (iri: string) => one(g, iri, LABEL)?.value || tail(iri);
   const ruleClass = (raw: string) => {
     const iri = long(raw);
@@ -308,6 +319,14 @@ export function applySpatial(ttl: string, ops: Op[], o: { homeId: string }): { t
     g.addQuad(quad(namedNode(parent), namedNode(HAS_PART), namedNode(iri)));
     g.addQuad(quad(namedNode(iri), namedNode(IS_PART_OF), namedNode(parent)));
   };
+  const parentIn = (iri: string): string | undefined => [
+    ...g.getObjects(iri, IS_PART_OF, null).map((t) => t.value), ...g.getSubjects(HAS_PART, iri, null).map((t) => t.value),
+  ].find((p) => classOf(g, p));
+  /** A space that leaves its level no longer spans rooms there, nor is it spanned. */
+  const unspan = (iri: string) => {
+    if (kindOfOr(iri) === "zone") g.removeQuads(g.getQuads(iri, SPANS, null, null));
+    for (const z of g.getSubjects(SPANS, iri, null)) if (kindOfOr(z.value) === "zone") g.removeQuads(g.getQuads(z, SPANS, iri, null));
+  };
   const children = (iri: string) => new Set([
     ...g.getObjects(iri, HAS_PART, null).map((t) => t.value), ...g.getSubjects(IS_PART_OF, iri, null).map((t) => t.value),
   ].filter((c) => classOf(g, c)));
@@ -341,7 +360,16 @@ export function applySpatial(ttl: string, ops: Op[], o: { homeId: string }): { t
           }
           case "retype": {
             const iri = node(op.iri), was = classOf(g, iri)!, c = ruleClass(op.cls);
-            if (c.kind !== was.kind) throw new SpatialRefused(`${nameOf(iri)} is a ${was.kind}; it can become another ${was.kind}, not a ${c.kind}.`);
+            // a zone that gets walls becomes a room of its level: the same space, with its name, outline and devices
+            const walled = was.kind === "zone" && c.kind === "room";
+            if (walled) {
+              const host = parentIn(iri);
+              const level = host && kindOf(host) === "room" ? parentIn(host) : host;
+              if (!level || kindOf(level) !== "level") throw new SpatialRefused(`${nameOf(iri)} is on no level yet, so it can't become a room.`);
+              unspan(iri);
+              unlink(iri);
+              link(iri, level);
+            } else if (c.kind !== was.kind) throw new SpatialRefused(`${nameOf(iri)} is a ${was.kind}; it can become another ${was.kind}, not a ${c.kind}.`);
             g.removeQuads(g.getQuads(iri, TYPE, namedNode(was.cls), null));
             g.addQuad(quad(namedNode(iri), namedNode(TYPE), namedNode(c.iri)));
             // fields the new class does not have go
@@ -355,6 +383,7 @@ export function applySpatial(ttl: string, ops: Op[], o: { homeId: string }): { t
               if (p === iri) throw new SpatialRefused(`${nameOf(iri)} can't go inside what it holds.`);
             }
             allowed(parent, kindOf(iri));
+            if (parentIn(iri) !== parent) unspan(iri);
             unlink(iri);
             link(iri, parent);
             g.removeQuads(g.getQuads(iri, DHP + "level", null, null));   // the level is the node now
@@ -373,6 +402,21 @@ export function applySpatial(ttl: string, ops: Op[], o: { homeId: string }): { t
             for (const x of openings) g.removeQuads(g.getQuads(x, null, null, null));   // its doors and windows go with it
             g.removeQuads(g.getQuads(iri, null, null, null));
             g.removeQuads(g.getQuads(null, HAS_PART, iri, null));
+            unspan(iri);
+            break;
+          }
+          case "span": {
+            const iri = node(op.iri, "zone");
+            if (kindOf(iri) !== "zone") throw new SpatialRefused(`${nameOf(iri)} is a ${kindOf(iri)}; only a zone spans rooms.`);
+            const level = parentIn(iri);
+            if (!level || kindOf(level) !== "level") throw new SpatialRefused(`${nameOf(iri)} is in ${level ? nameOf(level) : "no space"}. Move it to the level first; then it can span rooms.`);
+            if (!Array.isArray(op.rooms)) throw new SpatialRefused("rooms is a list of rooms.");
+            const rooms = [...new Set(op.rooms.map((r) => node(r, "room")))];
+            for (const r of rooms) {
+              if (kindOf(r) !== "room" || parentIn(r) !== level) throw new SpatialRefused(`${nameOf(r)} is no room on ${nameOf(level)}, the zone's level.`);
+            }
+            g.removeQuads(g.getQuads(iri, SPANS, null, null));
+            for (const r of rooms) g.addQuad(quad(namedNode(iri), namedNode(SPANS), namedNode(r)));
             break;
           }
           case "geometry": {
@@ -432,7 +476,7 @@ export function applySpatial(ttl: string, ops: Op[], o: { homeId: string }): { t
             g.removeQuads(g.getQuads(null, null, iri, null));
             break;
           }
-          default: throw new SpatialRefused(`${(op as { op?: string })?.op ?? "?"} is not a change: add, set, rename, retype, move, remove, geometry, place, addOpening, moveOpening or removeOpening.`);
+          default: throw new SpatialRefused(`${(op as { op?: string })?.op ?? "?"} is not a change: add, set, rename, retype, move, remove, geometry, span, place, addOpening, moveOpening or removeOpening.`);
         }
       } catch (e) {
         if (e instanceof SpatialRefused) throw new SpatialRefused(at + e.message);

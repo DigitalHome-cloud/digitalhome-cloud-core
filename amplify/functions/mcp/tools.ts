@@ -160,7 +160,7 @@ const spacesOf = async (port: Port, homeId: string, id?: unknown) =>
 /** A tree a chat reads: short ids, fields, children, how many things are in each space. */
 const compact = (n: SpaceNode): Record<string, unknown> => ({
   id: n.id, type: n.cls, name: n.label, ...(Object.keys(n.fields).length ? { fields: n.fields } : {}),
-  ...(n.plan ? { drawn: true } : {}), ...(n.proLevel ? { proEdgeLevel: n.proLevel } : {}),
+  ...(n.plan ? { drawn: true } : {}), ...(n.spans?.length ? { spansRooms: n.spans.map((r) => r.slice(r.lastIndexOf("/") + 1)) } : {}), ...(n.proLevel ? { proEdgeLevel: n.proLevel } : {}),
   ...(n.openings?.length ? { doors: n.openings.filter((o) => o.kind === "door").length, windows: n.openings.filter((o) => o.kind === "window").length } : {}),
   ...(n.located.length ? { contains: n.located.slice(0, 12).map((l) => l.label || l.id), containsCount: n.located.length } : {}),
   ...(n.children.length ? { children: n.children.map(compact) } : {}),
@@ -528,7 +528,7 @@ export const TOOLS: Tool[] = [
   {
     name: "spaces",
     title: "A home's spaces",
-    description: "The home's site, buildings, outdoor areas, levels and rooms as a tree, with what each space contains (devices, points) and the rooms not on a level yet. Use it before changing spaces: it gives each space's id.",
+    description: "The home's site, buildings, outdoor areas, levels, rooms and zones as a tree, with what each space contains (devices, points) and the rooms not on a level yet. Use it before changing spaces: it gives each space's id.",
     inputSchema: obj({ home: HOME, version: VERSION }, ["home"]),
     annotations: READ,
     async run(a, port) {
@@ -540,7 +540,7 @@ export const TOOLS: Tool[] = [
   {
     name: "spatial_types",
     title: "What may go where",
-    description: "The types of space that may be added under a space (or at the top), from the DHC ontology, with their names in English, German and French and their fields. Only these may be added: a home holds buildings (houses and outbuildings such as a garden shed, greenhouse or pool house) and outdoor areas, a building levels, a level rooms, and an outdoor area its zones (outdoor areas inside it: a permaculture garden's beds, pond and compost area, a pool area's pool).",
+    description: "The types of space that may be added under a space (or at the top), from the DHC ontology, with their names in English, German and French and their fields. Only these may be added: a home holds buildings (houses and outbuildings such as a garden shed, greenhouse or pool house) and outdoor areas, a building levels, a level rooms, a room its zones (rec:Zone: a part set aside for a use, without walls of its own, such as a workshop corner in a large basement; a zone may also go on a level and span several of its rooms), and an outdoor area its zones (outdoor areas inside it: a permaculture garden's beds, pond and compost area, a pool area's pool).",
     inputSchema: obj({ home: HOME, version: VERSION, under: { type: "string", description: "A space's id or name; the top when left out." } }, ["home"]),
     annotations: READ,
     async run(a, port) {
@@ -553,7 +553,7 @@ export const TOOLS: Tool[] = [
   {
     name: "add_space",
     title: "Add a space",
-    description: "CHANGES a planning option, never the live configuration: adds a building or outdoor area to the home, a level to a building, a room to a level, or a zone (an outdoor area) to an outdoor area. type is one spatial_types offers there.",
+    description: "CHANGES a planning option, never the live configuration: adds a building or outdoor area to the home, a level to a building, a room to a level, a zone (rec:Zone) to a room or a level, or a zone (an outdoor area) to an outdoor area. What has its own walls is a room; several uses inside the same walls are one room with zones. type is one spatial_types offers there.",
     inputSchema: obj({
       home: HOME, option: OPTION, parent: { type: "string", description: "The space it goes in (id or name); none only for the home's site itself." },
       type: { type: "string", description: "e.g. rec:Level, dhc:Kitchen, rec:Bedroom, dhc:Garden" }, name: { type: "string" }, fields: SPACE_FIELDS,
@@ -570,7 +570,7 @@ export const TOOLS: Tool[] = [
   {
     name: "change_space",
     title: "Change a space",
-    description: "CHANGES a planning option: renames a space, changes its type (to another of the same kind), moves it into another space, or sets its fields. Only what is given changes.",
+    description: "CHANGES a planning option: renames a space, changes its type (to another of the same kind; a zone given a room type gets walls: it becomes a room on its level and keeps its name, outline and devices, so check the outline of the room it was in), moves it into another space, or sets its fields. Only what is given changes.",
     inputSchema: obj({
       home: HOME, option: OPTION, space: { type: "string", description: "Its id or name." },
       name: { type: "string" }, type: { type: "string" }, parent: { type: "string", description: "Where it moves to (id or name)." }, fields: SPACE_FIELDS,
@@ -604,7 +604,7 @@ export const TOOLS: Tool[] = [
   {
     name: "change_spaces",
     title: "Change many spaces at once",
-    description: "CHANGES a planning option, all or nothing: a list of changes, e.g. a whole house from a description, or a suggestion spaces offered. Each is {op: add|set|rename|retype|move|remove|geometry|place, …} (place {iri, at:[x,y]} draws a device or point on its room's plan; addOpening {room, cls: rec:Door|rec:Window, at:[x,y], width} puts a door or window in the room's nearest wall, moveOpening {iri, at?, width?}, removeOpening {iri}; all in metres); an add may carry ref: \"x\" and a later parent \"$x\" names what it made. Spaces are named by their IRI from spaces.",
+    description: "CHANGES a planning option, all or nothing: a list of changes, e.g. a whole house from a description, or a suggestion spaces offered. Each is {op: add|set|rename|retype|move|remove|geometry|span|place, …} (span {iri, rooms:[…]} says which rooms of its level a zone on that level spans; place {iri, at:[x,y]} draws a device or point on its room's plan; addOpening {room, cls: rec:Door|rec:Window, at:[x,y], width} puts a door or window in the room's nearest wall, moveOpening {iri, at?, width?}, removeOpening {iri}; all in metres); an add may carry ref: \"x\" and a later parent \"$x\" names what it made. Spaces are named by their IRI from spaces.",
     inputSchema: obj({
       home: HOME, option: OPTION, label: { type: "string", description: "A new option's name." },
       changes: { type: "array", items: { type: "object" }, description: "e.g. [{op:\"add\", parent:\"<building IRI>\", cls:\"rec:Level\", label:\"Ground floor\", fields:{\"dhc:levelNumber\":0}, ref:\"eg\"}, {op:\"add\", parent:\"$eg\", cls:\"dhc:Kitchen\", label:\"Kitchen\"}]" },
