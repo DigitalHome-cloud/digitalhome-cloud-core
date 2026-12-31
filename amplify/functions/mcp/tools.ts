@@ -40,8 +40,8 @@ interface Tool {
   run(args: Args, port: Port): Promise<unknown>;
 }
 
-export const PROMOTERS = ["dhc-admins", "dhc-professional"];
-export const mayPromote = (groups: string[]) => groups.some((g) => PROMOTERS.includes(g));
+/** Making an option live is the person's approval, given on the site only (darkfactory ADR 0033). */
+const approve = (port: Port) => `The person reviews and approves it on the site, which makes it live: ${port.site}configurations/`;
 /** At most this much Turtle goes back in one answer. */
 export const TURTLE_MAX = 60_000;
 
@@ -67,7 +67,6 @@ const Q = {
   graph: `query G($homeId: String!, $id: String!) { homeConfigurationGraph(homeId: $homeId, id: $id) { id kind version url } }`,
   createOption: `mutation N($homeId: String!, $basedOn: String!, $label: String!) { createHomeConfigOption(homeId: $homeId, basedOn: $basedOn, label: $label) { id label basedOn version } }`,
   saveOption: `mutation S($homeId: String!, $option: String!, $baseVersion: Int!, $key: String) { saveHomeConfigOption(homeId: $homeId, option: $option, baseVersion: $baseVersion, key: $key) { status key url version triples currentVersion problems } }`,
-  promote: `mutation P($homeId: String!, $option: String!) { promoteHomeConfigOption(homeId: $homeId, option: $option) { status id version summary live problems } }`,
   spaces: `query SP($homeId: String!, $id: String) { homeSpaces(homeId: $homeId, id: $id) }`,
   proposeTerms: `mutation PT($turtle: String!, $why: String!) { proposeTerms(turtle: $turtle, why: $why) }`,
   termProposals: `query TP { termProposals }`,
@@ -195,7 +194,7 @@ async function changeSpacesOf(port: Port, homeId: string, option: unknown, ops: 
   return {
     status: r.status, option: r.option, version: r.version, ...(r.problems.length ? { problems: r.problems } : {}), refs: r.refs ?? {},
     spaces: shownTree(r.tree),
-    next: r.status === "ok" ? `The option ${r.option} holds it; nothing is live yet. ${mayPromote(port.groups) ? "promote_option makes it live, after the person says so." : `Promote it on the site when ready: ${port.site}configurations/`}` : undefined,
+    next: r.status === "ok" ? `The option ${r.option} holds it; nothing is live yet. ${approve(port)}` : undefined,
   };
 }
 const SPACE_FIELDS = { type: "object", description: "Fields of its type, as spatial_types lists them, e.g. {\"dhc:levelNumber\": 0} or {\"dhc:fenced\": true}. null clears one.", additionalProperties: true };
@@ -233,7 +232,7 @@ async function changeBoardsOf(port: Port, homeId: string, option: unknown, ops: 
     status: r.status, option: r.option, version: r.version, ...(r.problems?.length ? { problems: r.problems } : {}),
     ...(r.refs && Object.keys(r.refs).length ? { made: Object.fromEntries(Object.entries(r.refs).map(([k, v]) => [k, v.replace(/^.*\//, "")])) } : {}),
     ...shownBoards(r),
-    next: r.status === "ok" ? `The option ${r.option} holds it; nothing is live yet. ${mayPromote(port.groups) ? "promote_option makes it live, after the person says so." : `Promote it on the site when ready: ${port.site}configurations/`}` : undefined,
+    next: r.status === "ok" ? `The option ${r.option} holds it; nothing is live yet. ${approve(port)}` : undefined,
   };
 }
 
@@ -303,7 +302,6 @@ export const TOOLS: Tool[] = [
       return {
         firstName: me.name,
         organisations: orgs.map((o) => ({ name: o.name, role: o.role, homes: o.homes.map((h) => h.smartHomeId) })),
-        mayPromote: mayPromote(port.groups),
         next: "Ask about a home: what is in it, which rooms it has, what a device or circuit is connected to.",
       };
     },
@@ -320,7 +318,7 @@ export const TOOLS: Tool[] = [
           "This connector is added: you are signed in as yourself, and Claude sees exactly what you see on the site.",
           'Make a claude.ai Project for your home and add this instruction: "Use dhc for my homes; show me what will change before you change anything."',
           'Try: "dhc hello", then "Which rooms does my home have?" or "What is on circuit 3?"',
-          `Design and promote on the site when you like: ${port.site}`,
+          `Review a planning option and make it live on the site: ${port.site}`,
         ],
       };
     },
@@ -706,7 +704,7 @@ export const TOOLS: Tool[] = [
         status: r.status, option: r.option, version: r.version, ...(r.problems?.length ? { problems: r.problems } : {}),
         ...(r.refs && Object.keys(r.refs).length ? { made: Object.fromEntries(Object.entries(r.refs).map(([k, v]) => [k, idOf(v)])) } : {}),
         ...shownNetwork(r),
-        next: r.status === "ok" ? `The option ${r.option} holds it; nothing is live yet. ${mayPromote(port.groups) ? "promote_option makes it live, after the person says so." : `Promote it on the site when ready: ${port.site}configurations/`} Reservations still have to be entered on the router.` : undefined,
+        next: r.status === "ok" ? `The option ${r.option} holds it; nothing is live yet. ${approve(port)} Reservations still have to be entered on the router.` : undefined,
       };
     },
   },
@@ -785,7 +783,7 @@ export const TOOLS: Tool[] = [
   {
     name: "baseline_from_capture",
     title: "Make the baseline from a walk",
-    description: "CHANGES a planning option, never the live configuration: writes a handed-in walk as the home's baseline (its as-is, to modernise from) — the new rooms on their levels, every thing seen as a device in its room with its functions, notes and barcode — plus what you add: spaces (spatial ops first, e.g. a missing level; name it in levelFor), devices (addRoomDevice / setRoomDevice, missing parts, brand and model read from the photos in notes, guesses toVerify) and end points (addEndpoint on circuits, when the boards are known). The option is marked as a baseline; the walk becomes taken. Show the person what you will add first. Promoting it is the person's step (promote_option for professional plans, else the site).",
+    description: "CHANGES a planning option, never the live configuration: writes a handed-in walk as the home's baseline (its as-is, to modernise from) — the new rooms on their levels, every thing seen as a device in its room with its functions, notes and barcode — plus what you add: spaces (spatial ops first, e.g. a missing level; name it in levelFor), devices (addRoomDevice / setRoomDevice, missing parts, brand and model read from the photos in notes, guesses toVerify) and end points (addEndpoint on circuits, when the boards are known). The option is marked as a baseline; the walk becomes taken. Show the person what you will add first. Making it live is the person's step, on the site.",
     inputSchema: obj({
       home: HOME, walk: WALK, option: { type: "string", description: "The open option to write into. Left out: the option the walk read its rooms from (roomsFrom), else a new baseline option from the live configuration." }, label: { type: "string", description: "A new option's name; default Baseline: <walk>." },
       skip: { type: "array", items: { type: "string" }, description: "Entry ids to leave out (doubles, mistakes)." },
@@ -938,21 +936,7 @@ export const TOOLS: Tool[] = [
       if (step1.status !== "ready" || !step1.url || !step1.key) return { option, ...step1 };
       await port.put(step1.url, turtle);
       const step2 = (await port.gql<{ saveHomeConfigOption: Save }>(Q.saveOption, { homeId: h.homeId, option, baseVersion, key: step1.key })).saveHomeConfigOption;
-      return { option, ...step2, next: mayPromote(port.groups) ? "promote_option makes it live, after the person says so." : `Promote it on the site when ready: ${port.site}configurations/` };
-    },
-  },
-  {
-    name: "promote_option",
-    title: "Make an option live",
-    description: "CHANGES the home's LIVE configuration: the planning option becomes the next major version. Offered to professional plans and admins only; others promote on the site.",
-    inputSchema: obj({ home: HOME, option: { type: "string" } }, ["home", "option"]),
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-    async run(a, port) {
-      if (!mayPromote(port.groups)) {
-        return { refused: true, why: "Making an option live from a chat is for professional plans and admins.", promoteOnTheSite: `${port.site}configurations/` };
-      }
-      const h = await homeOf(port, a.home);
-      return (await port.gql<{ promoteHomeConfigOption: unknown }>(Q.promote, { homeId: h.homeId, option: str(a.option, "The option") })).promoteHomeConfigOption;
+      return { option, ...step2, next: approve(port) };
     },
   },
 ];
