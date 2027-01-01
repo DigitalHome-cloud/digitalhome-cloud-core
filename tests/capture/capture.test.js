@@ -228,6 +228,26 @@ describe("a walk's step", () => {
     expect((await call(w.key, { op: "saveEntry", entry: { ...socket, kind: "guess" } })).status).toBe(400);
   });
 
+  it("records a space itself: pictures, a size, a note, or several of them", async () => {
+    const w = await start("observe");
+    const save = async (e) => (await call(w.key, { op: "saveEntry", entry: { kind: "space", room, device: { label: "x" }, functions: ["nope"], ...e } })).body;
+    const sha = "a".repeat(64), film = "b".repeat(64);
+    expect((await save({ photos: [sha], videos: [film, film] })).entry).toMatchObject({ kind: "space", photos: [sha], videos: [film], functions: [], device: { label: "" } });
+    expect((await save({ notes: "Damp in the corner" })).entry.measures).toBeUndefined();
+    expect((await save({ measures: { height: 2.1 } })).entry.measures).toEqual({ height: 2.1 });
+    expect((await save({})).error).toMatch(/photo or a video/);
+    expect((await save({ videos: ["1", "2", "3", "4"] })).error).toMatch(/At most 3 videos/);
+    const offer = (name, mb, contentType) => call(w.key, { op: "photo", file: { sha256: film, size: mb * 1024 * 1024, name, contentType, thumb: true } });
+    const ok = await offer("walk.mp4", 150, "video/mp4");
+    expect(ok.body).toMatchObject({ status: "new", kind: "video", headers: { "Content-Type": "video/mp4" }, thumbHeaders: { "Content-Type": "image/webp" } });
+    expect((await call(w.key, { op: "photo", file: { sha256: sha, size: 9, name: "a.jpg", thumbType: "image/jpeg" } })).body.thumbHeaders).toEqual({ "Content-Type": "image/jpeg" });
+    expect((await offer("walk.mov", 250)).body.error).toMatch(/at most 200 MB/);
+    expect((await offer("walk.avi", 5)).body.error).toMatch(/MP4, MOV or WebM/);
+    const ops = baselineOps({ id: "c-aaaaaaaa", homeId: H, label: "W", comments: [], entries: [checkEntry({ kind: "space", room: { label: "Cellar", level: LEVEL }, photos: [sha], videos: [film] }, H)] });
+    expect(ops.devices).toEqual([]);
+    expect(ops.seen).toEqual([{ room: "$room-1", label: "Cellar", photos: [sha], videos: [film] }]);
+  });
+
   it("a baseline makes a measured new room, hands the sizes on, and never makes a wish a device", () => {
     const d = { id: "c-aaaaaaaa", homeId: H, label: "W", comments: [], entries: [
       checkEntry({ kind: "measure", room: { label: "Cellar", level: LEVEL }, measures: { length: 5, width: 4 }, notes: "L-shaped" }, H),
@@ -237,7 +257,7 @@ describe("a walk's step", () => {
     const ops = baselineOps(d);
     expect(ops.devices).toEqual([]);
     expect(ops.spaces.map((s) => s.label)).toEqual(["Cellar"]);
-    expect(withRooms(ops.measured, { "room-1": "made" })).toEqual([
+    expect(withRooms(ops.seen, { "room-1": "made" })).toEqual([
       { room: "made", label: "Cellar", measures: { length: 5, width: 4 }, notes: "L-shaped" }, { room: KITCHEN, label: "Kitchen", measures: { height: 2.5 } },
     ]);
   });

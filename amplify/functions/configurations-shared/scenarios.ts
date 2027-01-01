@@ -102,9 +102,9 @@ export async function read(home: string, smartHomeId: string | undefined, op: st
     case "list": return list(home);
     case "start": {
       const asIs = await asIsOf(home, a.asIs);
-      const rooms: Array<{ id: string; label: string; within?: string }> = [];
+      const rooms: Array<{ id: string; label: string; code?: string; within?: string }> = [];
       const walk = (n: SpaceNode, up?: SpaceNode) => {
-        if (n.kind === "room" || n.kind === "zone") rooms.push({ id: n.id, label: n.label, ...(up ? { within: up.label } : {}) });
+        if (n.kind === "room" || n.kind === "zone") rooms.push({ id: n.id, label: n.label, ...(n.code ? { code: n.code } : {}), ...(up ? { within: up.label } : {}) });
         n.children.forEach((c) => walk(c, n));
       };
       const t = readSpatial(asIs.ttl);

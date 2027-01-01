@@ -4,7 +4,7 @@
 //   homeCapture(homeId, op, args)
 //     links                    the home's walks: their links, status, counts (the inbox)
 //     draft {id}               a walk's entries and comments
-//     photo {sha256, size}     a photo of the home's vault: "thumb" (its
+//     photo {sha256, size}     a photo or video of the home's vault: "thumb" (its
 //                              thumbnail as base64, small) or "full" (a 5-minute link)
 //   changeHomeCapture(homeId, op, args)
 //     createLink {label?, hours?, source?, stage?}  a new walk: its link, with the token once;
@@ -45,11 +45,11 @@ export async function read(home: string, op: string, a: Args) {
         const sha = String(a.sha256 ?? "").toLowerCase();
         if (!SHA256.test(sha)) throw new BadRequest("sha256 names a photo of the vault");
         const it = await homeVault().item(home, sha);
-        if (!it || it.kind !== "photo") throw new BadRequest(`No photo ${sha.slice(0, 12)}… in this home's vault.`);
-        if (a.size === "full") return { sha256: sha, name: it.name, contentType: it.contentType, size: it.size, url: await homeVault().url(home, sha) };
-        if (!it.thumb) return { sha256: sha, name: it.name, thumb: null };
+        if (!it || (it.kind !== "photo" && it.kind !== "video")) throw new BadRequest(`No photo ${sha.slice(0, 12)}… in this home's vault.`);
+        if (a.size === "full") return { sha256: sha, name: it.name, kind: it.kind, contentType: it.contentType, size: it.size, url: await homeVault().url(home, sha) };
+        if (!it.thumb) return { sha256: sha, name: it.name, kind: it.kind, thumb: null };
         const got = await awsClients().s3.send(new GetObjectCommand({ Bucket: process.env.STORAGE_BUCKET_NAME!, Key: `tenant/${home}/vault/derived/${sha}/thumb.webp` }));
-        return { sha256: sha, name: it.name, thumb: { mimeType: "image/webp", data: Buffer.from(await got.Body.transformToByteArray()).toString("base64") } };
+        return { sha256: sha, name: it.name, kind: it.kind, thumb: { mimeType: got.ContentType === "image/jpeg" ? "image/jpeg" : "image/webp", data: Buffer.from(await got.Body.transformToByteArray()).toString("base64") } };
       }
       default: throw new BadRequest(`homeCapture: no op ${op} (links, draft, photo)`);
     }

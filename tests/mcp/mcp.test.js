@@ -316,7 +316,7 @@ describe("a design walk in the chat", () => {
   it("does not close a walk of measurements nobody has put in", async () => {
     const done = [], p = port("observe", [size], done);
     expect((await run("capture_draft", {}, p)).entries[0]).toMatchObject({ kind: "measure", metres: { length: 5 } });
-    expect(await run("baseline_from_capture", {}, p)).toMatchObject({ status: "invalid", problems: [expect.stringMatching(/only holds measurements/)] });
+    expect(await run("baseline_from_capture", {}, p)).toMatchObject({ status: "invalid", problems: [expect.stringMatching(/only holds the spaces themselves/)] });
     expect(done).toEqual([]);
   });
 });

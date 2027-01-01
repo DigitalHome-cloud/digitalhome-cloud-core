@@ -8,9 +8,10 @@
  *   a draft      open → submitted (the inbox) → taken (into an option) → done
  *   a stage      the step of the loop it was started from: a design walk holds
  *                wishes only, every other walk what is there
- *   an entry     room → function → device, notes, barcode, photos; one per
- *                thing seen, saved as it is made. Or a room's measurements, or
- *                a wish: neither ever becomes a device by itself
+ *   an entry     room → function → device, notes, barcode, photos and short
+ *                videos; one per thing seen, saved as it is made. Or the space
+ *                itself (pictures, measurements, notes), or a wish: neither
+ *                ever becomes a device by itself
  *   baselineOps  a draft as spatial ops (the new rooms) and device ops
  *                (device-shared), with claude.ai's additions
  */
@@ -19,7 +20,7 @@ import { FUNCTIONS } from "./functions.generated";
 
 export class CaptureRefused extends Error {}
 
-export const LIMIT = { entries: 500, photos: 10, label: 80, notes: 2000, barcode: 64, comment: 2000, comments: 200, hours: 72 };
+export const LIMIT = { entries: 500, photos: 10, videos: 3, label: 80, notes: 2000, barcode: 64, comment: 2000, comments: 200, hours: 72 };
 export const DEFAULT_HOURS = 12;
 const SHA256 = /^[0-9a-f]{64}$/;
 const IRI = /^https:\/\/digitalhome\.cloud\/instance\/h-[a-z0-9]{4,40}\/[a-z]+\/[a-z]+-[a-z0-9]{4,40}$/;
@@ -73,19 +74,21 @@ export interface Comment { at: string; by: string; text: string }
 export const WANTS = ["add", "change", "move", "remove"] as const;
 export interface Entry {
   id: string; at: string;
-  /** None: a device that is there. "measure": the room's size. "wish": what the person would like, not there (yet). */
-  kind?: "measure" | "wish";
-  /** Of a measure, in metres. */
+  /** None: a device that is there. "space": the space itself, its pictures, size and notes. "measure": its size only (older walks). "wish": what the person would like, not there (yet). */
+  kind?: "space" | "measure" | "wish";
+  /** Of a space or a measure, in metres. */
   measures?: { length?: number; width?: number; height?: number };
   /** Of a wish. */
   want?: (typeof WANTS)[number];
   /** An existing space (its IRI), or a new room by name, below a level (its IRI) when known, of a class when known. */
   room: { iri?: string; label: string; level?: string; cls?: string; levelName?: string };
-  /** Empty for a measure, and for a wish that names none. Each a level-3 code, or "<code>/other:<text>" / "other:<text>": what it does. Several: one device, several functions. */
+  /** Empty for a space or a measure, and for a wish that names none. Each a level-3 code, or "<code>/other:<text>" / "other:<text>": what it does. Several: one device, several functions. */
   functions: string[];
-  /** An existing device (its IRI), or a new one by name; its label is empty for a measure, and for a wish that names none. */
+  /** An existing device (its IRI), or a new one by name; its label is empty for a space or a measure, and for a wish that names none. */
   device: { iri?: string; label: string };
-  notes?: string; barcode?: string; photos: string[]; comments?: Comment[];
+  notes?: string; barcode?: string; photos: string[];
+  /** Short videos, by their SHA-256. */
+  videos?: string[]; comments?: Comment[];
 }
 export interface Draft { id: string; homeId: string; label: string; entries: Entry[]; comments: Comment[] }
 
@@ -110,7 +113,8 @@ export function checkFunction(raw: unknown): string {
 /** An entry as the phone sends it, checked; `id` and `at` kept from the draft when it is a change. */
 export function checkEntry(raw: Partial<Entry> & Record<string, unknown>, home: string, was?: Entry, stage?: Stage): Entry {
   const kind = raw.kind || undefined;
-  if (kind && kind !== "measure" && kind !== "wish") throw new CaptureRefused("An entry is a device, a measure or a wish.");
+  if (kind && !["space", "measure", "wish"].includes(kind)) throw new CaptureRefused("An entry is a device, a space, a measure or a wish.");
+  const ofRoom = kind === "space" || kind === "measure";
   if (stage === "design" && kind !== "wish") throw new CaptureRefused("A design walk holds wishes; record what is there on an observe walk.");
   if (stage !== "design" && kind === "wish") throw new CaptureRefused("Wishes go on a design walk.");
   const ownIri = (v: unknown, what: string) => {
@@ -126,21 +130,29 @@ export function checkEntry(raw: Partial<Entry> & Record<string, unknown>, home: 
     else { const n = text(r.levelName, "The floor", LIMIT.label, true); if (n) room.levelName = n; }
     if (r.cls) { if (!/^(rec|dhc):[A-Za-z]+$/.test(String(r.cls))) throw new CaptureRefused("A room's kind is rec:… or dhc:…."); room.cls = String(r.cls); }
   }
-  const fs = Array.isArray(raw.functions) && kind !== "measure" ? raw.functions : [];
+  const fs = Array.isArray(raw.functions) && !ofRoom ? raw.functions : [];
   if ((!fs.length && !kind) || fs.length > 6) throw new CaptureRefused("Pick 1 to 6 functions.");
   const d = (raw.device ?? {}) as Entry["device"];
-  const device: Entry["device"] = { label: kind === "measure" ? "" : text(d.label, "The device's name", LIMIT.label, kind === "wish") ?? "" };
-  if (d.iri && kind !== "measure") device.iri = ownIri(d.iri, "The device");
-  const photos = Array.isArray(raw.photos) ? raw.photos.map((p) => String(p).toLowerCase()) : [];
-  if (photos.length > LIMIT.photos) throw new CaptureRefused(`At most ${LIMIT.photos} photos for one thing.`);
-  for (const p of photos) if (!SHA256.test(p)) throw new CaptureRefused("A photo is named by its SHA-256.");
+  const device: Entry["device"] = { label: ofRoom ? "" : text(d.label, "The device's name", LIMIT.label, kind === "wish") ?? "" };
+  if (d.iri && !ofRoom) device.iri = ownIri(d.iri, "The device");
+  const files = (v: unknown, max: number, what: string) => {
+    const all = Array.isArray(v) ? [...new Set(v.map((p) => String(p).toLowerCase()))] : [];
+    if (all.length > max) throw new CaptureRefused(`At most ${max} ${what}s for one thing.`);
+    for (const p of all) if (!SHA256.test(p)) throw new CaptureRefused(`A ${what} is named by its SHA-256.`);
+    return all;
+  };
+  const photos = files(raw.photos, LIMIT.photos, "photo"), videos = files(raw.videos, LIMIT.videos, "video");
   const e: Entry = {
-    id: was?.id ?? mintId("e"), at: was?.at ?? new Date().toISOString(), room, functions: [...new Set(fs.map(checkFunction))], device, photos: [...new Set(photos)],
+    id: was?.id ?? mintId("e"), at: was?.at ?? new Date().toISOString(), room, functions: [...new Set(fs.map(checkFunction))], device, photos, ...(videos.length ? { videos } : {}),
   };
   const notes = text(raw.notes, "Notes", LIMIT.notes, true); if (notes) e.notes = notes;
   const barcode = text(raw.barcode, "A barcode", LIMIT.barcode, true); if (barcode) e.barcode = barcode;
   if (kind) e.kind = kind;
-  if (kind === "measure") e.measures = checkMeasures(raw.measures);
+  if (ofRoom) {
+    const m = checkMeasures(raw.measures, kind === "measure");
+    if (Object.keys(m).length) e.measures = m;
+    if (kind === "space" && !e.measures && !notes && !photos.length && !videos.length) throw new CaptureRefused("Take a photo or a video of the space, measure it, or write a note.");
+  }
   if (kind === "wish") {
     if (!WANTS.includes(raw.want as never)) throw new CaptureRefused("A wish is to add, change, move or remove something.");
     e.want = raw.want;
@@ -150,7 +162,7 @@ export function checkEntry(raw: Partial<Entry> & Record<string, unknown>, home: 
   return e;
 }
 
-function checkMeasures(raw: unknown): NonNullable<Entry["measures"]> {
+function checkMeasures(raw: unknown, needed: boolean): NonNullable<Entry["measures"]> {
   const out: NonNullable<Entry["measures"]> = {};
   for (const k of ["length", "width", "height"] as const) {
     const v = (raw as Record<string, unknown> | undefined)?.[k];
@@ -159,7 +171,7 @@ function checkMeasures(raw: unknown): NonNullable<Entry["measures"]> {
     if (!Number.isFinite(n) || n < 0.1 || n > 100) throw new CaptureRefused("A measurement is in metres, 0.1 to 100.");
     out[k] = Math.round(n * 1000) / 1000;
   }
-  if (!Object.keys(out).length) throw new CaptureRefused("Give at least one measurement.");
+  if (needed && !Object.keys(out).length) throw new CaptureRefused("Give at least one measurement.");
   return out;
 }
 
@@ -196,8 +208,8 @@ type DeviceOp = Record<string, unknown> & { op: string };
  * "$room-1", to be replaced by what the spaces change made. A new device is
  * added in its room with its functions, notes and barcode (photos are named in
  * the notes); an existing one gets the functions it lacked and the notes.
- * A measured room is made when it is new; its measurements come back in
- * `measured`, for the plan. Wishes are never part of a baseline.
+ * A space recorded itself is made when it is new; its measurements, notes and
+ * pictures come back in `seen`, for the plan. Wishes are never part of a baseline.
  * `skip`: entry ids to leave out. A new room without a level is refused:
  * claude.ai names the level (spatialFirst) or skips it.
  */
@@ -206,7 +218,7 @@ export function baselineOps(d: Draft, o: { skip?: string[]; levelFor?: Record<st
   const spaces: SpatialAdd[] = [];
   const roomRef = new Map<string, string>();
   const devices: DeviceOp[] = [];
-  const measured: Array<{ room: string; label: string; measures: NonNullable<Entry["measures"]>; notes?: string }> = [];
+  const seen: Array<{ room: string; label: string; measures?: Entry["measures"]; notes?: string; photos?: string[]; videos?: string[] }> = [];
   const problems: string[] = [];
   for (const e of d.entries) {
     if (skip.has(e.id) || e.kind === "wish") continue;
@@ -215,7 +227,7 @@ export function baselineOps(d: Draft, o: { skip?: string[]; levelFor?: Record<st
     else {
       const level = e.room.level ?? o.levelFor?.[e.room.label];
       if (!level) {
-        problems.push(`${e.device.label || "Measurements"}: the new room ${e.room.label}${e.room.levelName ? ` (on "${e.room.levelName}")` : ""} has no level yet; make the level with change_spaces and name it in levelFor, or skip ${e.id}.`);
+        problems.push(`${e.device.label || "The space itself"}: the new room ${e.room.label}${e.room.levelName ? ` (on "${e.room.levelName}")` : ""} has no level yet; make the level with change_spaces and name it in levelFor, or skip ${e.id}.`);
         continue;
       }
       const key = `${level}|${e.room.label.toLowerCase()}`;
@@ -226,8 +238,8 @@ export function baselineOps(d: Draft, o: { skip?: string[]; levelFor?: Record<st
       }
       room = `$${roomRef.get(key)}`;
     }
-    if (e.kind === "measure") {
-      measured.push({ room, label: e.room.label, measures: e.measures!, ...(e.notes ? { notes: e.notes } : {}) });
+    if (e.kind) {
+      seen.push({ room, label: e.room.label, ...(e.measures ? { measures: e.measures } : {}), ...(e.notes ? { notes: e.notes } : {}), ...(e.photos.length ? { photos: e.photos } : {}), ...(e.videos ? { videos: e.videos } : {}) });
       continue;
     }
     const fns = e.functions.map((f) => (f.includes("other:") ? `other:${f.split("other:")[1]}` : f));
@@ -235,6 +247,7 @@ export function baselineOps(d: Draft, o: { skip?: string[]; levelFor?: Record<st
       e.notes,
       e.functions.filter((f) => f.includes("/other:")).map((f) => `${f.split("/other:")[0]}: ${f.split("other:")[1]}`).join("; ") || undefined,
       e.photos.length ? `Photos: ${e.photos.map((p) => p.slice(0, 12)).join(", ")}` : undefined,
+      e.videos ? `Videos: ${e.videos.map((p) => p.slice(0, 12)).join(", ")}` : undefined,
       ...(e.comments ?? []).map((c) => `${c.by}: ${c.text}`),
     ].filter(Boolean).join("\n");
     if (e.device.iri) {
@@ -247,7 +260,7 @@ export function baselineOps(d: Draft, o: { skip?: string[]; levelFor?: Record<st
         ...(said ? { notes: said.slice(0, LIMIT.notes) } : {}), ...(e.barcode ? { barcode: e.barcode } : {}) });
     }
   }
-  return { spaces, devices, measured, problems };
+  return { spaces, devices, seen, problems };
 }
 
 /** The device ops with "$room-n" replaced by what the spaces change made. */

@@ -33,7 +33,7 @@ const KINDS: Record<string, string[]> = {
   video: ["mp4", "mov", "m4v", "avi", "mkv", "webm", "3gp"],
   document: ["pdf", "doc", "docx", "odt", "rtf", "txt", "md", "csv", "xls", "xlsx", "ods", "ppt", "pptx", "odp", "dwg", "dxf"],
 };
-const INLINE = new Set(["jpg", "jpeg", "png", "webp", "gif"]);   // shown in the page; all else is downloaded
+const INLINE = new Set(["jpg", "jpeg", "png", "webp", "gif", "mp4", "mov", "m4v", "webm"]);   // shown in the page; all else is downloaded
 
 export function extOf(name: string): string {
   const m = /\.([a-z0-9]{1,8})$/i.exec(name);
@@ -42,6 +42,9 @@ export function extOf(name: string): string {
 
 export const kindOf = (name: string) =>
   Object.entries(KINDS).find(([, exts]) => exts.includes(extOf(name)))?.[0] ?? "other";
+
+/** Kinds that may come with a thumbnail: a photo, and a video with stills of it. */
+const PICTURED = new Set(["photo", "video"]);
 
 export interface VaultItem {
   homeId: string; sha256: string; kind: string; name: string; size: number; contentType: string;
@@ -60,8 +63,11 @@ export const tagsOf = (i: { tags?: string[]; configVersion?: string }) =>
 export interface FileOffer {
   sha256: string; size: number; name: string; contentType?: string;
   takenAt?: string; caption?: string; configVersion?: string; thumb?: boolean;
+  /** The thumbnail's type: WebP, or JPEG from a browser that writes no WebP (Safari). */
+  thumbType?: string;
 }
 
+const thumbTypeOf = (f: FileOffer) => (f.thumbType === "image/jpeg" ? "image/jpeg" : "image/webp");
 const original = (home: string, sha: string, name: string) => `tenant/${home}/vault/originals/sha256/${sha}.${extOf(name)}`;
 const thumbKey = (home: string, sha: string) => `tenant/${home}/vault/derived/${sha}/thumb.webp`;
 
@@ -129,8 +135,8 @@ export class HomeVault {
   /**
    * The dry run, and the upload links: for each file, "known" (the vault has
    * it), "too_large", or "new" with a presigned PUT for the original (sent with
-   * If-None-Match: *, so nothing is ever overwritten) and, for a photo whose
-   * edge made one, for its thumbnail. dryRun: the statuses only.
+   * If-None-Match: *, so nothing is ever overwritten) and, for a photo or
+   * video whose sender made one, for its thumbnail. dryRun: the statuses only.
    */
   async upload(home: string, files: FileOffer[], dryRun: boolean) {
     if (!Array.isArray(files) || !files.length || files.length > 100) throw new BadRequest("files: 1 to 100 files");
@@ -144,13 +150,13 @@ export class HomeVault {
       const put = await this.c.sign(new PutObjectCommand({
         Bucket: BUCKET(), Key: original(home, f.sha256, f.name), ContentType: contentType, IfNoneMatch: "*",
       }), URL_TTL_S);
-      const thumb = kindOf(f.name) === "photo" && f.thumb
-        ? await this.c.sign(new PutObjectCommand({ Bucket: BUCKET(), Key: thumbKey(home, f.sha256), ContentType: "image/webp" }), URL_TTL_S)
+      const thumb = PICTURED.has(kindOf(f.name)) && f.thumb
+        ? await this.c.sign(new PutObjectCommand({ Bucket: BUCKET(), Key: thumbKey(home, f.sha256), ContentType: thumbTypeOf(f) }), URL_TTL_S)
         : null;
       out.push({
         sha256: f.sha256, name: f.name, status: "new", kind: kindOf(f.name),
         url: put, headers: { "Content-Type": contentType, "If-None-Match": "*" },
-        thumbUrl: thumb, thumbHeaders: thumb ? { "Content-Type": "image/webp" } : null,
+        thumbUrl: thumb, thumbHeaders: thumb ? { "Content-Type": thumbTypeOf(f) } : null,
       });
     }
     return { files: out };
@@ -170,7 +176,7 @@ export class HomeVault {
     }
     if (size !== f.size) throw new BadRequest(`${f.name}: ${size} bytes arrived, ${f.size} were announced`);
     let thumb = false;
-    if (f.thumb && kindOf(f.name) === "photo") {
+    if (f.thumb && PICTURED.has(kindOf(f.name))) {
       thumb = await this.c.s3.send(new HeadObjectCommand({ Bucket: BUCKET(), Key: thumbKey(home, f.sha256) })).then(() => true, () => false);
     }
     const item: VaultItem = {
@@ -189,7 +195,7 @@ export class HomeVault {
     return { status: "ok", item };
   }
 
-  /** A 5-minute link to the original: shown for a common photo, downloaded for everything else. */
+  /** A 5-minute link to the original: shown for a common photo or video, downloaded for everything else. */
   async url(home: string, sha256: string): Promise<string> {
     const it = await this.item(home, sha256);
     if (!it) throw new BadRequest(`no item ${sha256} in this vault`);

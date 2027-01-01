@@ -19,6 +19,9 @@
  * Containment is written both ways, rec:hasPart and rec:isPartOf. The rooms a
  * zone spans are brick:hasPart, one way: each room's place stays its level.
  *
+ * Every space has a number, <floor>.<running number> ("0.3", "-1.2"), as its
+ * dct:identifier (ADR 0025, amended): numberSpaces gives it and keeps it.
+ *
  * The plot's parcels (ADR 0035) are the official cadastre's, in open terms:
  * INSPIRE's cp:CadastralParcel with its GeoSPARQL outline in WGS84, and the
  * site plan's place on the map as REC's rec:Geotransform. They are no spaces:
@@ -45,6 +48,8 @@ const SPANS = BRICK + "hasPart";
 const LOCATED = [REC + "locatedIn", BRICK + "hasLocation"];
 const PLAN = DHC + "planGeometry", SPOT = DHC + "planPosition", OPENING = DHC + "planOpening", AREA = DHC + "floorAreaM2", LEVEL_NO = DHC + "levelNumber";
 const CP = "http://inspire.ec.europa.eu/ont/cp#", GEO = "http://www.opengis.net/ont/geosparql#", DCT = "http://purl.org/dc/terms/";
+/** A space's number: "0.3" is the third space on the ground floor. */
+const CODE = DCT + "identifier";
 const PARCEL = CP + "CadastralParcel", CONTAINS = GEO + "sfContains";
 const TRANSFORM = { lon: REC + "originX", lat: REC + "originY", perX: REC + "widthScaleFactor", perY: REC + "heightScaleFactor" } as const;
 export const INSTANCE = "https://digitalhome.cloud/instance/";
@@ -71,7 +76,11 @@ export interface Located {
 /** A door or window in a room's wall: its centre on the plan (it sits on the nearest wall) and its width, in metres. */
 export interface Opening { iri: string; id: string; cls: string; kind: "door" | "window"; label: string; at?: Point; width?: number }
 export interface SpaceNode {
-  iri: string; id: string; cls: string; kind: Kind; label: string;
+  iri: string; id: string; cls: string; kind: Kind;
+  /** Its name, without its number when the name was written with it ("0.3 Salon"). */
+  label: string;
+  /** Its number, <floor>.<running number>; outside is floor 0. None for the site, a building, a level, or a space on no numbered level. */
+  code?: string;
   fields: Record<string, Value>;
   /** The outline on its level's plan, in metres. */
   plan?: Point[];
@@ -102,6 +111,8 @@ export type Op =
   | { op: "add"; parent?: string; cls: string; label: string; fields?: Record<string, Value | null>; ref?: string }
   | { op: "set"; iri: string; fields: Record<string, Value | null> }
   | { op: "rename"; iri: string; label: string }
+  /** Another number on its floor; the space that has it gets this one's. */
+  | { op: "number"; iri: string; code: string }
   | { op: "retype"; iri: string; cls: string }
   | { op: "move"; iri: string; parent: string }
   | { op: "remove"; iri: string }
@@ -187,8 +198,105 @@ function parcelsOf(g: Store, f: Frame | undefined): Parcel[] {
   }).sort((a, b) => a.ref.localeCompare(b.ref));
 }
 
+/* --------------------------------------------------------------- numbers -- */
+
+const AS_CODE = /^(-?\d{1,3})\.(\d{1,3})$/;
+/** A name written with its number: "0.3 Salon". */
+const CODED_NAME = /^(-?\d{1,3}\.\d{1,3})\s+(\S.*)$/;
+const floorOf = (code: string) => Number(code.slice(0, code.indexOf(".")));
+const runningOf = (code: string) => Number(code.slice(code.indexOf(".") + 1));
+const bare = (label: string, code: string | undefined) => { const m = CODED_NAME.exec(label); return m && m[1] === code ? m[2] : label; };
+
+/**
+ * Gives every space that has none its number, <floor>.<running number>, and
+ * leaves the others theirs: a number is on a door label or in a photo's
+ * caption. Written into the graph by each change of the spaces, and into the
+ * reader's copy only when nothing was changed yet: the same numbers both times.
+ *
+ *   the floor     the level's number; outside is 0. A basement without one is
+ *                 -1, a roof level the one above the highest, and keeps it
+ *   the number    the one its name starts with ("0.3 Salon"), when it is free
+ *                 and of its floor; else the next on the floor, over all
+ *                 buildings, by name, each room's zones right after it
+ */
+function numberSpaces(g: Store): void {
+  const kinds = new Map<string, Kind>();
+  for (const s of new Set(g.getSubjects(TYPE, null, null).map((t) => t.value))) {
+    const c = s.startsWith("http") ? classOf(g, s) : null;
+    if (c) kinds.set(s, c.kind);
+  }
+  const name = (s: string) => one(g, s, LABEL)?.value ?? "";
+  const up = (s: string) => [...g.getObjects(s, IS_PART_OF, null), ...g.getSubjects(HAS_PART, s, null)].map((t) => t.value).find((p) => p !== s && kinds.has(p));
+  const numberOf = (l: string) => { const v = one(g, l, LEVEL_NO)?.value; return v !== undefined && Number.isInteger(Number(v)) ? Number(v) : undefined; };
+  const levels = [...kinds].filter(([, k]) => k === "level").map(([s]) => s);
+  for (const b of new Set(levels.map(up))) {
+    const own = levels.filter((l) => up(l) === b), open = own.filter((l) => numberOf(l) === undefined);
+    const is = (cls: string) => open.filter((l) => classOf(g, l)!.cls === REC + cls);
+    const give = (l: string, n: number) => {
+      if (own.some((x) => numberOf(x) === n)) return;
+      g.removeQuads(g.getQuads(l, LEVEL_NO, null, null));
+      g.addQuad(quad(namedNode(l), namedNode(LEVEL_NO), literal(String(n), namedNode(XSD + "integer"))));
+    };
+    const cellars = is("BasementLevel"), roofs = is("RoofLevel");
+    if (cellars.length === 1) give(cellars[0], -1);
+    // a roof only once every floor below it has its number
+    if (roofs.length === 1 && own.length > 1 && own.every((l) => l === roofs[0] || numberOf(l) !== undefined)) give(roofs[0], Math.max(0, ...own.map((l) => numberOf(l) ?? 0)) + 1);
+  }
+  const floor = (s: string): number | undefined => {
+    const seen = new Set<string>();
+    for (let p: string | undefined = s; p && !seen.has(p); p = up(p)) {
+      seen.add(p);
+      if (kinds.get(p) === "level") return numberOf(p);
+      if (kinds.get(p) === "outdoor") { const q = up(p); if (!q || kinds.get(q) === "site") return 0; }
+    }
+    return undefined;
+  };
+  const byName = (a: string, b: string) => name(a).localeCompare(name(b), "en") || a.localeCompare(b);
+  const spaces = [...kinds].filter(([, k]) => k === "room" || k === "zone" || k === "outdoor").map(([s]) => s).sort(byName);
+  const held = new Map<string, string[]>();
+  for (const s of spaces) { const p = up(s); if (p && spaces.includes(p)) held.set(p, [...(held.get(p) ?? []), s]); }
+  const inOrder: string[] = [];
+  const walk = (s: string) => { if (!inOrder.includes(s)) { inOrder.push(s); (held.get(s) ?? []).forEach(walk); } };
+  spaces.filter((s) => !spaces.includes(up(s) ?? "")).forEach(walk);
+
+  const taken = new Set<string>(), now = new Map<string, string>(), before = new Map<string, string>();
+  const codes = (s: string) => g.getObjects(s, CODE, null).map((t) => t.value).filter((v) => AS_CODE.test(v)).sort();
+  const claim = (s: string, code: string | undefined) => {
+    if (!code || now.has(s) || taken.has(code) || floorOf(code) !== floor(s)) return;
+    now.set(s, code); taken.add(code);
+  };
+  for (const s of inOrder) { const c = codes(s); if (c.length) before.set(s, c[0]); c.forEach((x) => claim(s, x)); }
+  for (const s of inOrder) if (!before.has(s)) claim(s, CODED_NAME.exec(name(s))?.[1]);
+  const last = new Map<number, number>();
+  for (const c of taken) last.set(floorOf(c), Math.max(last.get(floorOf(c)) ?? 0, runningOf(c)));
+  // a floor that got another number keeps its order
+  const open = inOrder.filter((s) => !now.has(s));
+  const was = (s: string) => (before.has(s) ? runningOf(before.get(s)!) : Infinity);
+  for (const s of [...open].sort((a, b) => (was(a) === was(b) ? open.indexOf(a) - open.indexOf(b) : was(a) - was(b)))) {
+    const f = floor(s);
+    if (f === undefined) continue;
+    const n = (last.get(f) ?? 0) + 1;
+    last.set(f, n);
+    now.set(s, `${f}.${n}`);
+  }
+  for (const s of inOrder) {
+    const code = now.get(s);
+    // a name written with a number it no longer has loses it
+    const old = before.get(s);
+    if (old && old !== code && bare(name(s), old) !== name(s)) {
+      const rest = bare(name(s), old);
+      g.removeQuads(g.getQuads(s, LABEL, null, null));
+      g.addQuad(quad(namedNode(s), namedNode(LABEL), literal(rest)));
+    }
+    if (codes(s).join() === (code ?? "") && g.countQuads(s, CODE, null, null) <= 1) continue;
+    g.removeQuads(g.getQuads(s, CODE, null, null));
+    if (code) g.addQuad(quad(namedNode(s), namedNode(CODE), literal(code)));
+  }
+}
+
 export function readSpatial(ttl: string): Tree {
   const g = parse(ttl);
+  numberSpaces(g);
   const nodes = new Map<string, SpaceNode>();
   for (const s of new Set(g.getSubjects(TYPE, null, null).map((t) => t.value))) {
     if (!s.startsWith("http")) continue;
@@ -204,8 +312,9 @@ export function readSpatial(ttl: string): Tree {
     if (pg) { try { const p = JSON.parse(pg.value).points; if (Array.isArray(p)) plan = p; } catch { /* a plan that is not JSON is left out */ } }
     const proLevel = one(g, s, DHP + "level")?.value;
     const spans = c.kind === "zone" ? g.getObjects(s, SPANS, null).map((t) => t.value).filter((r) => classOf(g, r)?.kind === "room").sort() : [];
+    const code = ["room", "zone", "outdoor"].includes(c.kind) ? one(g, s, CODE)?.value : undefined;
     nodes.set(s, {
-      iri: s, id: tail(s), cls: short(c.cls), kind: c.kind, label: one(g, s, LABEL)?.value ?? "", fields,
+      iri: s, id: tail(s), cls: short(c.cls), kind: c.kind, label: bare(one(g, s, LABEL)?.value ?? "", code), ...(code ? { code } : {}), fields,
       ...(plan ? { plan } : {}), children: [], located: [], openings: [], ...(spans.length ? { spans } : {}), ...(proLevel ? { proLevel } : {}),
     });
   }
@@ -232,7 +341,8 @@ export function readSpatial(ttl: string): Tree {
   const order = (a: SpaceNode, b: SpaceNode) =>
     a.kind === "level" && b.kind === "level"
       ? Number(a.fields["dhc:levelNumber"] ?? 0) - Number(b.fields["dhc:levelNumber"] ?? 0) || a.label.localeCompare(b.label)
-      : a.label.localeCompare(b.label) || a.id.localeCompare(b.id);
+      : a.code && b.code ? floorOf(a.code) - floorOf(b.code) || runningOf(a.code) - runningOf(b.code)
+        : a.label.localeCompare(b.label) || a.id.localeCompare(b.id);
   const sort = (list: SpaceNode[]) => { list.sort(order); for (const n of list) { sort(n.children); n.located.sort((a, b) => a.label.localeCompare(b.label)); n.openings.sort((a, b) => a.id.localeCompare(b.id)); } };
   sort(roots);
   const site = roots.find((n) => n.kind === "site") ?? null;
@@ -317,6 +427,7 @@ export function applySpatial(ttl: string, ops: Op[], o: { homeId: string; offici
   if (ops.length > LIMIT.ops) return { ttl, refs, problems: [`At most ${LIMIT.ops} changes at a time.`] };
   if (!/^h-[a-z0-9]{4,40}$/.test(o.homeId)) return { ttl, refs, problems: ["A home id is needed to name new spaces."] };
 
+  numberSpaces(g);   // those already there keep the numbers they were shown with
   const node = (raw: string, what = "space") => {
     const iri = raw?.startsWith("$") ? refs[raw.slice(1)] : long(String(raw ?? ""));
     if (!iri || !classOf(g, iri)) throw new SpatialRefused(`No such ${what}: ${raw}.`);
@@ -410,6 +521,21 @@ export function applySpatial(ttl: string, ops: Op[], o: { homeId: string; offici
             const iri = node(op.iri);
             g.removeQuads(g.getQuads(iri, LABEL, null, null));
             g.addQuad(quad(namedNode(iri), namedNode(LABEL), literal(label(op.label))));
+            break;
+          }
+          case "number": {
+            const iri = node(op.iri), code = String(op.code ?? "").trim(), had = one(g, iri, CODE)?.value;
+            if (!had) throw new SpatialRefused(`${nameOf(iri)} has no number: only rooms, zones and outdoor areas do, on a floor that has one.`);
+            if (!AS_CODE.test(code) || floorOf(code) !== floorOf(had) || `${floorOf(code)}.${runningOf(code)}` !== code) throw new SpatialRefused(`A number on this floor is ${floorOf(had)}. and a running number, e.g. ${floorOf(had)}.4.`);
+            const put = (s: string, from: string, to: string) => {
+              const rest = bare(nameOf(s), from);
+              g.removeQuads([...g.getQuads(s, CODE, null, null), ...g.getQuads(s, LABEL, null, null)]);
+              g.addQuad(quad(namedNode(s), namedNode(CODE), literal(to)));
+              g.addQuad(quad(namedNode(s), namedNode(LABEL), literal(rest)));
+            };
+            const other = g.getSubjects(CODE, literal(code), null).map((t) => t.value).find((s) => s !== iri && classOf(g, s));
+            if (other) put(other, code, had);
+            if (code !== had) put(iri, had, code);
             break;
           }
           case "retype": {
@@ -566,7 +692,7 @@ export function applySpatial(ttl: string, ops: Op[], o: { homeId: string; offici
             put(iri, DCT + "date", number(op.on as unknown as number, "date"));
             break;
           }
-          default: throw new SpatialRefused(`${(op as { op?: string })?.op ?? "?"} is not a change: add, set, rename, retype, move, remove, geometry, span, place, addOpening, moveOpening, removeOpening or removeParcel.`);
+          default: throw new SpatialRefused(`${(op as { op?: string })?.op ?? "?"} is not a change: add, set, rename, number, retype, move, remove, geometry, span, place, addOpening, moveOpening, removeOpening or removeParcel.`);
         }
       } catch (e) {
         if (e instanceof SpatialRefused) throw new SpatialRefused(at + e.message);
@@ -577,6 +703,7 @@ export function applySpatial(ttl: string, ops: Op[], o: { homeId: string; offici
     if (e instanceof SpatialRefused) return { ttl, refs, problems: [e.message] };
     throw e;
   }
+  numberSpaces(g);
   return { ttl: write(g), refs, problems: [] };
 }
 

@@ -6,10 +6,10 @@
 //   hello                      the home's rooms and levels, its devices, the
 //                              functions, and the draft so far
 //   saveEntry {entry}          add or change a thing seen (room → function → device),
-//                              a room's measurements, or on a design walk a wish
+//                              a space itself, or on a design walk a wish
 //   removeEntry {id}
-//   photo {file}               where to PUT a photo (and its thumbnail) in the vault
-//   photoDone {file}           the photo is there: keep it
+//   photo {file}               where to PUT a photo or a short video (and its thumbnail) in the vault
+//   photoDone {file}           it is there: keep it
 //   submit                     hand the walk in: it goes to the home's inbox
 
 import type { LambdaFunctionURLEvent, LambdaFunctionURLResult } from "aws-lambda";
@@ -30,13 +30,13 @@ const json = (statusCode: number, body: unknown): LambdaFunctionURLResult => ({
 /** The rooms (and other spaces) a thing can be in, with their level, and the levels a new room can go on. */
 export function placesOf(ttl: string) {
   const tree = readSpatial(ttl);
-  const rooms: Array<{ iri: string; label: string; cls: string; level?: string; levelLabel?: string; building?: string }> = [];
+  const rooms: Array<{ iri: string; label: string; code?: string; cls: string; level?: string; levelLabel?: string; building?: string }> = [];
   const levels: Array<{ iri: string; label: string; building?: string }> = [];
   const walk = (n: SpaceNode, level?: SpaceNode, building?: SpaceNode, room?: SpaceNode) => {
     if (n.kind === "level") levels.push({ iri: n.iri, label: n.label, ...(building ? { building: building.label } : {}) });
     else if (n.kind !== "site" && n.kind !== "building") {
       // a zone in a room is picked as "Room · Zone"
-      rooms.push({ iri: n.iri, label: n.kind === "zone" && room ? `${room.label} · ${n.label}` : n.label, cls: n.cls, ...(level ? { level: level.iri, levelLabel: level.label } : {}), ...(building ? { building: building.label } : {}) });
+      rooms.push({ iri: n.iri, label: n.kind === "zone" && room ? `${room.label} · ${n.label}` : n.label, ...(n.code ? { code: n.code } : {}), cls: n.cls, ...(level ? { level: level.iri, levelLabel: level.label } : {}), ...(building ? { building: building.label } : {}) });
     }
     for (const c of n.children) walk(c, n.kind === "level" ? n : level, n.kind === "building" ? n : building, n.kind === "room" ? n : undefined);
   };
@@ -95,12 +95,18 @@ async function handle(row: LinkRow, op: string, body: Record<string, unknown>) {
   }
 }
 
-/** A photo as the phone offers it: a JPEG, PNG or WebP of at most 15 MB, with a thumbnail unless the phone could not make one. */
+const MB = 1024 * 1024;
+/**
+ * A photo as the phone offers it: a JPEG, PNG or WebP of at most 15 MB; or a
+ * short video: an MP4, MOV or WebM of at most 200 MB. With a thumbnail (of a
+ * video: stills of it) unless the phone could not make one.
+ */
 function photoOf(raw: unknown): FileOffer {
   const f = (raw ?? {}) as FileOffer;
-  if (!/\.(jpe?g|png|webp)$/i.test(String(f.name ?? ""))) throw new CaptureRefused("A photo is a JPEG, PNG or WebP.");
-  if (!(Number(f.size) > 0 && Number(f.size) <= 15 * 1024 * 1024)) throw new CaptureRefused("A photo is at most 15 MB.");
-  return { sha256: f.sha256, size: Number(f.size), name: f.name, contentType: f.contentType || "image/jpeg", thumb: f.thumb !== false, ...(f.takenAt ? { takenAt: String(f.takenAt) } : {}) };
+  const name = String(f.name ?? ""), video = /\.(mp4|mov|webm)$/i.test(name);
+  if (!video && !/\.(jpe?g|png|webp)$/i.test(name)) throw new CaptureRefused("A photo is a JPEG, PNG or WebP; a video an MP4, MOV or WebM.");
+  if (!(Number(f.size) > 0 && Number(f.size) <= (video ? 200 : 15) * MB)) throw new CaptureRefused(video ? "A video is at most 200 MB: film about a minute at a time." : "A photo is at most 15 MB.");
+  return { sha256: f.sha256, size: Number(f.size), name: f.name, contentType: f.contentType || (video ? "video/mp4" : "image/jpeg"), thumb: f.thumb !== false, ...(f.thumbType ? { thumbType: String(f.thumbType) } : {}), ...(f.takenAt ? { takenAt: String(f.takenAt) } : {}) };
 }
 
 export const handler = async (event: LambdaFunctionURLEvent): Promise<LambdaFunctionURLResult> => {

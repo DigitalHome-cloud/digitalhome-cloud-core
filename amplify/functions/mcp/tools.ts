@@ -164,7 +164,7 @@ const spacesOf = async (port: Port, homeId: string, id?: unknown) =>
 
 /** A tree a chat reads: short ids, fields, children, how many things are in each space. */
 const compact = (n: SpaceNode): Record<string, unknown> => ({
-  id: n.id, type: n.cls, name: n.label, ...(Object.keys(n.fields).length ? { fields: n.fields } : {}),
+  id: n.id, type: n.cls, name: n.label, ...(n.code ? { number: n.code } : {}), ...(Object.keys(n.fields).length ? { fields: n.fields } : {}),
   ...(n.plan ? { drawn: true } : {}), ...(n.spans?.length ? { spansRooms: n.spans.map((r) => r.slice(r.lastIndexOf("/") + 1)) } : {}), ...(n.proLevel ? { proEdgeLevel: n.proLevel } : {}),
   ...(n.openings?.length ? { doors: n.openings.filter((o) => o.kind === "door").length, windows: n.openings.filter((o) => o.kind === "window").length } : {}),
   ...(n.located.length ? { contains: n.located.slice(0, 12).map((l) => l.label || l.id), containsCount: n.located.length } : {}),
@@ -187,6 +187,8 @@ function spaceIn(t: Tree, ref: unknown, what = "The space"): string {
   if (hit.length === 1) return hit[0].iri;
   const named = all.filter((n) => n.label.trim().toLowerCase() === want.toLowerCase());
   if (named.length === 1) return named[0].iri;
+  const numbered = all.filter((n) => n.code && (n.code === want || `${n.code} ${n.label}`.toLowerCase() === want.toLowerCase()));
+  if (numbered.length === 1) return numbered[0].iri;
   throw new Error(named.length > 1 ? `${named.length} spaces are called ${want}: name it by its id (${named.map((n) => n.id).join(", ")}).` : `No space ${want}.`);
 }
 
@@ -536,7 +538,7 @@ export const TOOLS: Tool[] = [
   {
     name: "spaces",
     title: "A home's spaces",
-    description: "The home's site, buildings, outdoor areas, levels, rooms and zones as a tree, with what each space contains (devices, points) and the rooms not on a level yet. Use it before changing spaces: it gives each space's id.",
+    description: "The home's site, buildings, outdoor areas, levels, rooms and zones as a tree, with what each space contains (devices, points) and the rooms not on a level yet. Use it before changing spaces: it gives each space's id. Every room, zone and outdoor area has a number, <floor>.<running number> (0.3; outside is floor 0): name a space to the person with it, and take it when they name one by it.",
     inputSchema: obj({ home: HOME, version: VERSION }, ["home"]),
     annotations: READ,
     async run(a, port) {
@@ -658,7 +660,7 @@ export const TOOLS: Tool[] = [
   {
     name: "change_spaces",
     title: "Change many spaces at once",
-    description: "CHANGES a planning option, all or nothing: a list of changes, e.g. a whole house from a description, or a suggestion spaces offered. Each is {op: add|set|rename|retype|move|remove|geometry|span|place, …} (span {iri, rooms:[…]} says which rooms of its level a zone on that level spans; place {iri, at:[x,y]} draws a device or point on its room's plan; addOpening {room, cls: rec:Door|rec:Window, at:[x,y], width} puts a door or window in the room's nearest wall, moveOpening {iri, at?, width?}, removeOpening {iri}; removeParcel {iri} takes a cadastral parcel off; all in metres); an add may carry ref: \"x\" and a later parent \"$x\" names what it made. Spaces are named by their IRI from spaces.",
+    description: "CHANGES a planning option, all or nothing: a list of changes, e.g. a whole house from a description, or a suggestion spaces offered. Each is {op: add|set|rename|number|retype|move|remove|geometry|span|place, …} (number {iri, code: \"0.4\"} gives a space another number on its floor, and the one that had it this one's; new spaces get the next number by themselves; span {iri, rooms:[…]} says which rooms of its level a zone on that level spans; place {iri, at:[x,y]} draws a device or point on its room's plan; addOpening {room, cls: rec:Door|rec:Window, at:[x,y], width} puts a door or window in the room's nearest wall, moveOpening {iri, at?, width?}, removeOpening {iri}; removeParcel {iri} takes a cadastral parcel off; all in metres); an add may carry ref: \"x\" and a later parent \"$x\" names what it made. Spaces are named by their IRI from spaces.",
     inputSchema: obj({
       home: HOME, option: OPTION, label: { type: "string", description: "A new option's name." },
       changes: { type: "array", items: { type: "object" }, description: "e.g. [{op:\"add\", parent:\"<building IRI>\", cls:\"rec:Level\", label:\"Ground floor\", fields:{\"dhc:levelNumber\":0}, ref:\"eg\"}, {op:\"add\", parent:\"$eg\", cls:\"dhc:Kitchen\", label:\"Kitchen\"}]" },
@@ -765,7 +767,7 @@ export const TOOLS: Tool[] = [
   {
     name: "capture_inbox",
     title: "Walks recorded on a phone",
-    description: "The home's walks: what a person recorded on their phone going through the house (room → function → device, notes, photos) to make the home's baseline, its as-is; on a design walk, what they would like to change. Handed-in walks wait here for you: read one with capture_draft, comment, then baseline_from_capture (for a design walk: propose its wishes in a planning option, then wishes_taken). Open walks are still being recorded; taken ones went into an option.",
+    description: "The home's walks: what a person recorded on their phone going through the house (room → function → device, or the space itself; notes, photos, short videos) to make the home's baseline, its as-is; on a design walk, what they would like to change. Handed-in walks wait here for you: read one with capture_draft, comment, then baseline_from_capture (for a design walk: propose its wishes in a planning option, then wishes_taken). Open walks are still being recorded; taken ones went into an option.",
     inputSchema: obj({ home: HOME, all: { type: "boolean", description: "Also the open, taken and done walks." } }, ["home"]),
     annotations: READ,
     async run(a, port) {
@@ -781,7 +783,7 @@ export const TOOLS: Tool[] = [
   {
     name: "capture_draft",
     title: "Read a walk",
-    description: "A walk's entries — each thing seen: its room (existing, or new with its floor), its functions (device type codes, or other with words), the device (registered, or new), notes, barcode, photos — and the comments. An entry of kind measure is a room's size in metres, as measured by the person. An entry of kind wish is not there: it is what the person would like to add, change, move or remove. Shows the first photos' thumbnails; read a photo in full with vault_image (a nameplate, a label). Then comment on what is missing or unclear, and make the baseline.",
+    description: "A walk's entries — each thing seen: its room (existing, or new with its floor), its functions (device type codes, or other with words), the device (registered, or new), notes, barcode, photos, videos — and the comments. An entry of kind space is the space itself: its pictures, its size in metres as measured by the person, and notes (measure, on older walks: the size only). An entry of kind wish is not there: it is what the person would like to add, change, move or remove. Shows the first photos' thumbnails, and stills of the videos; read a photo in full with vault_image (a nameplate, a label). Then comment on what is missing or unclear, and make the baseline.",
     inputSchema: obj({ home: HOME, walk: WALK, photos: { type: "number", description: "How many thumbnails to show (0–12, default 6)." } }, ["home", "walk"]),
     annotations: READ,
     async run(a, port) {
@@ -790,28 +792,28 @@ export const TOOLS: Tool[] = [
       const n = Math.max(0, Math.min(12, a.photos === undefined ? 6 : Number(a.photos) || 0));
       const images: NonNullable<Images["images"]> = [];
       for (const e of d.entries) {
-        for (const sha of e.photos) {
+        for (const sha of [...e.photos, ...(e.videos ?? [])]) {
           if (images.length >= n) break;
           const p = await captureOf<{ thumb: { data: string; mimeType: string } | null }>(port, h.homeId, "photo", { sha256: sha, size: "thumb" }).catch(() => null);
-          if (p?.thumb) images.push({ ...p.thumb, caption: `${e.id}: ${e.device.label || (e.kind === "measure" ? "measurements" : "wish")} in ${e.room.label} — photo ${sha}` });
+          if (p?.thumb) images.push({ ...p.thumb, caption: `${e.id}: ${e.device.label || (e.kind === "wish" ? "wish" : "the space itself")} in ${e.room.label} — ${e.videos?.includes(sha) ? "stills of video" : "photo"} ${sha}` });
         }
       }
       return {
         walk: { id: d.walk.id, name: d.walk.label, step: d.walk.stage ?? "observe", status: d.walk.status, handedIn: d.walk.submittedAt ?? null, roomsFrom: d.walk.source ?? "live" },
         entries: d.entries.map((e) => ({ id: e.id, ...(e.kind ? { kind: e.kind } : {}), room: e.room, ...(e.measures ? { metres: e.measures } : {}), ...(e.want ? { want: e.want } : {}),
           ...(e.functions.length ? { functions: e.functions } : {}), ...(e.device.label || e.device.iri ? { device: e.device } : {}), ...(e.notes ? { notes: e.notes } : {}),
-          ...(e.barcode ? { barcode: e.barcode } : {}), photos: e.photos, ...(e.comments?.length ? { comments: e.comments } : {}) })),
+          ...(e.barcode ? { barcode: e.barcode } : {}), photos: e.photos, ...(e.videos ? { videos: e.videos } : {}), ...(e.comments?.length ? { comments: e.comments } : {}) })),
         comments: d.comments, images,
         next: d.walk.status !== "submitted" ? undefined : d.walk.stage === "design"
           ? "These are wishes, not what is there. Talk them through, propose them in a planning option (change_spaces, change_devices) after the person's yes, then wishes_taken. Keep what has no place in the configuration yet as a comment."
-          : "Comment on what is unclear (comment_capture), then baseline_from_capture with what you add. Measurements: compare them with the plan (spaces) and put them in as spaces ops."
+          : "This is the as-is. First say where the walk and the twin differ (spaces, devices): what is there and not recorded, what is recorded and not there or elsewhere. A thing the ontology has no term for: look with concept, then offer propose_terms. Comment on what is unclear (comment_capture), then baseline_from_capture with what you add. Spaces: compare their pictures and measurements with the plan (spaces) and put what differs in as spaces ops."
       };
     },
   },
   {
     name: "vault_image",
     title: "Look at a photo",
-    description: "A photo of the home's vault, by its SHA-256 (from capture_draft): the thumbnail, or the full photo to read a nameplate, a type label or a barcode. Say what you read; put it in the baseline's notes and mark guesses toVerify.",
+    description: "A photo of the home's vault, by its SHA-256 (from capture_draft): the thumbnail, or the full photo to read a nameplate, a type label or a barcode. Of a video, always its stills in one picture: say that you did not see it move, and ask for a photo of what is too small. Say what you read; put it in the baseline's notes and mark guesses toVerify.",
     inputSchema: obj({ home: HOME, sha256: { type: "string" }, size: { type: "string", enum: ["thumb", "full"], description: "Default full." } }, ["home", "sha256"]),
     annotations: READ,
     async run(a, port) {
@@ -819,10 +821,14 @@ export const TOOLS: Tool[] = [
       const sha256 = str(a.sha256, "The photo");
       if (a.size === "thumb") {
         const p = await captureOf<{ name: string; thumb: { data: string; mimeType: string } | null }>(port, h.homeId, "photo", { sha256, size: "thumb" });
-        if (!p.thumb) return { name: p.name, note: "This photo has no thumbnail; ask for size full." };
+        if (!p.thumb) return { name: p.name, note: "No thumbnail; of a photo, ask for size full. A video without stills can only be watched on the site." };
         return { name: p.name, images: [p.thumb] };
       }
-      const p = await captureOf<{ name: string; url: string; size: number }>(port, h.homeId, "photo", { sha256, size: "full" });
+      const p = await captureOf<{ name: string; kind?: string; url: string; size: number }>(port, h.homeId, "photo", { sha256, size: "full" });
+      if (p.kind === "video") {
+        const s = await captureOf<{ thumb: { data: string; mimeType: string } | null }>(port, h.homeId, "photo", { sha256, size: "thumb" });
+        return { name: p.name, bytes: p.size, note: s.thumb ? "Stills of a video, from its start to its end." : "A video without stills: it can only be watched on the site.", ...(s.thumb ? { images: [s.thumb] } : {}) };
+      }
       return { name: p.name, bytes: p.size, images: [await port.bytes(p.url, PHOTO_MAX)] };
     },
   },
@@ -840,7 +846,7 @@ export const TOOLS: Tool[] = [
   {
     name: "baseline_from_capture",
     title: "Make the baseline from a walk",
-    description: "CHANGES a planning option, never the live configuration: writes a handed-in walk as the home's baseline (its as-is, to modernise from) — the new rooms on their levels, every thing seen as a device in its room with its functions, notes and barcode — plus what you add: spaces (spatial ops first, e.g. a missing level; name it in levelFor) — also the measured rooms' sizes —, devices (addRoomDevice / setRoomDevice, missing parts, brand and model read from the photos in notes, guesses toVerify) and end points (addEndpoint on circuits, when the boards are known). The option is marked as a baseline; the walk becomes taken. Show the person what you will add first. Making it live is the person's step, on the site.",
+    description: "CHANGES a planning option, never the live configuration: writes a handed-in walk as the home's baseline (its as-is, to modernise from) — the new rooms on their levels, every thing seen as a device in its room with its functions, notes and barcode — plus what you add: spaces (spatial ops first, e.g. a missing level; name it in levelFor) — also the sizes of the spaces recorded —, devices (addRoomDevice / setRoomDevice, missing parts, brand and model read from the photos in notes, guesses toVerify) and end points (addEndpoint on circuits, when the boards are known). The option is marked as a baseline; the walk becomes taken. Show the person what you will add first. Making it live is the person's step, on the site.",
     inputSchema: obj({
       home: HOME, walk: WALK, option: { type: "string", description: "The open option to write into. Left out: the option the walk read its rooms from (roomsFrom), else a new baseline option from the live configuration." }, label: { type: "string", description: "A new option's name; default Baseline: <walk>." },
       skip: { type: "array", items: { type: "string" }, description: "Entry ids to leave out (doubles, mistakes)." },
@@ -874,7 +880,7 @@ export const TOOLS: Tool[] = [
       const spaceOps = [...((a.spaces as Op[]) ?? []), ...(ops.spaces as Op[])];
       const added = (a.add as Array<Record<string, unknown>>) ?? [];
       if (!spaceOps.length && !ops.devices.length && !added.length) {
-        return { status: "invalid", problems: [ops.measured.length ? "This walk only holds measurements; put them into their rooms as spaces ops." : "There is nothing to write."], note: "Nothing was written." };
+        return { status: "invalid", problems: [ops.seen.length ? "This walk only holds the spaces themselves; put what you take from them into their rooms as spaces ops." : "There is nothing to write."], note: "Nothing was written." };
       }
       let wrote: Record<string, unknown> = {};
       if (spaceOps.length) {
@@ -883,13 +889,13 @@ export const TOOLS: Tool[] = [
         option = r.option; made = r.refs; wrote = r;
       }
       const devOps = [...withRooms(ops.devices, made), ...added];
-      // measured rooms only: there are no devices to write
+      // the spaces themselves only: there are no devices to write
       const r = devOps.length ? await changeBoardsOf(port, h.homeId, option || null, devOps, label, "baseline") : { status: "ok", option, findings: wrote.findings, next: wrote.next };
       if (r.status !== "ok") return { ...r, note: spaceOps.length ? `The new rooms are in ${option}; the devices were refused, so nothing else was written.` : "Nothing was written." };
       await changeCaptureOf(port, h.homeId, "status", { id, status: "taken", option: r.option });
       return {
         status: "ok", option: r.option, walk: id, rooms: ops.spaces.length, devices: ops.devices.length + added.length,
-        ...(ops.measured.length ? { measured: withRooms(ops.measured, made).map((m) => ({ ...m, room: idOf(m.room) })), measuredNote: "In metres, not written by this step: put them into the rooms with spaces ops or change_spaces, unless you did." } : {}),
+        ...(ops.seen.length ? { seen: withRooms(ops.seen, made).map((m) => ({ ...m, room: idOf(m.room) })), seenNote: "The spaces themselves, sizes in metres, not written by this step: put what differs into the rooms with spaces ops or change_spaces, unless you did." } : {}),
         findings: r.findings, next: r.next,
       };
     },

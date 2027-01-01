@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Parser, Store } from "n3";
-import { RULES, applySpatial, choices, polygonArea, readSpatial } from "../../amplify/functions/spatial-shared/spatial.ts";
+import { RULES, applySpatial, choices, polygonArea, readSpatial, write } from "../../amplify/functions/spatial-shared/spatial.ts";
 import { generated } from "../../scripts/spatial-rules.mjs";
 
 // A home's spaces in its configuration graph (darkfactory ADR 0025). The home,
@@ -234,5 +234,70 @@ describe("spatial", () => {
     ], { homeId: H });
     const t = readSpatial(ok(r));
     expect(t.site.children[0].children[0].children[0].cls).toBe("rec:LivingRoom");
+  });
+});
+
+describe("a space's number, <floor>.<running number>", () => {
+  const house = `${I}/building/building-bbbbbbbb`, site = `${I}/site/site-aaaaaaaa`;
+  const flat = (ttl) => {
+    const out = {}, t = readSpatial(ttl);
+    const walk = (n) => { if (n.code) out[n.code] = n.label; n.children.forEach(walk); };
+    [t.site, ...t.loose].forEach((n) => n && walk(n));
+    return out;
+  };
+  const find = (ttl, label) => { let hit; const walk = (n) => { if (n.label === label) hit = n; n.children.forEach(walk); }; const t = readSpatial(ttl); [t.site, ...t.loose].forEach((n) => n && walk(n)); return hit; };
+  const change = (ttl, ...ops) => ok(applySpatial(ttl, ops, { homeId: H }));
+  const home = () => change(TTL,
+    { op: "add", parent: house, cls: "rec:Level", label: "Ground", fields: { "dhc:levelNumber": 0 }, ref: "g" },
+    { op: "add", parent: house, cls: "rec:BasementLevel", label: "Basement", ref: "b" },
+    { op: "add", parent: house, cls: "rec:RoofLevel", label: "Attic", ref: "r" },
+    { op: "add", parent: "$g", cls: "rec:LivingRoom", label: "0.3 Salon" },
+    { op: "add", parent: "$g", cls: "rec:Hallway", label: "Hall" },
+    { op: "add", parent: "$b", cls: "rec:Room", label: "Cellar", ref: "c" },
+    { op: "add", parent: "$b", cls: "rec:Storage", label: "Apples" },
+    { op: "add", parent: "$c", cls: "rec:Zone", label: "Workshop" },
+    { op: "add", parent: "$r", cls: "rec:Room", label: "Loft" },
+    { op: "add", parent: site, cls: "dhc:OutdoorArea", label: "0.1 Terrace" },
+  );
+
+  it("is the one the name starts with, else the next on its floor; outside is floor 0", () => {
+    expect(flat(home())).toEqual({ "0.1": "Terrace", "0.3": "Salon", "0.4": "Hall", "-1.1": "Apples", "-1.2": "Cellar", "-1.3": "Workshop", "1.1": "Loft" });
+    // no level, no number
+    expect(readSpatial(home()).loose.every((n) => n.code === undefined)).toBe(true);
+    expect(find(home(), "House").code).toBeUndefined();
+  });
+
+  it("is the same before it is written as after, and stays when things change around it", () => {
+    const ttl = home();
+    const g = triples(ttl);
+    g.removeQuads(g.getQuads(null, "http://purl.org/dc/terms/identifier", null, null));
+    const plain = write(g);
+    expect(plain).not.toMatch(/dct:identifier/);
+    expect(flat(plain)).toEqual(flat(ttl));
+    const more = change(plain, { op: "add", parent: find(plain, "Ground").iri, cls: "dhc:Kitchen", label: "A kitchen" }, { op: "rename", iri: find(plain, "Salon").iri, label: "Lounge" });
+    expect(flat(more)).toMatchObject({ "0.3": "Lounge", "0.4": "Hall", "0.5": "A kitchen" });
+  });
+
+  it("follows a space to another floor, and a floor that gets another number", () => {
+    const ttl = home();
+    const moved = change(ttl, { op: "move", iri: find(ttl, "Salon").iri, parent: find(ttl, "Attic").iri });
+    expect(flat(moved)).toMatchObject({ "0.1": "Terrace", "0.4": "Hall", "1.1": "Loft", "1.2": "Salon" });
+    const up = change(ttl, { op: "set", iri: find(ttl, "Attic").iri, fields: { "dhc:levelNumber": 2 } });
+    expect(flat(up)).toMatchObject({ "2.1": "Loft" });
+    expect(flat(up)["1.1"]).toBeUndefined();
+  });
+
+  it("can be changed on its floor; the space that had it swaps", () => {
+    const ttl = home(), salon = find(ttl, "Salon").iri;
+    expect(flat(change(ttl, { op: "number", iri: salon, code: "0.1" }))).toMatchObject({ "0.1": "Salon", "0.3": "Terrace" });
+    expect(flat(change(ttl, { op: "number", iri: salon, code: "0.12" }))).toMatchObject({ "0.12": "Salon" });
+    for (const code of ["1.3", "0.03", "x", ""]) expect(applySpatial(ttl, [{ op: "number", iri: salon, code }], { homeId: H }).problems[0]).toMatch(/A number on this floor is 0\./);
+    expect(applySpatial(ttl, [{ op: "number", iri: house, code: "0.9" }], { homeId: H }).problems[0]).toMatch(/has no number/);
+  });
+
+  it("gives one of two spaces with the same number another", () => {
+    const ttl = home(), hall = find(ttl, "Hall").iri;
+    const twice = `${ttl}\n<${hall}> <http://purl.org/dc/terms/identifier> "0.3" .`.replace('dct:identifier "0.4"', 'dct:identifier "0.3"');
+    expect(Object.keys(flat(twice)).filter((c) => c.startsWith("0."))).toHaveLength(3);
   });
 });

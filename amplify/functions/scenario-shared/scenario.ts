@@ -86,11 +86,11 @@ export interface Choices {
 
 /** Spaces outside: the outdoor areas, and the rooms that lie in the open. */
 const OPEN_ROOMS = /(Balcony|Terrace|Patio|Porch|Loggia|Veranda|Carport)$/;
-export function outsideAreas(ttl: string): Array<{ id: string; label: string; within?: string }> {
+export function outsideAreas(ttl: string): Array<{ id: string; label: string; code?: string; within?: string }> {
   const t = readSpatial(ttl);
-  const out: Array<{ id: string; label: string; within?: string }> = [];
+  const out: Array<{ id: string; label: string; code?: string; within?: string }> = [];
   const walk = (n: SpaceNode, up?: SpaceNode) => {
-    if (n.kind === "outdoor" || OPEN_ROOMS.test(n.cls)) out.push({ id: n.id, label: n.label, ...(up && up.kind !== "site" ? { within: up.label } : {}) });
+    if (n.kind === "outdoor" || OPEN_ROOMS.test(n.cls)) out.push({ id: n.id, label: n.label, ...(n.code ? { code: n.code } : {}), ...(up && up.kind !== "site" ? { within: up.label } : {}) });
     n.children.forEach((c) => walk(c, n));
   };
   for (const n of [t.site, ...t.loose]) if (n) walk(n);
