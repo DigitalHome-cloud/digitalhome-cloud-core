@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Parser, Store } from "n3";
 import { frameAt, importOps, search, simplify } from "../../amplify/functions/cadastre-shared/cadastre.ts";
-import { find, take } from "../../amplify/functions/configurations-shared/cadastre.ts";
+import { find, middleOf, take } from "../../amplify/functions/configurations-shared/cadastre.ts";
 import { applySpatial, polygonArea, readSpatial, toPlan } from "../../amplify/functions/spatial-shared/spatial.ts";
 
 // The official cadastre on a home's site plan (darkfactory ADR 0035). The
@@ -48,6 +48,28 @@ describe("the cadastre around an address", () => {
     const box = new URL(asked[1]).searchParams.get("BBOX").split(",").slice(0, 4).map(Number);
     expect(box[0]).toBeLessThan(LAT); expect(box[1]).toBeLessThan(LON); expect(box[2]).toBeGreaterThan(LAT); expect(box[3]).toBeGreaterThan(LON);
     expect(asked.every((u) => u.startsWith("https://data.geopf.fr/"))).toBe(true);
+  });
+  it("says where the middle is, and looks around a point of the map without asking for an address", async () => {
+    const { get, asked } = fake();
+    expect((await search({ address: "1 rue Exemple" }, get)).place).toEqual({ label: "1 rue Exemple", score: 0.93, lon: LON, lat: LAT });
+    asked.length = 0;
+    const f = await search({ address: "1 rue Exemple", at: at(20, 0) }, get);
+    expect(asked.some((u) => u.includes("geocodage"))).toBe(false);
+    expect(f.parcels[1].outlines[0][0]).toEqual([0, -15]);
+    expect(f.parcels.some((p) => p.here)).toBe(false);
+    for (const bad of [[1], [NaN, 2], [0, 91]]) await expect(search({ address: "1 rue Exemple", at: bad }, get)).rejects.toThrow(/not a place/);
+  });
+  it("keeps the home's address in its own postcode, and asks without it when that finds nothing", async () => {
+    const asked = [];
+    const get = async (u) => { asked.push(new URL(u).searchParams); return u.includes("postcode") ? { features: [] } : fake().get(u); };
+    expect((await search({ address: "1 rue Exemple", postcode: "99999" }, get)).parcels).toHaveLength(2);
+    expect(asked.slice(0, 2).map((q) => q.get("postcode"))).toEqual(["99999", null]);
+  });
+  it("finds the middle of the home's own parcels", async () => {
+    const t = readSpatial((await taken({ parcels: ["99999000AB0012"] })).ttl);
+    const m = middleOf(t.parcels, t.frame);
+    expect([m[0], m[1]].map((v) => Math.round(v * 1e5) / 1e5)).toEqual([LON, LAT]);
+    expect(middleOf([], t.frame)).toBeUndefined();
   });
   it("looks around a parcel named by section and number, and takes nothing else into the query", async () => {
     const { get, asked } = fake();
