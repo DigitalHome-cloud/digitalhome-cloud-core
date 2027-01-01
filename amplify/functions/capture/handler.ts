@@ -5,7 +5,8 @@
 //
 //   hello                      the home's rooms and levels, its devices, the
 //                              functions, and the draft so far
-//   saveEntry {entry}          add or change a thing seen (room → function → device)
+//   saveEntry {entry}          add or change a thing seen (room → function → device),
+//                              a room's measurements, or on a design walk a wish
 //   removeEntry {id}
 //   photo {file}               where to PUT a photo (and its thumbnail) in the vault
 //   photoDone {file}           the photo is there: keep it
@@ -63,7 +64,7 @@ async function handle(row: LinkRow, op: string, body: Record<string, unknown>) {
     }
     case "saveEntry": {
       const draft = await store.readDraft(row);
-      const e = saveEntry(draft, (body.entry ?? {}) as Record<string, unknown>);
+      const e = saveEntry(draft, (body.entry ?? {}) as Record<string, unknown>, row.stage);
       await store.saveDraft(row, draft);
       return json(200, { entry: e, entries: draft.entries.length });
     }

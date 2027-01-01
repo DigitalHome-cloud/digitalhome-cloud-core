@@ -187,7 +187,7 @@ describe("tools", () => {
   it("lists every tool with a closed schema, and marks the changes", () => {
     for (const t of toolList()) expect(t.inputSchema.additionalProperties).toBe(false);
     const writes = TOOLS.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort();
-    expect(writes).toEqual(["add_device", "add_space", "apply_template", "baseline_from_capture", "change_board", "change_devices", "change_network", "change_space", "change_spaces", "comment_capture", "import_cadastre", "link_devices", "propose_terms", "put_in", "remove_space", "save_option", "take_out"]);
+    expect(writes).toEqual(["add_device", "add_space", "apply_template", "baseline_from_capture", "change_board", "change_devices", "change_network", "change_space", "change_spaces", "comment_capture", "import_cadastre", "link_devices", "propose_terms", "put_in", "remove_space", "save_option", "take_out", "wishes_taken"]);
     for (const t of TOOLS.filter((x) => !x.annotations.readOnlyHint)) expect(t.description).toMatch(/^CHANGES/);
   });
   it("finds a home by SmartHome ID and summarises its twin", async () => {
@@ -281,5 +281,42 @@ describe("the second line", () => {
   it("noChat wraps a resolver", async () => {
     const fn = noChat("Thing", async () => "done");
     await expect(fn({ identity: identity() })).rejects.toThrow(/could not be told/);
+  });
+});
+
+describe("a design walk in the chat", () => {
+  const H = "h-example01", IRI = `https://digitalhome.cloud/instance/${H}/room/room-kitchen0`;
+  const walkOf = (stage, entries) => ({ id: "c-aaaaaaaa", label: "W", status: "submitted", entries: entries.length, stage, withdrawn: false });
+  const port = (stage, entries, done) => ({
+    async gql(query, v = {}) {
+      const a = v.args ? JSON.parse(v.args) : {};
+      if (query.includes("changeHomeCapture")) { done.push([v.op, a]); return { changeHomeCapture: { walk: {} } }; }
+      if (query.includes("homeCapture(")) return { homeCapture: v.op === "links" ? { walks: [walkOf(stage, entries)] } : { walk: walkOf(stage, entries), id: "c-aaaaaaaa", homeId: H, label: "W", entries, comments: [] } };
+      if (query.includes("homeConfigurations(")) return { homeConfigurations: { homeId: H, live: null, versions: [], options: [{ id: `${H}-p01`, label: "O", basedOn: "", status: "open" }, { id: `${H}-p02`, label: "Old", basedOn: "", status: "promoted" }] } };
+      if (query.includes("homeBoards(")) return { homeBoards: { devices: [] } };
+      return { organisations: JSON.stringify([{ orgId: "o-example001", name: "Personal", role: "admin", homes: [{ homeId: H, smartHomeId: "FR-00000-EXA1-01", owned: true }] }]) };
+    },
+  });
+  const run = (name, args, p) => TOOLS.find((t) => t.name === name).run({ home: H, walk: "c-aaaaaaaa", ...args }, p);
+  const wish = { id: "e-1", at: "", kind: "wish", want: "add", room: { iri: IRI, label: "Kitchen" }, functions: [], device: { label: "" }, notes: "An island", photos: [] };
+  const size = { id: "e-2", at: "", kind: "measure", room: { iri: IRI, label: "Kitchen" }, functions: [], device: { label: "" }, measures: { length: 5 }, photos: [] };
+
+  it("shows wishes as wishes, never makes a baseline of them, and marks them taken into an open option", async () => {
+    const done = [], p = port("design", [wish], done);
+    const d = await run("capture_draft", {}, p);
+    expect(d.entries[0]).toMatchObject({ kind: "wish", want: "add", notes: "An island" });
+    expect(d.next).toMatch(/wishes, not what is there/);
+    await expect(run("baseline_from_capture", {}, p)).rejects.toThrow(/holds wishes/);
+    await expect(run("wishes_taken", { option: `${H}-p02` }, p)).rejects.toThrow(/no open option/);
+    expect(done).toEqual([]);
+    await run("wishes_taken", { option: `${H}-p01` }, p);
+    expect(done).toEqual([["status", { id: "c-aaaaaaaa", status: "taken", option: `${H}-p01` }]]);
+    await expect(run("wishes_taken", { option: `${H}-p01` }, port("observe", [size], done))).rejects.toThrow(/no design walk/);
+  });
+  it("does not close a walk of measurements nobody has put in", async () => {
+    const done = [], p = port("observe", [size], done);
+    expect((await run("capture_draft", {}, p)).entries[0]).toMatchObject({ kind: "measure", metres: { length: 5 } });
+    expect(await run("baseline_from_capture", {}, p)).toMatchObject({ status: "invalid", problems: [expect.stringMatching(/only holds measurements/)] });
+    expect(done).toEqual([]);
   });
 });

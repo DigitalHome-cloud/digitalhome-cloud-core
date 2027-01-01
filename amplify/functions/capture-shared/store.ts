@@ -12,7 +12,7 @@ import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { GetItemCommand, PutItemCommand, QueryCommand, UpdateItemCommand } from "@aws-sdk/client-dynamodb";
 import { marshall, unmarshall } from "@aws-sdk/util-dynamodb";
 import { awsClients, type Clients } from "../graph-store/store";
-import { CaptureRefused, DEFAULT_HOURS, LIMIT, hashKey, mintId, mintKey, type Draft, type LinkRow, type Status } from "./capture";
+import { CaptureRefused, DEFAULT_HOURS, LIMIT, STAGES, hashKey, mintId, mintKey, type Draft, type LinkRow, type Stage, type Status } from "./capture";
 
 const TABLE = () => process.env.CAPTURE_LINKS_TABLE_NAME!;
 const BUCKET = () => process.env.STORAGE_BUCKET_NAME!;
@@ -24,15 +24,16 @@ export class CaptureStore {
   private get c(): Clients { return this.clients ?? awsClients(); }
 
   /** A new link and its empty draft; the token is returned once, here. */
-  async create(home: string, smartHomeId: string | undefined, label: unknown, hours: unknown, by: string, source?: string): Promise<{ row: LinkRow; key: string }> {
+  async create(home: string, smartHomeId: string | undefined, label: unknown, hours: unknown, by: string, source?: string, stage?: unknown): Promise<{ row: LinkRow; key: string }> {
     const h = hours === undefined || hours === null || hours === "" ? DEFAULT_HOURS : Number(hours);
     if (!Number.isFinite(h) || h < 1 || h > LIMIT.hours) throw new CaptureRefused(`A link lasts 1 to ${LIMIT.hours} hours.`);
     const name = String(label ?? "").trim().slice(0, LIMIT.label) || `Walk ${new Date().toISOString().slice(0, 10)}`;
+    if (stage && !STAGES.includes(stage as Stage)) throw new CaptureRefused(`A walk's stage is ${STAGES.join(", ")}.`);
     const key = mintKey();
     const row: LinkRow = {
       id: mintId("c"), homeId: home, ...(smartHomeId ? { smartHomeId } : {}), label: name, keyHash: hashKey(key),
       createdAt: new Date().toISOString(), createdBy: by, expiresAt: Math.floor(Date.now() / 1000 + h * 3600), status: "open", entries: 0,
-      ...(source ? { source } : {}),
+      ...(source ? { source } : {}), ...(stage ? { stage: stage as Stage } : {}),
     };
     await this.writeDraft({ id: row.id, homeId: home, label: name, entries: [], comments: [] });
     await this.c.ddb.send(new PutItemCommand({ TableName: TABLE(), Item: marshall(row), ConditionExpression: "attribute_not_exists(id)" }));

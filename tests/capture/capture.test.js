@@ -195,3 +195,50 @@ describe("a walk", () => {
       .toMatchObject({ room: { label: "Cellar", levelName: "Basement" }, functions: ["sensors/other:radon meter"] });
   });
 });
+
+describe("a walk's step", () => {
+  const start = (stage) => desk.change(H, undefined, "createLink", { stage }, "user:a", "");
+  const room = { iri: KITCHEN, label: "Kitchen" };
+  const socket = { room, functions: ["sockets/passive/socket"], device: { label: "Socket" } };
+
+  it("design holds wishes only, the others never one", async () => {
+    await expect(start("sell")).rejects.toThrow(/stage is observe/);
+    const d = await start("design");
+    expect(d.walk.stage).toBe("design");
+    expect((await call(d.key, { op: "hello" })).body.link.stage).toBe("design");
+    expect((await call(d.key, { op: "saveEntry", entry: socket })).body.error).toMatch(/holds wishes/);
+    const wish = { kind: "wish", want: "add", room, notes: "An island with two sockets" };
+    const got = await call(d.key, { op: "saveEntry", entry: wish });
+    expect(got.body.entry).toMatchObject({ kind: "wish", want: "add", functions: [], device: { label: "" } });
+    expect((await call(d.key, { op: "saveEntry", entry: { ...wish, id: got.body.entry.id, want: "remove", functions: ["sockets/passive/socket"], notes: "" } })).body.entries).toBe(1);
+    expect((await call(d.key, { op: "saveEntry", entry: { ...wish, notes: " " } })).body.error).toMatch(/what you would like/);
+    expect((await call(d.key, { op: "saveEntry", entry: { ...wish, want: "buy" } })).body.error).toMatch(/add, change, move or remove/);
+    for (const s of ["observe", "build", "run", undefined]) {
+      expect((await call((await start(s)).key, { op: "saveEntry", entry: wish })).body.error).toMatch(/design walk/);
+    }
+  });
+
+  it("observe takes a room's measurements in metres", async () => {
+    const w = await start("observe");
+    const save = async (measures) => (await call(w.key, { op: "saveEntry", entry: { kind: "measure", room, measures, device: { label: "x" }, functions: ["nope"] } })).body;
+    expect((await save({ length: "4.256", width: 3, height: "" })).entry).toMatchObject({ kind: "measure", measures: { length: 4.256, width: 3 }, functions: [], device: { label: "" } });
+    expect((await save({})).error).toMatch(/at least one/);
+    for (const bad of [0, -2, 365, "3,65", "wide"]) expect((await save({ length: bad })).error).toMatch(/in metres/);
+    expect((await call(w.key, { op: "saveEntry", entry: socket })).status).toBe(200);
+    expect((await call(w.key, { op: "saveEntry", entry: { ...socket, kind: "guess" } })).status).toBe(400);
+  });
+
+  it("a baseline makes a measured new room, hands the sizes on, and never makes a wish a device", () => {
+    const d = { id: "c-aaaaaaaa", homeId: H, label: "W", comments: [], entries: [
+      checkEntry({ kind: "measure", room: { label: "Cellar", level: LEVEL }, measures: { length: 5, width: 4 }, notes: "L-shaped" }, H),
+      checkEntry({ kind: "measure", room, measures: { height: 2.5 } }, H),
+      checkEntry({ kind: "wish", want: "add", room, functions: ["sockets/passive/socket"], device: { label: "New socket" } }, H, undefined, "design"),
+    ] };
+    const ops = baselineOps(d);
+    expect(ops.devices).toEqual([]);
+    expect(ops.spaces.map((s) => s.label)).toEqual(["Cellar"]);
+    expect(withRooms(ops.measured, { "room-1": "made" })).toEqual([
+      { room: "made", label: "Cellar", measures: { length: 5, width: 4 }, notes: "L-shaped" }, { room: KITCHEN, label: "Kitchen", measures: { height: 2.5 } },
+    ]);
+  });
+});

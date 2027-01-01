@@ -7,8 +7,9 @@
 //     photo {sha256, size}     a photo of the home's vault: "thumb" (its
 //                              thumbnail as base64, small) or "full" (a 5-minute link)
 //   changeHomeCapture(homeId, op, args)
-//     createLink {label?, hours?, source?}  a new walk: its link, with the token once;
-//                                       source: an open option, or "live" (default: see sourceOf)
+//     createLink {label?, hours?, source?, stage?}  a new walk: its link, with the token once;
+//                                       source: an open option, or "live" (default: see sourceOf);
+//                                       stage: observe, design, build or run
 //     withdrawLink {id}                 the link stops; the draft stays
 //     comment {id, entry?, text}        a comment on the walk or one entry
 //     status {id, status, option?}      submitted ↔ open, taken (into an option), done
@@ -60,7 +61,7 @@ export async function change(home: string, smartHomeId: string | undefined, op: 
     const s = captures();
     switch (op) {
       case "createLink": {
-        const { row, key } = await s.create(home, smartHomeId, a.label, a.hours, by, await sourceOf(home, a.source));
+        const { row, key } = await s.create(home, smartHomeId, a.label, a.hours, by, await sourceOf(home, a.source), a.stage);
         return { walk: shownLink(row), key, url: `${site.replace(/\/?$/, "/")}c/?k=${encodeURIComponent(key)}` };
       }
       case "withdrawLink": return { walk: shownLink(await s.withdraw(await s.ofHome(home, a.id))) };

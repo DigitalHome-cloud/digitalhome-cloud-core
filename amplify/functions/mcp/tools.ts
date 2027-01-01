@@ -284,7 +284,7 @@ async function networkOf(port: Port, homeId: string, version: unknown, types = f
 const OPTION = { type: "string", description: "The open planning option to change (<homeId>-pNN). Left out: a new option from the live configuration." };
 
 /* -- recording a home's as-is on a phone (ADR 0029) -- */
-interface Walk { id: string; label: string; status: string; entries: number; createdAt: string; createdBy: string; submittedAt?: string; takenAt?: string; option?: string; source?: string; withdrawn: boolean; expiresAt: string }
+interface Walk { id: string; label: string; status: string; entries: number; createdAt: string; createdBy: string; submittedAt?: string; takenAt?: string; option?: string; source?: string; stage?: string; withdrawn: boolean; expiresAt: string }
 async function captureOf<T>(port: Port, homeId: string, op: string, args: Record<string, unknown> = {}): Promise<T> {
   return unwrap((await port.gql<{ homeCapture: unknown }>(Q.capture, { homeId, op, args: JSON.stringify(args) })).homeCapture) as T;
 }
@@ -763,7 +763,7 @@ export const TOOLS: Tool[] = [
   {
     name: "capture_inbox",
     title: "Walks recorded on a phone",
-    description: "The home's walks: what a person recorded on their phone going through the house (room → function → device, notes, photos) to make the home's baseline, its as-is. Handed-in walks wait here for you: read one with capture_draft, comment, then baseline_from_capture. Open walks are still being recorded; taken ones went into an option.",
+    description: "The home's walks: what a person recorded on their phone going through the house (room → function → device, notes, photos) to make the home's baseline, its as-is; on a design walk, what they would like to change. Handed-in walks wait here for you: read one with capture_draft, comment, then baseline_from_capture (for a design walk: propose its wishes in a planning option, then wishes_taken). Open walks are still being recorded; taken ones went into an option.",
     inputSchema: obj({ home: HOME, all: { type: "boolean", description: "Also the open, taken and done walks." } }, ["home"]),
     annotations: READ,
     async run(a, port) {
@@ -771,7 +771,7 @@ export const TOOLS: Tool[] = [
       const { walks } = await captureOf<{ walks: Walk[] }>(port, h.homeId, "links");
       const shown = a.all ? walks : walks.filter((w) => w.status === "submitted");
       return {
-        walks: shown.map((w) => ({ id: w.id, name: w.label, status: w.status, things: w.entries, by: w.createdBy, handedIn: w.submittedAt ?? null, option: w.option ?? null })),
+        walks: shown.map((w) => ({ id: w.id, name: w.label, step: w.stage ?? "observe", status: w.status, things: w.entries, by: w.createdBy, handedIn: w.submittedAt ?? null, option: w.option ?? null })),
         ...(shown.length ? {} : { note: a.all ? "No walks yet." : `Nothing handed in. ${walks.filter((w) => w.status === "open").length} walk(s) are still being recorded.` }),
       };
     },
@@ -779,7 +779,7 @@ export const TOOLS: Tool[] = [
   {
     name: "capture_draft",
     title: "Read a walk",
-    description: "A walk's entries — each thing seen: its room (existing, or new with its floor), its functions (device type codes, or other with words), the device (registered, or new), notes, barcode, photos — and the comments. Shows the first photos' thumbnails; read a photo in full with vault_image (a nameplate, a label). Then comment on what is missing or unclear, and make the baseline.",
+    description: "A walk's entries — each thing seen: its room (existing, or new with its floor), its functions (device type codes, or other with words), the device (registered, or new), notes, barcode, photos — and the comments. An entry of kind measure is a room's size in metres, as measured by the person. An entry of kind wish is not there: it is what the person would like to add, change, move or remove. Shows the first photos' thumbnails; read a photo in full with vault_image (a nameplate, a label). Then comment on what is missing or unclear, and make the baseline.",
     inputSchema: obj({ home: HOME, walk: WALK, photos: { type: "number", description: "How many thumbnails to show (0–12, default 6)." } }, ["home", "walk"]),
     annotations: READ,
     async run(a, port) {
@@ -791,15 +791,18 @@ export const TOOLS: Tool[] = [
         for (const sha of e.photos) {
           if (images.length >= n) break;
           const p = await captureOf<{ thumb: { data: string; mimeType: string } | null }>(port, h.homeId, "photo", { sha256: sha, size: "thumb" }).catch(() => null);
-          if (p?.thumb) images.push({ ...p.thumb, caption: `${e.id}: ${e.device.label} in ${e.room.label} — photo ${sha}` });
+          if (p?.thumb) images.push({ ...p.thumb, caption: `${e.id}: ${e.device.label || (e.kind === "measure" ? "measurements" : "wish")} in ${e.room.label} — photo ${sha}` });
         }
       }
       return {
-        walk: { id: d.walk.id, name: d.walk.label, status: d.walk.status, handedIn: d.walk.submittedAt ?? null, roomsFrom: d.walk.source ?? "live" },
-        entries: d.entries.map((e) => ({ id: e.id, room: e.room, functions: e.functions, device: e.device, ...(e.notes ? { notes: e.notes } : {}),
+        walk: { id: d.walk.id, name: d.walk.label, step: d.walk.stage ?? "observe", status: d.walk.status, handedIn: d.walk.submittedAt ?? null, roomsFrom: d.walk.source ?? "live" },
+        entries: d.entries.map((e) => ({ id: e.id, ...(e.kind ? { kind: e.kind } : {}), room: e.room, ...(e.measures ? { metres: e.measures } : {}), ...(e.want ? { want: e.want } : {}),
+          ...(e.functions.length ? { functions: e.functions } : {}), ...(e.device.label || e.device.iri ? { device: e.device } : {}), ...(e.notes ? { notes: e.notes } : {}),
           ...(e.barcode ? { barcode: e.barcode } : {}), photos: e.photos, ...(e.comments?.length ? { comments: e.comments } : {}) })),
         comments: d.comments, images,
-        next: d.walk.status === "submitted" ? "Comment on what is unclear (comment_capture), then baseline_from_capture with what you add." : undefined,
+        next: d.walk.status !== "submitted" ? undefined : d.walk.stage === "design"
+          ? "These are wishes, not what is there. Talk them through, propose them in a planning option (change_spaces, change_devices) after the person's yes, then wishes_taken. Keep what has no place in the configuration yet as a comment."
+          : "Comment on what is unclear (comment_capture), then baseline_from_capture with what you add. Measurements: compare them with the plan (spaces) and put them in as spaces ops."
       };
     },
   },
@@ -835,7 +838,7 @@ export const TOOLS: Tool[] = [
   {
     name: "baseline_from_capture",
     title: "Make the baseline from a walk",
-    description: "CHANGES a planning option, never the live configuration: writes a handed-in walk as the home's baseline (its as-is, to modernise from) — the new rooms on their levels, every thing seen as a device in its room with its functions, notes and barcode — plus what you add: spaces (spatial ops first, e.g. a missing level; name it in levelFor), devices (addRoomDevice / setRoomDevice, missing parts, brand and model read from the photos in notes, guesses toVerify) and end points (addEndpoint on circuits, when the boards are known). The option is marked as a baseline; the walk becomes taken. Show the person what you will add first. Making it live is the person's step, on the site.",
+    description: "CHANGES a planning option, never the live configuration: writes a handed-in walk as the home's baseline (its as-is, to modernise from) — the new rooms on their levels, every thing seen as a device in its room with its functions, notes and barcode — plus what you add: spaces (spatial ops first, e.g. a missing level; name it in levelFor) — also the measured rooms' sizes —, devices (addRoomDevice / setRoomDevice, missing parts, brand and model read from the photos in notes, guesses toVerify) and end points (addEndpoint on circuits, when the boards are known). The option is marked as a baseline; the walk becomes taken. Show the person what you will add first. Making it live is the person's step, on the site.",
     inputSchema: obj({
       home: HOME, walk: WALK, option: { type: "string", description: "The open option to write into. Left out: the option the walk read its rooms from (roomsFrom), else a new baseline option from the live configuration." }, label: { type: "string", description: "A new option's name; default Baseline: <walk>." },
       skip: { type: "array", items: { type: "string" }, description: "Entry ids to leave out (doubles, mistakes)." },
@@ -849,6 +852,7 @@ export const TOOLS: Tool[] = [
       const id = str(a.walk, "The walk");
       const d = await captureOf<Draft & { walk: Walk }>(port, h.homeId, "draft", { id });
       if (d.walk.status !== "submitted") throw new Error(`${id} is ${d.walk.status}; only a handed-in walk becomes a baseline.`);
+      if (d.walk.stage === "design") throw new Error(`${id} holds wishes, not what is there; propose them in a planning option, then wishes_taken.`);
       // into the option the walk read its rooms from, unless another is named
       let option = typeof a.option === "string" && a.option.trim() ? a.option.trim() : "";
       if (!option && d.walk.source) {
@@ -866,19 +870,43 @@ export const TOOLS: Tool[] = [
       const label = typeof a.label === "string" && a.label.trim() ? a.label.trim() : `Baseline: ${d.walk.label}`.slice(0, 80);
       let made: Record<string, string> = {};
       const spaceOps = [...((a.spaces as Op[]) ?? []), ...(ops.spaces as Op[])];
+      const added = (a.add as Array<Record<string, unknown>>) ?? [];
+      if (!spaceOps.length && !ops.devices.length && !added.length) {
+        return { status: "invalid", problems: [ops.measured.length ? "This walk only holds measurements; put them into their rooms as spaces ops." : "There is nothing to write."], note: "Nothing was written." };
+      }
+      let wrote: Record<string, unknown> = {};
       if (spaceOps.length) {
         const r = await changeSpacesOf(port, h.homeId, option || null, spaceOps, label, "baseline");
         if (r.status !== "ok") return { ...r, note: "Nothing was written." };
-        option = r.option; made = r.refs;
+        option = r.option; made = r.refs; wrote = r;
       }
-      const devOps = [...withRooms(ops.devices, made), ...((a.add as Array<Record<string, unknown>>) ?? [])];
-      const r = await changeBoardsOf(port, h.homeId, option || null, devOps, label, "baseline");
+      const devOps = [...withRooms(ops.devices, made), ...added];
+      // measured rooms only: there are no devices to write
+      const r = devOps.length ? await changeBoardsOf(port, h.homeId, option || null, devOps, label, "baseline") : { status: "ok", option, findings: wrote.findings, next: wrote.next };
       if (r.status !== "ok") return { ...r, note: spaceOps.length ? `The new rooms are in ${option}; the devices were refused, so nothing else was written.` : "Nothing was written." };
       await changeCaptureOf(port, h.homeId, "status", { id, status: "taken", option: r.option });
       return {
-        status: "ok", option: r.option, walk: id, rooms: ops.spaces.length, devices: ops.devices.length + ((a.add as unknown[])?.length ?? 0),
+        status: "ok", option: r.option, walk: id, rooms: ops.spaces.length, devices: ops.devices.length + added.length,
+        ...(ops.measured.length ? { measured: withRooms(ops.measured, made).map((m) => ({ ...m, room: idOf(m.room) })), measuredNote: "In metres, not written by this step: put them into the rooms with spaces ops or change_spaces, unless you did." } : {}),
         findings: r.findings, next: r.next,
       };
+    },
+  },
+  {
+    name: "wishes_taken",
+    title: "A design walk's wishes are in an option",
+    description: "CHANGES a walk's status, nothing else: says that the wishes of a handed-in design walk are now in this planning option. Call it after you proposed them there with the person's yes.",
+    inputSchema: obj({ home: HOME, walk: WALK, option: { type: "string", description: "The open option that holds them." } }, ["home", "walk", "option"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const id = str(a.walk, "The walk");
+      const option = str(a.option, "The option");
+      const { walks } = await captureOf<{ walks: Walk[] }>(port, h.homeId, "links");
+      if (walks.find((w) => w.id === id)?.stage !== "design") throw new Error(`${id} is no design walk of this home.`);
+      const v = (await port.gql<{ homeConfigurations: { options: Array<{ id: string; status: string }> } }>(Q.overview, { homeId: h.homeId })).homeConfigurations;
+      if (!v.options.some((o) => o.id === option && o.status === "open")) throw new Error(`${option} is no open option of this home.`);
+      return changeCaptureOf(port, h.homeId, "status", { id, status: "taken", option });
     },
   },
   {
