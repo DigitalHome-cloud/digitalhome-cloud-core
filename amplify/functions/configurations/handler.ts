@@ -14,6 +14,8 @@
 //   bindHomeTag(tagId, item?)                                      bind it on site, rebind, or unbind (no item)
 //   homeSpaces(homeId, id?, rules?)                                the spaces of a version or option, as a tree (ADR 0025)
 //   changeHomeSpaces(homeId, option?, baseVersion?, ops, label?)   edits to an option's spaces, all or none
+//   homeCadastre(homeId, id?, query?)                              parcels and buildings of the official cadastre around the home (ADR 0035, France)
+//   importHomeCadastre(homeId, option?, baseVersion?, pick, label?)  the chosen ones into an option
 //   homeBoards(homeId, id?, types?, lang?)                         the boards of a version or option, with findings (ADR 0027)
 //   changeHomeBoards(homeId, option?, baseVersion?, ops, label?, lang?)  edits to an option's boards, all or none
 //   homeBoardBom(homeId, id?, sellers?)                            a bill of materials from the sellers' catalogues
@@ -30,6 +32,7 @@ import * as api from "../configurations-shared/api";
 import * as boards from "../configurations-shared/boards";
 import * as tags from "../configurations-shared/tags";
 import * as capture from "../configurations-shared/capture";
+import * as cadastre from "../configurations-shared/cadastre";
 import * as network from "../configurations-shared/network";
 
 const SITE_URL = process.env.SITE_URL || "http://localhost:8000/";
@@ -43,7 +46,7 @@ type Args = Record<string, unknown>;
  */
 export const CHAT_FIELDS = new Set(["homeConfigurations", "homeConfigurationGraph", "createHomeConfigOption", "saveHomeConfigOption",
   "homeSpaces", "changeHomeSpaces", "homeBoards", "changeHomeBoards", "homeBoardBom", "boardCatalogue", "homeCapture", "changeHomeCapture",
-  "homeNetwork", "changeHomeNetwork"]);
+  "homeNetwork", "changeHomeNetwork", "homeCadastre", "importHomeCadastre"]);
 
 export const handler = async (event: AppSyncResolverEvent<Args>) => {
   const identity = event.identity as AppSyncIdentityCognito | undefined;
@@ -83,6 +86,8 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
     // AWSJSON: a string the client parses (a.json())
     case "homeSpaces": return JSON.stringify(await api.spaces(home, args));
     case "changeHomeSpaces": return JSON.stringify(await api.changeSpaces(home, args, by));
+    case "homeCadastre": return JSON.stringify(await cadastre.find(row, args));
+    case "importHomeCadastre": return JSON.stringify(await cadastre.take(row, args, by));
     case "homeBoards": return JSON.stringify(await boards.boards(home, row.smartHomeId, args, who.groups));
     case "changeHomeBoards": return JSON.stringify(await boards.changeBoards(home, row.smartHomeId, args, by, who.groups));
     case "homeNetwork": return JSON.stringify(await network.network(home, args));

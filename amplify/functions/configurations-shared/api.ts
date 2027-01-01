@@ -141,7 +141,7 @@ export async function spaces(home: string, a: Args) {
  * live configuration ("Spaces", or `label`). `baseVersion` is the option's
  * version the caller read; a newer one is a conflict, and nothing changes.
  */
-export async function changeSpaces(home: string, a: Args, by: string) {
+export async function changeSpaces(home: string, a: Args, by: string, official = false) {
   const c = store();
   let ops: Op[];
   try { ops = (typeof a.ops === "string" ? JSON.parse(a.ops) : a.ops) as Op[]; } catch { throw new BadRequest("ops is a list of changes"); }
@@ -180,7 +180,7 @@ export async function changeSpaces(home: string, a: Args, by: string) {
     row = await c.option(made.id);
   }
   const before = await c.options.read(row);
-  const r = applySpatial(before, ops, { homeId: home });
+  const r = applySpatial(before, ops, { homeId: home, official });
   if (r.problems.length) return { status: "invalid", option: row.id, version: row.version, tree: readSpatial(before), problems: r.problems };
   const saved = await c.options.write(row, r.ttl, by, { trusted: true });
   if (saved.status === "conflict") return { status: "conflict", option: row.id, version: saved.current.version, tree: readSpatial(before), problems: [] };

@@ -39,6 +39,7 @@ export interface HomeRow {
   homeId?: string;
   owners?: string[];
   isDemo?: boolean;
+  country?: string; postalCode?: string; city?: string; addressLine1?: string;
 }
 
 /** The row's homeId, minted and stored once if it has none yet. */

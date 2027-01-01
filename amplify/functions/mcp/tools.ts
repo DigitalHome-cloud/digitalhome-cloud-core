@@ -2,6 +2,7 @@ import { CONCEPTS } from "./concepts.generated";
 import type { Concept } from "./concepts.generated";
 import { census, describe, find, labelOf, long, parse, rooms, short } from "./graph";
 import type { Graph } from "./graph";
+import type { Found } from "../cadastre-shared/cadastre";
 import { choices, type Op, type SpaceNode, type Tree } from "../spatial-shared/spatial";
 import { baselineOps, withRooms, type Draft } from "../capture-shared/capture";
 
@@ -71,6 +72,8 @@ const Q = {
   proposeTerms: `mutation PT($turtle: String!, $why: String!) { proposeTerms(turtle: $turtle, why: $why) }`,
   termProposals: `query TP { termProposals }`,
   changeSpaces: `mutation CS($homeId: String!, $option: String, $ops: AWSJSON!, $label: String, $purpose: String) { changeHomeSpaces(homeId: $homeId, option: $option, ops: $ops, label: $label, purpose: $purpose) }`,
+  cadastre: `query CA($homeId: String!, $id: String, $query: AWSJSON) { homeCadastre(homeId: $homeId, id: $id, query: $query) }`,
+  importCadastre: `mutation IC($homeId: String!, $option: String, $pick: AWSJSON!, $label: String) { importHomeCadastre(homeId: $homeId, option: $option, pick: $pick, label: $label) }`,
   boards: `query HB($homeId: String!, $id: String, $types: Boolean) { homeBoards(homeId: $homeId, id: $id, types: $types) }`,
   network: `query HN($homeId: String!, $id: String, $types: Boolean) { homeNetwork(homeId: $homeId, id: $id, types: $types) }`,
   changeNetwork: `mutation CN($homeId: String!, $option: String, $ops: AWSJSON!, $label: String) { changeHomeNetwork(homeId: $homeId, option: $option, ops: $ops, label: $label) }`,
@@ -166,7 +169,7 @@ const compact = (n: SpaceNode): Record<string, unknown> => ({
   ...(n.children.length ? { children: n.children.map(compact) } : {}),
 });
 const shownTree = (t: Tree) => ({
-  site: t.site ? compact(t.site) : null, ...(t.loose.length ? { notOnALevel: t.loose.map(compact) } : {}),
+  site: t.site ? compact(t.site) : null, ...(t.parcels ? { parcels: t.parcels.map((p) => ({ parcel: p.ref, name: p.label, m2: p.m2, iri: short(p.iri) })) } : {}), ...(t.loose.length ? { notOnALevel: t.loose.map(compact) } : {}),
   ...(t.suggestions.length ? { suggestions: t.suggestions.map((x) => ({ say: x.say, ops: x.ops })) } : {}),
 });
 
@@ -187,10 +190,13 @@ function spaceIn(t: Tree, ref: unknown, what = "The space"): string {
 
 /** Send ops to an option (a new one from the live configuration when none is named). */
 async function changeSpacesOf(port: Port, homeId: string, option: unknown, ops: Op[], label?: unknown, purpose?: string) {
-  const r = unwrap((await port.gql<{ changeHomeSpaces: unknown }>(Q.changeSpaces, {
+  return changedSpaces(port, unwrap((await port.gql<{ changeHomeSpaces: unknown }>(Q.changeSpaces, {
     homeId, option: typeof option === "string" && option.trim() ? option.trim() : null, ops: JSON.stringify(ops),
     label: typeof label === "string" && label.trim() ? label.trim() : null, purpose: purpose ?? null,
-  })).changeHomeSpaces) as { status: string; option: string; version: number; tree: Tree; problems: string[]; refs?: Record<string, string> };
+  })).changeHomeSpaces));
+}
+function changedSpaces(port: Port, answer: unknown) {
+  const r = answer as { status: string; option: string; version: number; tree: Tree; problems: string[]; refs?: Record<string, string> };
   return {
     status: r.status, option: r.option, version: r.version, ...(r.problems.length ? { problems: r.problems } : {}), refs: r.refs ?? {},
     spaces: shownTree(r.tree),
@@ -538,6 +544,52 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: "cadastre",
+    title: "The official cadastre around a home",
+    description: "For homes in France: the cadastral parcels (number, registered area) and building outlines around the home's address, read live from the French state's open services (the address is sent there). parcel looks around one parcel of the commune instead. Nothing is changed; import_cadastre takes the chosen ones over. The address base may place a rural address badly: let the person confirm which parcels are theirs, never assume it.",
+    inputSchema: obj({
+      home: HOME, version: VERSION, address: { type: "string", description: "Another address; the home's own when left out." },
+      parcel: { type: "string", description: "Section and number, e.g. AB 123." }, radius: { type: "number", description: "Metres around it, 30 to 300 (75)." },
+    }, ["home"]),
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const f = unwrap((await port.gql<{ homeCadastre: unknown }>(Q.cadastre, {
+        homeId: h.homeId, id: typeof a.version === "string" && a.version.trim() ? a.version.trim() : null,
+        query: JSON.stringify({ address: a.address, parcel: a.parcel, radius: a.radius }),
+      })).homeCadastre) as Found;
+      // the coordinates stay here: import_cadastre reads them from the source itself
+      return {
+        place: f.place, radius: f.radius, source: f.credit, ...(f.cut ? { note: "There is more here than one answer holds: use a smaller radius." } : {}),
+        ...(f.prefixes ? { sameNumber: `The commune has this number under the prefixes ${f.prefixes.join(", ")}; the nearest is shown. Put the prefix first for another, e.g. ${f.prefixes[1]} AB 123.` } : {}),
+        parcels: f.parcels.map(({ outlines: _o, ref, ...p }) => ({ parcel: ref, ...p })), buildings: f.buildings.map(({ outline: _o, ...b }) => b),
+      };
+    },
+  },
+  {
+    name: "import_cadastre",
+    title: "Take parcels and outlines from the cadastre",
+    description: "CHANGES a planning option, never the live configuration: puts the chosen parcels on the home's site plan, and building outlines on its buildings. Name them as cadastre lists them, after the person confirmed which are theirs; the coordinates are read from the cadastre again, so never pass any. To take a parcel off again: change_spaces with {op: removeParcel, iri} (its iri is in spaces).",
+    inputSchema: obj({
+      home: HOME, option: OPTION, parcels: { type: "array", items: { type: "string" }, description: "Parcels, as cadastre gives them." },
+      buildings: { type: "array", items: obj({
+        id: { type: "string", description: "The outline, as cadastre gives it (batiment.…)." }, building: { type: "string", description: "The home's building it is (id or name); a new building when left out." },
+        type: { type: "string", description: "A new building's type, e.g. dhc:Barn (dhc:Outbuilding)." }, name: { type: "string", description: "A new building's name." },
+      }, ["id"]) },
+    }, ["home"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const t = (await spacesOf(port, h.homeId, a.option)).tree;
+      const buildings = ((a.buildings as Array<Record<string, unknown>>) ?? []).map((b) => ({
+        id: str(b.id, "The outline"), ...(b.building ? { building: spaceIn(t, b.building, "The building") } : {}), ...(b.type ? { cls: String(b.type) } : {}), ...(b.name ? { label: String(b.name) } : {}),
+      }));
+      return changedSpaces(port, unwrap((await port.gql<{ importHomeCadastre: unknown }>(Q.importCadastre, {
+        homeId: h.homeId, option: typeof a.option === "string" && a.option.trim() ? a.option.trim() : null, pick: JSON.stringify({ parcels: a.parcels ?? [], buildings }), label: "Cadastre",
+      })).importHomeCadastre));
+    },
+  },
+  {
     name: "spatial_types",
     title: "What may go where",
     description: "The types of space that may be added under a space (or at the top), from the DHC ontology, with their names in English, German and French and their fields. Only these may be added: a home holds buildings (houses and outbuildings such as a garden shed, greenhouse or pool house) and outdoor areas, a building levels, a level rooms, a room its zones (rec:Zone: a part set aside for a use, without walls of its own, such as a workshop corner in a large basement; a zone may also go on a level and span several of its rooms), and an outdoor area its zones (outdoor areas inside it: a permaculture garden's beds, pond and compost area, a pool area's pool).",
@@ -604,7 +656,7 @@ export const TOOLS: Tool[] = [
   {
     name: "change_spaces",
     title: "Change many spaces at once",
-    description: "CHANGES a planning option, all or nothing: a list of changes, e.g. a whole house from a description, or a suggestion spaces offered. Each is {op: add|set|rename|retype|move|remove|geometry|span|place, …} (span {iri, rooms:[…]} says which rooms of its level a zone on that level spans; place {iri, at:[x,y]} draws a device or point on its room's plan; addOpening {room, cls: rec:Door|rec:Window, at:[x,y], width} puts a door or window in the room's nearest wall, moveOpening {iri, at?, width?}, removeOpening {iri}; all in metres); an add may carry ref: \"x\" and a later parent \"$x\" names what it made. Spaces are named by their IRI from spaces.",
+    description: "CHANGES a planning option, all or nothing: a list of changes, e.g. a whole house from a description, or a suggestion spaces offered. Each is {op: add|set|rename|retype|move|remove|geometry|span|place, …} (span {iri, rooms:[…]} says which rooms of its level a zone on that level spans; place {iri, at:[x,y]} draws a device or point on its room's plan; addOpening {room, cls: rec:Door|rec:Window, at:[x,y], width} puts a door or window in the room's nearest wall, moveOpening {iri, at?, width?}, removeOpening {iri}; removeParcel {iri} takes a cadastral parcel off; all in metres); an add may carry ref: \"x\" and a later parent \"$x\" names what it made. Spaces are named by their IRI from spaces.",
     inputSchema: obj({
       home: HOME, option: OPTION, label: { type: "string", description: "A new option's name." },
       changes: { type: "array", items: { type: "object" }, description: "e.g. [{op:\"add\", parent:\"<building IRI>\", cls:\"rec:Level\", label:\"Ground floor\", fields:{\"dhc:levelNumber\":0}, ref:\"eg\"}, {op:\"add\", parent:\"$eg\", cls:\"dhc:Kitchen\", label:\"Kitchen\"}]" },
