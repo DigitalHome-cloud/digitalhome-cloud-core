@@ -55,7 +55,7 @@ dhc:offeredInSpaces a owl:AnnotationProperty ;
     rdfs:label "Im Raumdesigner angeboten"@de,
         "Offered in the spaces designer"@en,
         "Proposé dans le concepteur d'espaces"@fr ;
-    rdfs:comment "Boolean flag: true if the Portal's spaces designer and the MCP's spatial tools offer this class (darkfactory ADR 0025). Where it may go follows from its superclass: rec:Building and rec:OutdoorSpace under the home, rec:Level under a building, rec:Room under a level."@en ;
+    rdfs:comment "Boolean flag: true if the Portal's spaces designer and the MCP's spatial tools offer this class (darkfactory ADR 0025). Where it may go follows from its superclass: rec:Building and rec:OutdoorSpace under the home, rec:Level under a building, rec:Room under a level, rec:Zone under a room or a level."@en ;
     rdfs:range xsd:boolean .
 
 dhc:isInstantiated a owl:AnnotationProperty ;
@@ -929,8 +929,10 @@ rec:Workshop rdfs:label "Werkstatt"@de,
     dhc:offeredInSpaces true .
 
 rec:Zone rdfs:label "Zone"@de,
+        "Zone"@en,
         "Zone"@fr ;
-    dhc:designView "spatial" .
+    dhc:designView "spatial" ;
+    dhc:offeredInSpaces true .
 
 
 # ════════════════════════════════════════════════════════════

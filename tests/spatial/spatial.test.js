@@ -160,6 +160,71 @@ describe("spatial", () => {
       .find((c) => c.label === "Pool area").children.map((c) => c.label).sort()).toEqual(["Pond", "Pool"]);
   });
 
+  describe("zones", () => {
+    const house = `${I}/building/building-bbbbbbbb`;
+    const all = (ttl) => { const t = readSpatial(ttl), out = []; const walk = (n, p) => { out.push({ ...n, parent: p?.iri }); n.children.forEach((c) => walk(c, n)); }; walk(t.site); t.loose.forEach((n) => walk(n)); return out; };
+    const base = applySpatial(TTL, [
+      { op: "add", parent: house, cls: "rec:BasementLevel", label: "Basement", ref: "lvl" },
+      { op: "add", parent: house, cls: "rec:Level", label: "Ground floor", ref: "eg" },
+      { op: "add", parent: "$lvl", cls: "rec:Room", label: "Large basement", ref: "big" },
+      { op: "add", parent: "$lvl", cls: "rec:Storage", label: "Store", ref: "store" },
+      { op: "add", parent: "$big", cls: "rec:Zone", label: "Workshop corner", ref: "z" },
+      { op: "geometry", iri: "$big", points: [[0, 0], [10, 0], [10, 8], [0, 8]] },
+      { op: "geometry", iri: "$z", points: [[0, 0], [4, 0], [4, 3], [0, 3]] },
+      { op: "add", parent: "$lvl", cls: "rec:Zone", label: "Heated part", ref: "wide" },
+      { op: "span", iri: "$wide", rooms: ["$big", "$store"] },
+      { op: "move", iri: `${I}/room/room-kitchen1`, parent: "$eg" },
+    ], { homeId: H });
+    const { lvl, big, store, z, wide, eg } = base.refs;
+    const at = (ttl, iri) => all(ttl).find((n) => n.iri === iri);
+    const run = (ttl, ...ops) => applySpatial(ttl, ops, { homeId: H });
+
+    it("go in a room, or on a level where they span its rooms, and leave the rooms on their level", () => {
+      const ttl = ok(base);
+      expect([at(ttl, z).kind, at(ttl, z).parent, at(ttl, z).fields["dhc:floorAreaM2"]]).toEqual(["zone", big, 12]);
+      expect(at(ttl, wide).parent).toBe(lvl);
+      expect(new Set(at(ttl, wide).spans)).toEqual(new Set([big, store]));
+      expect([at(ttl, big).parent, at(ttl, store).parent]).toEqual([lvl, lvl]);
+      expect(at(ttl, big).fields["dhc:floorAreaM2"]).toBe(80);
+      expect(choices(readSpatial(ttl), big).map((c) => c.cls)).toEqual(["rec:Zone"]);
+      expect(choices(readSpatial(ttl), z)).toEqual([]);
+    });
+
+    it("are refused where they do not belong", () => {
+      const ttl = ok(base);
+      const why = (...ops) => run(ttl, ...ops).problems[0];
+      expect(why({ op: "add", parent: house, cls: "rec:Zone", label: "Z" })).toMatch(/can't go in House/);
+      expect(why({ op: "add", parent: z, cls: "rec:Zone", label: "Z" })).toMatch(/can't go in Workshop corner/);
+      expect(why({ op: "span", iri: z, rooms: [big] })).toMatch(/Move it to the level first/);
+      expect(why({ op: "span", iri: big, rooms: [store] })).toMatch(/only a zone spans rooms/);
+      expect(why({ op: "span", iri: wide, rooms: [`${I}/room/room-kitchen1`] })).toMatch(/no room on Basement/);
+      expect(why({ op: "remove", iri: big })).toMatch(/still holds Workshop corner/);
+      expect(why({ op: "addOpening", room: z, cls: "rec:Door", at: [0, 1] })).toMatch(/is a zone; doors and windows/);
+      expect(why({ op: "retype", iri: store, cls: "rec:Zone" })).toMatch(/can become another room/);
+    });
+
+    it("lose a room that is removed or leaves the level, and their span when they move into a room", () => {
+      const ttl = ok(base);
+      expect(at(ok(run(ttl, { op: "remove", iri: store })), wide).spans).toEqual([big]);
+      expect(at(ok(run(ttl, { op: "move", iri: store, parent: eg })), wide).spans).toEqual([big]);
+      expect(at(ok(run(ttl, { op: "move", iri: wide, parent: store })), wide).spans).toBeUndefined();
+      expect(at(ok(run(ttl, { op: "span", iri: wide, rooms: [] })), wide).spans).toBeUndefined();
+      expect(ok(run(ttl, { op: "remove", iri: wide }))).not.toContain(wide.split("/").at(-1));
+    });
+
+    it("become rooms of their level, keeping their identity, outline and devices", () => {
+      const lamp = `${I}/point/point-lamp0001`;
+      const ttl = `${ok(base)}\n<${lamp}> a <https://digitalhome.cloud/pro#Point> ; <http://www.w3.org/2000/01/rdf-schema#label> "Bench lamp" ; <https://w3id.org/rec#locatedIn> <${z}> .\n`;
+      const after = ok(run(ttl, { op: "retype", iri: z, cls: "rec:Workshop" }, { op: "span", iri: wide, rooms: [big, z] }, { op: "addOpening", room: z, cls: "rec:Door", at: [4, 1] }));
+      const room = at(after, z);
+      expect([room.kind, room.cls, room.label, room.parent, room.plan.length]).toEqual(["room", "rec:Workshop", "Workshop corner", lvl, 4]);
+      expect(room.located.map((l) => l.label)).toEqual(["Bench lamp"]);
+      expect(at(after, big).children).toEqual([]);
+      const wideRoom = at(ok(run(ttl, { op: "retype", iri: wide, cls: "rec:Room" })), wide);
+      expect([wideRoom.kind, wideRoom.parent, wideRoom.spans]).toEqual(["room", lvl, undefined]);
+    });
+  });
+
   it("starts a home from nothing", () => {
     const r = applySpatial("", [
       { op: "add", cls: "dhc:DigitalHome", label: "Home", ref: "s" },

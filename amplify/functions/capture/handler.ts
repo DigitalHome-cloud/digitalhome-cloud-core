@@ -31,12 +31,13 @@ export function placesOf(ttl: string) {
   const tree = readSpatial(ttl);
   const rooms: Array<{ iri: string; label: string; cls: string; level?: string; levelLabel?: string; building?: string }> = [];
   const levels: Array<{ iri: string; label: string; building?: string }> = [];
-  const walk = (n: SpaceNode, level?: SpaceNode, building?: SpaceNode) => {
+  const walk = (n: SpaceNode, level?: SpaceNode, building?: SpaceNode, room?: SpaceNode) => {
     if (n.kind === "level") levels.push({ iri: n.iri, label: n.label, ...(building ? { building: building.label } : {}) });
     else if (n.kind !== "site" && n.kind !== "building") {
-      rooms.push({ iri: n.iri, label: n.label, cls: n.cls, ...(level ? { level: level.iri, levelLabel: level.label } : {}), ...(building ? { building: building.label } : {}) });
+      // a zone in a room is picked as "Room · Zone"
+      rooms.push({ iri: n.iri, label: n.kind === "zone" && room ? `${room.label} · ${n.label}` : n.label, cls: n.cls, ...(level ? { level: level.iri, levelLabel: level.label } : {}), ...(building ? { building: building.label } : {}) });
     }
-    for (const c of n.children) walk(c, n.kind === "level" ? n : level, n.kind === "building" ? n : building);
+    for (const c of n.children) walk(c, n.kind === "level" ? n : level, n.kind === "building" ? n : building, n.kind === "room" ? n : undefined);
   };
   for (const n of [tree.site, ...tree.loose].filter(Boolean) as SpaceNode[]) walk(n);
   return { rooms, levels };
