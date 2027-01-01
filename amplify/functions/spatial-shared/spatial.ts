@@ -18,6 +18,11 @@
  * electrical design, its rec:locatedIn) is kept, triple for triple.
  * Containment is written both ways, rec:hasPart and rec:isPartOf. The rooms a
  * zone spans are brick:hasPart, one way: each room's place stays its level.
+ *
+ * The plot's parcels (ADR 0035) are the official cadastre's, in open terms:
+ * INSPIRE's cp:CadastralParcel with its GeoSPARQL outline in WGS84, and the
+ * site plan's place on the map as REC's rec:Geotransform. They are no spaces:
+ * nothing goes in them, and nobody redraws them.
  */
 import { DataFactory, Parser, Store, Writer, type Quad, type Term } from "n3";
 import { RULES, type Field, type Kind } from "./rules.generated";
@@ -39,11 +44,14 @@ const HAS_PART = REC + "hasPart", IS_PART_OF = REC + "isPartOf";
 const SPANS = BRICK + "hasPart";
 const LOCATED = [REC + "locatedIn", BRICK + "hasLocation"];
 const PLAN = DHC + "planGeometry", SPOT = DHC + "planPosition", OPENING = DHC + "planOpening", AREA = DHC + "floorAreaM2", LEVEL_NO = DHC + "levelNumber";
+const CP = "http://inspire.ec.europa.eu/ont/cp#", GEO = "http://www.opengis.net/ont/geosparql#", DCT = "http://purl.org/dc/terms/";
+const PARCEL = CP + "CadastralParcel", CONTAINS = GEO + "sfContains";
+const TRANSFORM = { lon: REC + "originX", lat: REC + "originY", perX: REC + "widthScaleFactor", perY: REC + "heightScaleFactor" } as const;
 export const INSTANCE = "https://digitalhome.cloud/instance/";
 /** The openings a room's walls may have on the plan: REC's door and window. */
 export const OPENINGS: Record<string, "door" | "window"> = { [REC + "Door"]: "door", [REC + "Window"]: "window" };
 
-export const PREFIXES = { rdf: RDF, rdfs: RDFS, xsd: XSD, dhc: DHC, dhp: DHP, rec: REC, brick: BRICK };
+export const PREFIXES = { rdf: RDF, rdfs: RDFS, xsd: XSD, dhc: DHC, dhp: DHP, rec: REC, brick: BRICK, cp: CP, geo: GEO, dct: DCT };
 const short = (iri: string) => {
   for (const [p, ns] of Object.entries(PREFIXES)) if (iri.startsWith(ns)) return `${p}:${iri.slice(ns.length)}`;
   return iri;
@@ -76,12 +84,18 @@ export interface SpaceNode {
   /** A pro edge room's level, as written there (dhp:level), until it is on a level node. */
   proLevel?: string;
 }
+/** Where the site plan lies: lon = frame.lon + x · perX, lat = frame.lat + y · perY (north up, y down). */
+export interface Frame { lon: number; lat: number; perX: number; perY: number }
+/** A parcel of the official cadastre, its outlines on the site plan in metres. */
+export interface Parcel { iri: string; ref: string; label: string; m2?: number; outlines: Point[][]; source?: string; on?: string }
 export interface Tree {
   site: SpaceNode | null;
   /** Spaces no parent holds (a pro edge's rooms, a building without a site). */
   loose: SpaceNode[];
   /** Edits worth offering, as ops: the pro edge's levels as level nodes. */
   suggestions: Array<{ say: string; ops: Op[] }>;
+  /** The plot's parcels and where the site plan lies, once taken from a cadastre. */
+  parcels?: Parcel[]; frame?: Frame;
 }
 
 export type Op =
@@ -99,7 +113,11 @@ export type Op =
   /** A door or window in a room's wall; at its centre, on the plan, width in metres. */
   | { op: "addOpening"; room: string; cls: string; at: Point; width?: number; label?: string; ref?: string }
   | { op: "moveOpening"; iri: string; at?: Point; width?: number }
-  | { op: "removeOpening"; iri: string };
+  | { op: "removeOpening"; iri: string }
+  | { op: "removeParcel"; iri: string }
+  /** From a cadastre service only (applySpatial's `official`), never typed by a person or a chat. */
+  | { op: "georeference"; frame: Frame }
+  | { op: "parcel"; ref: string; label: string; m2: number; geometry: { type: string; coordinates: unknown }; source: string; on: string };
 
 /* --------------------------------------------------------------- reading -- */
 
@@ -138,6 +156,35 @@ function openingOf(g: Store, iri: string): Opening | null {
 function spotOf(v: string | undefined): Point | undefined {
   if (!v) return undefined;
   try { const p = JSON.parse(v); return Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) ? [p[0], p[1]] : undefined; } catch { return undefined; }
+}
+
+/** A longitude and latitude on the site plan, in metres. */
+export const toPlan = (f: Frame, [lon, lat]: Point): Point => [(lon - f.lon) / f.perX, (lat - f.lat) / f.perY];
+
+function frameOf(g: Store, site: string): Frame | undefined {
+  const t = one(g, site, REC + "georeference")?.value;
+  if (!t) return undefined;
+  const f = Object.fromEntries(Object.entries(TRANSFORM).map(([k, p]) => [k, Number(one(g, t, p)?.value ?? NaN)])) as unknown as Frame;
+  return Object.values(f).every(Number.isFinite) && f.perX && f.perY ? f : undefined;
+}
+
+function parcelsOf(g: Store, f: Frame | undefined): Parcel[] {
+  return g.getSubjects(TYPE, PARCEL, null).map((s) => {
+    const iri = s.value, m2 = Number(one(g, iri, CP + "CadastralParcel.areaValue")?.value ?? NaN);
+    const geom = one(g, iri, CP + "CadastralParcel.geometry")?.value, raw = geom && one(g, geom, GEO + "asGeoJSON")?.value;
+    let outlines: Point[][] = [];
+    if (f && raw) {
+      try {
+        const j = JSON.parse(raw), polys = (j.type === "Polygon" ? [j.coordinates] : j.coordinates) as Point[][][];
+        outlines = polys.map((p) => p[0].slice(0, -1).map((c) => toPlan(f, c).map((v) => Math.round(v * 100) / 100 + 0) as Point));
+      } catch { /* an outline that is not GeoJSON is left out */ }
+    }
+    const source = one(g, iri, DCT + "source")?.value, on = one(g, iri, DCT + "date")?.value;
+    return {
+      iri, ref: one(g, iri, CP + "CadastralParcel.nationalCadastralReference")?.value ?? tail(iri), label: one(g, iri, LABEL)?.value ?? tail(iri),
+      ...(Number.isFinite(m2) ? { m2 } : {}), outlines, ...(source ? { source } : {}), ...(on ? { on } : {}),
+    };
+  }).sort((a, b) => a.ref.localeCompare(b.ref));
 }
 
 export function readSpatial(ttl: string): Tree {
@@ -206,7 +253,9 @@ export function readSpatial(ttl: string): Tree {
     });
     suggestions.push({ say: `Put ${plural(pro.length, "room", "rooms")} on ${plural(names.length, "level", "levels")} (${names.join(", ")}), as the pro edge named them`, ops });
   }
-  return { site, loose, suggestions };
+  const frame = site ? frameOf(g, site.iri) : undefined;
+  const parcels = parcelsOf(g, frame);
+  return { site, loose, suggestions, ...(parcels.length ? { parcels } : {}), ...(frame ? { frame } : {}) };
 }
 
 /* --------------------------------------------------------------- editing -- */
@@ -258,9 +307,10 @@ function literalFor(f: Field, v: Value): Quad["object"] {
 /**
  * Apply `ops` to the graph. All or nothing: the first op the rules refuse
  * stops it, and the problem says which. `$ref` in a parent names a space an
- * earlier `add` of the same list made (its `ref`).
+ * earlier `add` of the same list made (its `ref`). `official`: the ops come
+ * from a cadastre service, so they may hold parcels.
  */
-export function applySpatial(ttl: string, ops: Op[], o: { homeId: string }): { ttl: string; refs: Record<string, string>; problems: string[] } {
+export function applySpatial(ttl: string, ops: Op[], o: { homeId: string; official?: boolean }): { ttl: string; refs: Record<string, string>; problems: string[] } {
   const g = parse(ttl);
   const refs: Record<string, string> = {};
   if (!Array.isArray(ops) || !ops.length) return { ttl, refs, problems: ["Nothing to change."] };
@@ -326,6 +376,10 @@ export function applySpatial(ttl: string, ops: Op[], o: { homeId: string }): { t
   const unspan = (iri: string) => {
     if (kindOfOr(iri) === "zone") g.removeQuads(g.getQuads(iri, SPANS, null, null));
     for (const z of g.getSubjects(SPANS, iri, null)) if (kindOfOr(z.value) === "zone") g.removeQuads(g.getQuads(z, SPANS, iri, null));
+  };
+  const dropParcel = (iri: string) => {
+    for (const x of g.getObjects(iri, CP + "CadastralParcel.geometry", null)) g.removeQuads(g.getQuads(x, null, null, null));
+    g.removeQuads([...g.getQuads(iri, null, null, null), ...g.getQuads(null, CONTAINS, iri, null)]);
   };
   const children = (iri: string) => new Set([
     ...g.getObjects(iri, HAS_PART, null).map((t) => t.value), ...g.getSubjects(IS_PART_OF, iri, null).map((t) => t.value),
@@ -476,7 +530,43 @@ export function applySpatial(ttl: string, ops: Op[], o: { homeId: string }): { t
             g.removeQuads(g.getQuads(null, null, iri, null));
             break;
           }
-          default: throw new SpatialRefused(`${(op as { op?: string })?.op ?? "?"} is not a change: add, set, rename, retype, move, remove, geometry, span, place, addOpening, moveOpening or removeOpening.`);
+          case "removeParcel": {
+            const iri = long(String(op.iri ?? ""));
+            if (!g.getObjects(iri, TYPE, null).some((t) => t.value === PARCEL)) throw new SpatialRefused(`${op.iri} is no parcel.`);
+            dropParcel(iri);
+            break;
+          }
+          case "georeference":
+          case "parcel": {
+            if (!o.official) throw new SpatialRefused("Parcels come from the cadastre: search there and choose them.");
+            const site = g.getSubjects(TYPE, null, null).map((t) => t.value).find((s) => kindOfOr(s) === "site");
+            if (!site) throw new SpatialRefused("This home has no site yet.");
+            const number = (v: number, type: string) => literal(String(v), namedNode(XSD + type));
+            const put = (s: string, p: string, v: Quad["object"]) => g.addQuad(quad(namedNode(s), namedNode(p), v));
+            if (op.op === "georeference") {
+              const t = `${site}/georeference`;
+              g.removeQuads([...g.getQuads(t, null, null, null), ...g.getQuads(site, REC + "georeference", null, null)]);
+              put(site, REC + "georeference", namedNode(t));
+              put(t, TYPE, namedNode(REC + "Geotransform"));
+              for (const [k, p] of Object.entries(TRANSFORM)) put(t, p, number(op.frame[k as keyof Frame], "double"));
+              for (const p of ["xRotationalScaleFactor", "yRotationalScaleFactor"]) put(t, REC + p, number(0, "double"));
+              break;
+            }
+            const iri = `${INSTANCE}${o.homeId}/parcel/${op.ref}`, geom = `${iri}/geometry`;
+            dropParcel(iri);                                   // taken again: the newer one counts
+            put(site, CONTAINS, namedNode(iri));
+            put(iri, TYPE, namedNode(PARCEL));
+            put(iri, LABEL, literal(label(op.label)));
+            put(iri, CP + "CadastralParcel.nationalCadastralReference", literal(op.ref));
+            if (op.m2 > 0) put(iri, CP + "CadastralParcel.areaValue", number(op.m2, "decimal"));
+            put(iri, CP + "CadastralParcel.geometry", namedNode(geom));
+            put(geom, TYPE, namedNode(GEO + "Geometry"));
+            put(geom, GEO + "asGeoJSON", literal(JSON.stringify({ type: op.geometry.type, coordinates: op.geometry.coordinates }), namedNode(GEO + "geoJSONLiteral")));
+            put(iri, DCT + "source", namedNode(op.source));
+            put(iri, DCT + "date", number(op.on as unknown as number, "date"));
+            break;
+          }
+          default: throw new SpatialRefused(`${(op as { op?: string })?.op ?? "?"} is not a change: add, set, rename, retype, move, remove, geometry, span, place, addOpening, moveOpening, removeOpening or removeParcel.`);
         }
       } catch (e) {
         if (e instanceof SpatialRefused) throw new SpatialRefused(at + e.message);

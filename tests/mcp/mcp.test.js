@@ -163,6 +163,11 @@ function fakePort(groups = []) {
         const tree = readSpatial(port.spatial);
         return { homeSpaces: JSON.parse(enc({ id: variables.id ?? "h-example01-0002-0000", kind: "major", version: "0002-0000", tree, top: choices(tree) })) };
       }
+      if (query.includes("importHomeCadastre(")) return { importHomeCadastre: JSON.parse(enc({ status: "ok", option: "h-example01-p02", version: 2, tree: readSpatial(port.spatial), problems: [] })) };
+      if (query.includes("homeCadastre(")) {
+        return { homeCadastre: JSON.parse(enc({ place: { label: "1 rue Exemple", score: 0.9 }, radius: 75, credit: "PCI", cut: false,
+          parcels: [{ ref: "99999000AB0012", name: "AB 12", commune: "Ville-Exemple", m2: 1210, outlines: [[[0, 0], [1, 0], [1, 1]]] }], buildings: [{ id: "batiment.1", m2: 96, outline: [[0, 0], [1, 0], [1, 1]], parcel: "99999000AB0012" }] })) };
+      }
       if (query.includes("changeHomeSpaces(")) {
         const r = applySpatial(port.spatial, JSON.parse(String(variables.ops)), { homeId: "h-example01" });
         if (!r.problems.length) port.spatial = r.ttl;
@@ -182,7 +187,7 @@ describe("tools", () => {
   it("lists every tool with a closed schema, and marks the changes", () => {
     for (const t of toolList()) expect(t.inputSchema.additionalProperties).toBe(false);
     const writes = TOOLS.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort();
-    expect(writes).toEqual(["add_device", "add_space", "apply_template", "baseline_from_capture", "change_board", "change_devices", "change_network", "change_space", "change_spaces", "comment_capture", "link_devices", "propose_terms", "put_in", "remove_space", "save_option", "take_out"]);
+    expect(writes).toEqual(["add_device", "add_space", "apply_template", "baseline_from_capture", "change_board", "change_devices", "change_network", "change_space", "change_spaces", "comment_capture", "import_cadastre", "link_devices", "propose_terms", "put_in", "remove_space", "save_option", "take_out"]);
     for (const t of TOOLS.filter((x) => !x.annotations.readOnlyHint)) expect(t.description).toMatch(/^CHANGES/);
   });
   it("finds a home by SmartHome ID and summarises its twin", async () => {
@@ -237,6 +242,16 @@ dhc:HeatPumpCircuitX a owl:Class ; rdfs:label "Heat pump circuit"@en ; rdfs:subC
     expect(wrong.problems[0]).toMatch(/takes level/);
     expect((await call("change_space", { home: "h-example01", space: "Nowhere", name: "x" }, port)).error).toMatch(/No space Nowhere/);
     expect(port.calls.some((c) => c.query.includes("promoteHomeConfigOption"))).toBe(false);
+  });
+  it("names parcels and outlines of the cadastre, and never carries their coordinates", async () => {
+    const port = fakePort();
+    const found = (await call("cadastre", { home: "h-example01" }, port)).out;
+    expect(found.parcels).toEqual([{ parcel: "99999000AB0012", name: "AB 12", commune: "Ville-Exemple", m2: 1210 }]);
+    expect(JSON.stringify(found)).not.toMatch(/outline/);
+    const { out } = await call("import_cadastre", { home: "h-example01", parcels: ["99999000AB0012"], buildings: [{ id: "batiment.1", building: "House" }] }, port);
+    expect(out).toMatchObject({ status: "ok", option: "h-example01-p02" });
+    expect(JSON.parse(port.calls.at(-1).variables.pick)).toEqual({ parcels: ["99999000AB0012"],
+      buildings: [{ id: "batiment.1", building: "https://digitalhome.cloud/instance/h-example01/building/building-bbbbbbbb" }] });
   });
   it("cannot make an option live, whoever asks: that is approved on the site", async () => {
     const port = fakePort(["dhc-admins", "dhc-professional"]);

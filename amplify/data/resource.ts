@@ -737,6 +737,21 @@ const schema = a.schema({
     .handler(a.handler.function(configurations))
     .authorization((allow) => [allow.authenticated()]),
 
+  // the official cadastre around a home (ADR 0035; France), and the chosen parcels and outlines into an option
+  homeCadastre: a
+    .query()
+    .arguments({ homeId: a.string().required(), id: a.string(), query: a.json() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  importHomeCadastre: a
+    .mutation()
+    .arguments({ homeId: a.string().required(), option: a.string(), baseVersion: a.integer(), pick: a.json().required(), label: a.string() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
   // ─── A home's distribution boards (ADR 0027): read, change into an option, BOM, catalogue ──
   homeBoards: a
     .query()
