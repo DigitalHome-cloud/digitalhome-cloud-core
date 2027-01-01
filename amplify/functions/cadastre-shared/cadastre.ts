@@ -99,7 +99,8 @@ const outline = (geometry: any, f: Frame): Point[] => polygons(geometry).map((p)
   .reduce((a, b) => (shoelace(b) > shoelace(a) ? b : a), [] as Point[]);
 
 export interface Found {
-  place: { label: string; /** 0–1, how sure the address base is. */ score: number };
+  /** The middle: [0, 0] of the outlines, and where it is on the map. */
+  place: { label: string; /** 0–1, how sure the address base is. */ score: number; lon: number; lat: number };
   radius: number; credit: string; /** More was there than one answer holds. */ cut: boolean;
   /** The commune has this number more than once, under these prefixes (nearest first): "818 AB 123" names one. */
   prefixes?: string[];
@@ -110,19 +111,22 @@ const r2 = (v: number) => Math.round(v * 100) / 100 + 0;     // + 0: no -0
 const round = (p: Point[]): Point[] => p.map(([x, y]) => [r2(x), r2(y)]);
 
 /**
- * What the cadastre has around an address, or around a parcel of its commune
- * ("AB 123"), in metres from that point, y down, north up.
+ * What the cadastre has around a point (`at`, lon and lat), an address, or a
+ * parcel of its commune ("AB 123"), in metres from there, y down, north up.
  */
-export async function search(q: { address: string; parcel?: string; radius?: number; kept?: string[] }, get: GetJson = getJson): Promise<Found> {
+export async function search(q: { address: string; /** Keeps the address in its own commune. */ postcode?: string; at?: Point; parcel?: string; radius?: number; kept?: string[] }, get: GetJson = getJson): Promise<Found> {
   const address = String(q.address ?? "").trim().slice(0, 200);
-  if (address.length < 3) throw new CadastreRefused("An address is needed to look in the cadastre.");
+  if (q.at && !(q.at.length === 2 && q.at.every(Number.isFinite) && Math.abs(q.at[0]) <= 180 && Math.abs(q.at[1]) <= 85)) throw new CadastreRefused("That is not a place on the map.");
+  if (!q.at && address.length < 3) throw new CadastreRefused("An address is needed to look in the cadastre.");
   const radius = Math.max(30, Math.min(LIMIT.radius, Number(q.radius) || 75));
-  const hit = (await get(url(ADDRESS, { q: address, limit: "1" })))?.features?.[0];
+  const ask = async (more: Record<string, string>) => (await get(url(ADDRESS, { q: address, limit: "1", ...more })))?.features?.[0];
+  const hit = q.at ? { geometry: { coordinates: q.at }, properties: { label: address, score: 1 } } as any
+    : (/^\d{5}$/.test(q.postcode ?? "") && (await ask({ postcode: q.postcode! }))) || (await ask({}));
   if (!hit?.geometry?.coordinates) throw new CadastreRefused("The French address base does not know this address. Try the street and the commune, or the commune alone with a parcel number.");
   let [lon, lat] = hit.geometry.coordinates as Point;
   const near = frameAt(lon, lat);
   let named = "", prefixes: string[] = [];
-  if (q.parcel?.trim()) {
+  if (!q.at && q.parcel?.trim()) {
     const m = /^(?:(\d{3})\s*)?([0-9]?[A-Za-z]{1,2})\s*[-–/ ]?\s*(\d{1,4})$/.exec(q.parcel.trim());
     if (!m) throw new CadastreRefused("A parcel is its section and number, e.g. AB 123.");
     const filter = `code_insee='${String(hit.properties?.citycode ?? "").replace(/\W/g, "")}' AND section='${m[2].toUpperCase().padStart(2, "0")}' AND numero='${m[3].padStart(4, "0")}'${m[1] ? ` AND com_abs='${m[1]}'` : ""}`;
@@ -138,9 +142,9 @@ export async function search(q: { address: string; parcel?: string; radius?: num
   const bbox = `${lat + radius * f.perY},${lon - radius * f.perX},${lat - radius * f.perY},${lon + radius * f.perX},urn:ogc:def:crs:EPSG::4326`;
   const [ps, bs] = await Promise.all([wfs(get, PARCEL, { BBOX: bbox }), wfs(get, BUILDING, { BBOX: bbox })]);
   const parcels = ps.map(parcelOf).filter((p) => p.ref).map((p) => ({ p, outlines: polygons(p.geometry).map((x) => open(x[0]).map((c) => toPlan(f, c))) }));
-  const here = named || parcels.find((x) => x.outlines.some((o) => inside([0, 0], o)))?.p.ref;
+  const here = named || (q.at ? undefined : parcels.find((x) => x.outlines.some((o) => inside([0, 0], o)))?.p.ref);
   return {
-    place: { label: String(hit.properties?.label ?? address), score: r2(Number(hit.properties?.score) || 0) },
+    place: { label: String(hit.properties?.label ?? address), score: r2(Number(hit.properties?.score) || 0), lon, lat },
     radius, credit: CREDIT, cut: ps.length >= LIMIT.features || bs.length >= LIMIT.features, ...(prefixes.length ? { prefixes } : {}),
     parcels: parcels.map(({ p, outlines }) => ({
       ref: p.ref, name: `${p.section} ${p.number}`, commune: p.commune, m2: p.m2, outlines: outlines.map(round),

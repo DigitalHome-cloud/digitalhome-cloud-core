@@ -546,7 +546,7 @@ export const TOOLS: Tool[] = [
   {
     name: "cadastre",
     title: "The official cadastre around a home",
-    description: "For homes in France: the cadastral parcels (number, registered area) and building outlines around the home's address, read live from the French state's open services (the address is sent there). parcel looks around one parcel of the commune instead. Nothing is changed; import_cadastre takes the chosen ones over. The address base may place a rural address badly: let the person confirm which parcels are theirs, never assume it.",
+    description: "For homes in France: the cadastral parcels (number, registered area) and building outlines around the home (its own plot once it has one, else its stored address), read live from the French state's open services (the place is sent there). parcel looks around one parcel of the commune instead. Nothing is changed; import_cadastre takes the chosen ones over. The address base may place a rural address badly: let the person confirm which parcels are theirs, never assume it.",
     inputSchema: obj({
       home: HOME, version: VERSION, address: { type: "string", description: "Another address; the home's own when left out." },
       parcel: { type: "string", description: "Section and number, e.g. AB 123." }, radius: { type: "number", description: "Metres around it, 30 to 300 (75)." },
@@ -560,7 +560,7 @@ export const TOOLS: Tool[] = [
       })).homeCadastre) as Found;
       // the coordinates stay here: import_cadastre reads them from the source itself
       return {
-        place: f.place, radius: f.radius, source: f.credit, ...(f.cut ? { note: "There is more here than one answer holds: use a smaller radius." } : {}),
+        place: { label: f.place.label, score: f.place.score }, radius: f.radius, source: f.credit, ...(f.cut ? { note: "There is more here than one answer holds: use a smaller radius." } : {}),
         ...(f.prefixes ? { sameNumber: `The commune has this number under the prefixes ${f.prefixes.join(", ")}; the nearest is shown. Put the prefix first for another, e.g. ${f.prefixes[1]} AB 123.` } : {}),
         parcels: f.parcels.map(({ outlines: _o, ref, ...p }) => ({ parcel: ref, ...p })), buildings: f.buildings.map(({ outline: _o, ...b }) => b),
       };

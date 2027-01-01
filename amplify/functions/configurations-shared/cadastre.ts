@@ -1,12 +1,13 @@
 /**
  * A home's plot from the official cadastre (darkfactory ADR 0035), for homes
- * in a country whose cadastre is built in: France so far. Searched with the
- * home's own address unless another is given; what is chosen goes into a
- * planning option, like every change to the spaces.
+ * in a country whose cadastre is built in: France so far. It looks around
+ * the home's own plot once it has one, else its stored address, unless
+ * another place is given; what is chosen goes into a planning option, like
+ * every change to the spaces.
  */
 import { CadastreRefused, importOps, search, type GetJson, type Pick } from "../cadastre-shared/cadastre";
 import type { HomeRow } from "../home-id/home-id";
-import { readSpatial } from "../spatial-shared/spatial";
+import { readSpatial, type Frame, type Parcel } from "../spatial-shared/spatial";
 import { changeSpaces, graphOf } from "./api";
 import { countryOf } from "./boards";
 import { BadRequest } from "./rules";
@@ -24,13 +25,23 @@ const only = (home: HomeRow) => {
   if (!CADASTRES.has(countryOf(home.smartHomeId))) throw new BadRequest("The cadastre is built in for homes in France only, so far.");
 };
 
-/** The parcels and buildings around the home (or the address in `query`). */
+/** The parcels and buildings around the home, or around `query`'s address, parcel or point (at: [lon, lat]). */
 export async function find(home: HomeRow, a: Args, get?: GetJson) {
   only(home);
   const q = parsed(a.query);
   const own = [home.addressLine1, home.postalCode, home.city].filter(Boolean).join(" ");
-  const kept = (readSpatial((await graphOf(home.homeId!, a.id)).ttl).parcels ?? []).map((p) => p.ref);
-  return search({ address: String(q.address ?? "").trim() || own, parcel: q.parcel ? String(q.parcel) : undefined, radius: Number(q.radius) || undefined, kept }, get);
+  const { parcels = [], frame } = readSpatial((await graphOf(home.homeId!, a.id)).ttl);
+  const other = String(q.address ?? "").trim(), parcel = q.parcel ? String(q.parcel) : undefined;
+  const at = Array.isArray(q.at) ? (q.at.map(Number) as [number, number]) : other || parcel ? undefined : middleOf(parcels, frame);
+  return search({ address: other || own, postcode: other ? undefined : home.postalCode, at, parcel, radius: Number(q.radius) || undefined, kept: parcels.map((p) => p.ref) }, get);
+}
+
+/** The middle of the home's parcels, as lon and lat. */
+export function middleOf(parcels: Parcel[], f?: Frame): [number, number] | undefined {
+  const all = parcels.flatMap((p) => p.outlines.flat());
+  if (!f || !all.length) return undefined;
+  const mid = (i: 0 | 1) => (all.reduce((m, c) => Math.min(m, c[i]), Infinity) + all.reduce((m, c) => Math.max(m, c[i]), -Infinity)) / 2;
+  return [f.lon + mid(0) * f.perX, f.lat + mid(1) * f.perY];
 }
 
 /** The chosen ones into an option; answers as changeSpaces does. */
