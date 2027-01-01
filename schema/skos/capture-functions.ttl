@@ -249,7 +249,10 @@ dhf:other-passive a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dh
 
 dhf:other-controlled-pv a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:other-controlled ; skos:notation "other/controlled/pv" ;
     skos:exactMatch brick:PV_Panel ; dhf:symbol "friendly/circuit-end" ; dhf:endpoint "appliance" ; dhf:circuit "dedicated" ;
-    skos:prefLabel "Solar panels, inverter"@en , "PV-Anlage, Wechselrichter"@de , "Panneaux solaires, onduleur"@fr .
+    skos:prefLabel "Solar panels"@en , "Solarmodule"@de , "Panneaux solaires"@fr .
+dhf:other-controlled-inverter a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:other-controlled ; skos:notation "other/controlled/inverter" ;
+    skos:exactMatch brick:Photovoltaic_Inverter ; dhf:symbol "friendly/circuit-end" ; dhf:endpoint "appliance" ; dhf:circuit "dedicated" ;
+    skos:prefLabel "Solar inverter"@en , "PV-Wechselrichter"@de , "Onduleur solaire"@fr .
 dhf:other-controlled-battery a skos:Concept ; skos:inScheme dhf:Functions ; skos:broader dhf:other-controlled ; skos:notation "other/controlled/battery" ;
     skos:exactMatch brick:Battery ; dhf:symbol "friendly/circuit-end" ; dhf:endpoint "appliance" ; dhf:circuit "dedicated" ;
     skos:prefLabel "Home battery"@en , "Batteriespeicher"@de , "Batterie domestique"@fr .

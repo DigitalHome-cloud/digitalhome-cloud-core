@@ -78,6 +78,15 @@ describe("devices in the rooms", () => {
     expect(d.find((x) => x.label === "Aquarium pump")).toMatchObject({ functions: ["other:aquarium pump"], types: ["brick:Equipment"] });
   });
 
+  it("files a solar inverter as an inverter, and solar panels as panels", () => {
+    const ttl = ok(applyDevices(SPACES, [
+      { op: "addRoomDevice", label: "Inverter", room: "room-kitchen0", functions: ["other/controlled/inverter"] },
+      { op: "addRoomDevice", label: "Panels", room: "room-living0", functions: ["other/controlled/pv"] },
+    ], { homeId: H }));
+    expect(Object.fromEntries(readDevices(ttl).map((x) => [x.label, x.types])))
+      .toEqual({ Inverter: ["brick:Photovoltaic_Inverter"], Panels: ["brick:PV_Panel"] });
+  });
+
   it("changes and removes a device, and refuses what is no device type or no room", () => {
     let ttl = ok(applyDevices(SPACES, [{ op: "addRoomDevice", label: "Socket", room: "room-kitchen0", functions: ["sockets/passive/socket"], ref: "s" }], { homeId: H }));
     const id = readDevices(ttl)[0].id;

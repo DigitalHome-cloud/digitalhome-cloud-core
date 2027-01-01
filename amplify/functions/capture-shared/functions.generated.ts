@@ -848,12 +848,27 @@ export const FUNCTIONS: FunctionConcept[] = [
   ]
  },
  {
+  "code": "other/controlled/inverter",
+  "level": 3,
+  "label": {
+   "en": "Solar inverter",
+   "de": "PV-Wechselrichter",
+   "fr": "Onduleur solaire"
+  },
+  "class": "brick:Photovoltaic_Inverter",
+  "symbol": "friendly/circuit-end",
+  "endpoint": "appliance",
+  "circuits": [
+   "dedicated"
+  ]
+ },
+ {
   "code": "other/controlled/pv",
   "level": 3,
   "label": {
-   "en": "Solar panels, inverter",
-   "de": "PV-Anlage, Wechselrichter",
-   "fr": "Panneaux solaires, onduleur"
+   "en": "Solar panels",
+   "de": "Solarmodule",
+   "fr": "Panneaux solaires"
   },
   "class": "brick:PV_Panel",
   "symbol": "friendly/circuit-end",
