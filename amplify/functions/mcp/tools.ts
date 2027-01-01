@@ -80,6 +80,8 @@ const Q = {
   changeBoards: `mutation CB($homeId: String!, $option: String, $ops: AWSJSON!, $label: String, $purpose: String) { changeHomeBoards(homeId: $homeId, option: $option, ops: $ops, label: $label, purpose: $purpose) }`,
   capture: `query HC($homeId: String!, $op: String!, $args: AWSJSON) { homeCapture(homeId: $homeId, op: $op, args: $args) }`,
   changeCapture: `mutation CC($homeId: String!, $op: String!, $args: AWSJSON) { changeHomeCapture(homeId: $homeId, op: $op, args: $args) }`,
+  scenarios: `query HS($homeId: String!, $op: String!, $args: AWSJSON) { homeScenarios(homeId: $homeId, op: $op, args: $args) }`,
+  changeScenarios: `mutation XS($homeId: String!, $op: String!, $args: AWSJSON) { changeHomeScenarios(homeId: $homeId, op: $op, args: $args) }`,
   bom: `query BM($homeId: String!, $id: String, $sellers: [String]) { homeBoardBom(homeId: $homeId, id: $id, sellers: $sellers) }`,
   catalogue: `query BC($homeId: String!, $query: AWSJSON!) { boardCatalogue(homeId: $homeId, query: $query) }`,
 };
@@ -923,6 +925,44 @@ export const TOOLS: Tool[] = [
     async run(a, port) {
       const h = await homeOf(port, a.home);
       return changeBoardsOf(port, h.homeId, a.option, [{ op: "fromTemplate", template: str(a.template, "The template"), ...(a.board ? { board: String(a.board) } : {}), ...(a.room ? { room: String(a.room) } : {}) }], a.label);
+    },
+  },
+  {
+    name: "scenarios",
+    title: "To-be scenarios",
+    description: "The home's to-be scenarios: planning options made from a template on top of the as-is, in rounds (A1, B1, then A2 …), with which as-is each is built on, whether that as-is has moved on since (behind), and the person's verdict. With start: what a new one can be made from: the as-is, the board templates of the home's norm edition, the rooms, and the outside areas.",
+    inputSchema: obj({ home: HOME, start: { type: "boolean", description: "Also say what a new scenario can be made from." } }, ["home"]),
+    annotations: READ,
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const read = async (op: string) => unwrap((await port.gql<{ homeScenarios: unknown }>(Q.scenarios, { homeId: h.homeId, op, args: "{}" })).homeScenarios) as Record<string, unknown>;
+      return { ...(await read("list")), ...(a.start === true ? { start: await read("start") } : {}) };
+    },
+  },
+  {
+    name: "compare_scenarios",
+    title: "Compare two scenarios",
+    description: "Two scenarios side by side, or one against its as-is: size of the boards, cost of what is new (the home's own prices and the person's labour estimates in euros; lines without a price are counted as missing, never as zero), building work against the as-is, findings of the electrical rules, the wishes of the Design walks met or not, and what differs between the two. Say what is missing or unverified; do not pick the winner for the person.",
+    inputSchema: obj({ home: HOME, a: { type: "string", description: "A scenario's id, from scenarios." }, b: { type: "string", description: "The other one. Left out: a against its as-is only." } }, ["home", "a"]),
+    annotations: READ,
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      return unwrap((await port.gql<{ homeScenarios: unknown }>(Q.scenarios, { homeId: h.homeId, op: "compare", args: JSON.stringify({ a: str(a.a, "The first scenario"), ...(a.b ? { b: String(a.b) } : {}) }) })).homeScenarios);
+    },
+  },
+  {
+    name: "change_scenario",
+    title: "Make or change a scenario",
+    description: "CHANGES scenarios, which are planning options: never the as-is, never the live configuration. change is one of: create {template, room?, outside: none|rcd|subboard (own 30 mA RCD on the main board, or a sub-board), areas: [outside area ids], pump, gate, surge, series?}; copy {option, next: true for the next round} to try a variant; update {option} brings it onto the as-is of today, and says what could not be carried over; labour {option, lines: [{label, amount}]} (the person's estimates in euros, the whole list); price {key, amount} (a cost line's price, from compare_scenarios; only what the person or a source they name says); wish {option, wish, met}. Afterwards edit a scenario like any option: change_board, change_devices, change_spaces. Which one is kept is decided on the site.",
+    inputSchema: obj({
+      home: HOME, change: { type: "string", enum: ["create", "copy", "update", "labour", "price", "wish"] },
+      details: { type: "object", description: "The fields of that change, e.g. {template:\"t4\", outside:\"rcd\", areas:[\"outdoor-ab12cd34\"], pump:true}", additionalProperties: true },
+    }, ["home", "change", "details"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    async run(a, port) {
+      const h = await homeOf(port, a.home);
+      const r = unwrap((await port.gql<{ changeHomeScenarios: unknown }>(Q.changeScenarios, { homeId: h.homeId, op: str(a.change, "The change"), args: JSON.stringify(a.details ?? {}) })).changeHomeScenarios) as Record<string, unknown>;
+      return { ...r, next: r.status === "ok" ? `Nothing is live. The person compares and decides on the site: ${port.site.replace(/\/?$/, "/")}scenarios/` : undefined };
     },
   },
   {

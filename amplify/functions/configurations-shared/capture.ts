@@ -87,7 +87,7 @@ export async function change(home: string, smartHomeId: string | undefined, op: 
 /**
  * Where a new walk reads its rooms from: the option asked for (open, of this
  * home), "live" for the live configuration, or by default the newest open
- * baseline option, else the newest open option, else the live configuration.
+ * baseline option, else the newest open option that is no scenario, else the live configuration.
  */
 async function sourceOf(home: string, asked: unknown): Promise<string | undefined> {
   const open = (await configs().listOptions(home)).filter((o) => (o.status ?? "open") === "open");
@@ -98,5 +98,6 @@ async function sourceOf(home: string, asked: unknown): Promise<string | undefine
     return o.id;
   }
   const newest = (xs: typeof open) => xs.sort((x, y) => x.id.localeCompare(y.id, undefined, { numeric: true })).at(-1)?.id;
-  return newest(open.filter((o) => o.purpose === "baseline")) ?? newest(open);
+  // never a to-be scenario (ADR 0036): a walk looks at what is there
+  return newest(open.filter((o) => o.purpose === "baseline")) ?? newest(open.filter((o) => !o.scenario));
 }

@@ -31,7 +31,9 @@ const BUCKET = () => process.env.STORAGE_BUCKET_NAME!;
 const HEAD = "HEAD";
 const URL_TTL_S = 900;
 
-export interface Head { homeId: string; version: "HEAD"; live: string; liveKey: string; optionSeq?: number; updatedAt: string }
+export interface Head { homeId: string; version: "HEAD"; live: string; liveKey: string; optionSeq?: number; updatedAt: string;
+  /** The home's own prices for the scenarios' costs, in euros (ADR 0036). */
+  prices?: Record<string, number> }
 export interface VersionRow {
   homeId: string; version: string; id: string; kind: "first" | "major" | "minor"; s3Key: string;
   basedOn?: string; fromOption?: string; triples: number; summary: string; at: string; by: string;
@@ -39,10 +41,27 @@ export interface VersionRow {
   purpose?: string;
 }
 export type Status = "live" | "superseded" | "legacy";
+/** A to-be scenario (ADR 0036): an option that knows the as-is it was built on, and its place among the others. */
+export interface Scenario {
+  /** What it is about ("Electrical"): scenarios of one series are compared. */
+  series: string; round: number; letter: string;
+  /** The scenario it was copied from. */
+  from?: string;
+  /** The as-is it was built on: an open option or a version, and that save's Turtle. */
+  asIs: { id: string; version: string; s3Key: string };
+  choices?: Record<string, unknown>;
+  labour?: Array<{ label: string; amount: number }>;
+  /** Wishes the person ticked, by <walk>/<entry>. */
+  wishes?: Record<string, boolean>;
+  verdict?: "kept" | "dropped"; note?: string;
+  /** What the last update could not carry over as it was. */
+  notes?: Array<{ code: string; label: string; what: string }>;
+}
 export interface OptionRow extends GraphRow {
   homeId?: string; basedOn?: string; label?: string; status?: "open" | "promoted"; promotedTo?: string;
   /** "baseline" (the as-is, ADR 0029) or "design"; none is a design. */
   purpose?: string;
+  scenario?: Scenario;
   createdAt?: string; createdBy?: string;
 }
 
@@ -209,7 +228,7 @@ export class HomeConfigs {
   }
 
   /** A new planning option, starting as a copy of `basedOn`. */
-  async createOption(home: string, basedOn: string, label: string, by: string, purpose?: string): Promise<OptionRow> {
+  async createOption(home: string, basedOn: string, label: string, by: string, purpose?: string, start?: { ttl: string; scenario: Scenario }): Promise<OptionRow> {
     if (purpose !== undefined && purpose !== "baseline" && purpose !== "design") throw new BadRequest("an option's purpose is baseline or design");
     const base = await this.versionById(basedOn);
     if (base.homeId !== home) throw new BadRequest(`${basedOn} is not a version of this home`);
@@ -226,13 +245,31 @@ export class HomeConfigs {
     const now = new Date().toISOString();
     await this.c.ddb.send(new UpdateItemCommand({
       TableName: OPTIONS(), Key: marshall({ id }),
-      UpdateExpression: `SET homeId = :h, basedOn = :b, label = :l, #s = :open, createdAt = :now, createdBy = :by${purpose ? ", purpose = :p" : ""}`,
+      UpdateExpression: `SET homeId = :h, basedOn = :b, label = :l, #s = :open, createdAt = :now, createdBy = :by${purpose ? ", purpose = :p" : ""}${start ? ", scenario = :s" : ""}`,
       ExpressionAttributeNames: { "#s": "status" },
-      ExpressionAttributeValues: marshall({ ":h": home, ":b": base.id, ":l": name, ":open": "open", ":now": now, ":by": by, ...(purpose ? { ":p": purpose } : {}) }),
+      ExpressionAttributeValues: marshall({ ":h": home, ":b": base.id, ":l": name, ":open": "open", ":now": now, ":by": by, ...(purpose ? { ":p": purpose } : {}), ...(start ? { ":s": start.scenario } : {}) }, { removeUndefinedValues: true }),
     }));
-    const saved = await this.options.write(row, await this.text(base.s3Key), by, { trusted: true });
+    const saved = await this.options.write(row, start?.ttl ?? await this.text(base.s3Key), by, { trusted: true });
     if (saved.status !== "ok") throw new Error(`option ${id}: first save ${saved.status}`);
     return { ...row, homeId: home, basedOn: base.id, label: name, status: "open", version: saved.version, createdAt: now, createdBy: by, ...(purpose ? { purpose } : {}) };
+  }
+
+  /** What a scenario says about itself (ADR 0036), and the version it may be promoted onto. */
+  async setScenario(id: string, scenario: Scenario, basedOn?: string): Promise<void> {
+    await this.c.ddb.send(new UpdateItemCommand({
+      TableName: OPTIONS(), Key: marshall({ id }),
+      UpdateExpression: `SET scenario = :s${basedOn ? ", basedOn = :b" : ""}`, ConditionExpression: "#s = :open",
+      ExpressionAttributeNames: { "#s": "status" },
+      ExpressionAttributeValues: marshall({ ":s": scenario, ":open": "open", ...(basedOn ? { ":b": basedOn } : {}) }, { removeUndefinedValues: true }),
+    }));
+  }
+
+  /** The home's own prices, kept beside what is live. */
+  async setPrices(home: string, prices: Record<string, number>): Promise<void> {
+    await this.c.ddb.send(new UpdateItemCommand({
+      TableName: VERSIONS(), Key: marshall({ homeId: home, version: HEAD }),
+      UpdateExpression: "SET prices = :p", ConditionExpression: "attribute_exists(homeId)", ExpressionAttributeValues: marshall({ ":p": prices }),
+    }));
   }
 
   /** Save an option's graph (the graph-store's check on the version read). */
@@ -254,6 +291,14 @@ export class HomeConfigs {
     if (!opt.version) return { status: "invalid", problems: [`${id} is empty`] };
     const head = await this.head(home);
     if (!head) return { status: "invalid", problems: ["this home has no live configuration"] };
+    // a to-be on an as-is nobody approved would make both live at once
+    const asIs = opt.scenario?.asIs.id;
+    if (asIs && /-p[0-9]+$/.test(asIs)) {
+      const from = await this.options.get<OptionRow>(asIs);
+      return { status: "invalid", problems: [from && from.status === "open"
+        ? `${opt.label ?? id} is built on ${from.label ?? asIs}, which is not live yet: approve that as-is first, then update the scenario to it`
+        : `${opt.label ?? id} is built on ${from?.label ?? asIs}, which is closed: update the scenario to what is live first`] };
+    }
     const base = await this.versionById(opt.basedOn);
     const live = parseVersion(head.live);
     if (parseVersion(base.version).major !== live.major) {

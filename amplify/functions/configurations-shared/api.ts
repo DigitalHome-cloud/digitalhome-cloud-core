@@ -30,6 +30,7 @@ export async function overview(home: string) {
       .map((o) => ({
         id: o.id, label: o.label ?? "", basedOn: o.basedOn ?? null, status: o.status ?? "open",
         promotedTo: o.promotedTo ?? null, version: o.version, updatedAt: o.updatedAt ?? null, updatedBy: o.updatedBy ?? null, purpose: o.purpose ?? null,
+        scenario: o.scenario ? { series: o.scenario.series, round: o.scenario.round, letter: o.scenario.letter, asIs: o.scenario.asIs.id, verdict: o.scenario.verdict ?? null } : null,
       })),
   };
 }

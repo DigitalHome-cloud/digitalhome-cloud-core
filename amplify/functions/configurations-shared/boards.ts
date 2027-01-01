@@ -161,57 +161,32 @@ export async function boardBom(home: string, smartHomeId: string | undefined, a:
 
 /* --------------------------------------------------------------- changes -- */
 
-/**
- * Edits to a home's boards as ops, into a planning option (a new one from the
- * live configuration when none is named), all or none. Besides board.ts's
- * ops: { op: "fromTemplate", template, edition?, board?, room? } builds a board
- * template (ADR 0017) of the home's edition, then lays it out;
- * { op: "layout", boards? } places every unplaced item; assignArticle is
- * checked against the catalogue (on offer in the home's country, and fitting).
- */
-export async function changeBoards(home: string, smartHomeId: string | undefined, a: Args, by: string, groups: string[] = []) {
-  const c = store();
-  const country = countryOf(smartHomeId);
-  const lang = langOf(a.lang);
-  let ops: Array<Op | DeviceOp | { op: "fromTemplate"; template: string; edition?: string; board?: string; room?: string } | { op: "layout"; boards?: string[] }>;
-  try { ops = (typeof a.ops === "string" ? JSON.parse(a.ops) : a.ops) as typeof ops; } catch { throw new BadRequest("ops is a list of changes"); }
-  if (!Array.isArray(ops) || !ops.length) throw new BadRequest("ops is a list of changes");
-  const templateIri = (op: { template: string; edition?: string }) => {
-    const edition = String(op.edition ?? editionFor(country) ?? "");
-    return /^https?:/.test(op.template) ? op.template : `https://digitalhome.cloud/id/templates/${edition}/${op.template}`;
-  };
-  // a pack's templates are for its group (ADR 0028): refused before anything is made
-  if (ops.some((o) => o?.op === "fromTemplate")) {
-    const packs = await allPacks();
-    for (const o of ops) {
-      if (o?.op !== "fromTemplate") continue;
-      const why = packRefusal(packs, templateIri(o as { template: string; edition?: string }), groups);
-      if (why) throw new BadRequest(why);
-    }
-  }
+/** What changeBoards and the scenarios take. */
+export type BoardChange = Op | DeviceOp | { op: "fromTemplate"; template: string; edition?: string; board?: string; room?: string } | { op: "layout"; boards?: string[] };
 
-  let row;
-  if (a.option) {
-    const id = String(a.option);
-    if (splitOptionId(id).homeId !== home) throw new BadRequest(`${id} is not of this home`);
-    row = await c.option(id);
-    if (row.status !== "open") throw new BadRequest(`${id} was promoted to ${row.promotedTo}; it is closed. Start a new option.`);
-    if (a.baseVersion !== undefined && a.baseVersion !== null && Number(a.baseVersion) !== row.version) {
-      const ttl = await c.options.read(row);
-      return { status: "conflict", option: row.id, version: row.version, ...view(ttl), findings: await findings(ttl, country, lang), problems: [] };
-    }
-  } else {
-    const head = await c.head(home);
-    if (!head) return { status: "invalid", option: "", version: 0, boards: [], circuits: [], rcds: [], findings: [],
-      problems: ["The home has no configuration yet. Start with its spaces (where the boards will be), then add the boards."] };
-    const made = await c.createOption(home, versionId(home, head.live), String(a.label ?? "").trim() || (a.purpose === "baseline" ? "Baseline" : "Boards"), by, a.purpose ? String(a.purpose) : undefined);
-    row = await c.option(made.id);
-  }
-  const before = await c.options.read(row);
+const templateIriOf = (country: string) => (op: { template: string; edition?: string }) => {
+  const edition = String(op.edition ?? editionFor(country) ?? "");
+  return /^https?:/.test(op.template) ? op.template : `https://digitalhome.cloud/id/templates/${edition}/${op.template}`;
+};
 
+/** A pack's templates are for its group (ADR 0028): refused before anything is made. */
+export async function checkTemplates(ops: BoardChange[], country: string, groups: string[]) {
+  if (!ops.some((o) => o?.op === "fromTemplate")) return;
+  const packs = await allPacks();
+  for (const o of ops) {
+    if (o?.op !== "fromTemplate") continue;
+    const why = packRefusal(packs, templateIriOf(country)(o), groups);
+    if (why) throw new BadRequest(why);
+  }
+}
+
+/** Board and device changes on a graph, all or none (checkTemplates first). Nothing is saved. */
+export async function runBoards(before: string, ops: BoardChange[], o: { home: string; country: string; lang: Lang; refs?: Record<string, string> }): Promise<{ ttl: string; refs: Record<string, string>; problems: string[] }> {
+  const { home, country, lang } = o;
+  const templateIri = templateIriOf(country);
   // apply in runs: a template or a layout needs the graph as the ops before it left it
   let ttl = before;
-  const refs: Record<string, string> = {};
+  const refs: Record<string, string> = { ...(o.refs ?? {}) };
   const problems: string[] = [];
   let run: Op[] = [];
   const flush = () => {
@@ -258,9 +233,9 @@ export async function changeBoards(home: string, smartHomeId: string | undefined
       continue;
     }
     if (op?.op === "assignArticle" && op.seller) {
-      const o = offers.find((x) => x.seller === op.seller && x.reference === op.reference);
-      if (!o) { problems.push(`${op.seller} offers no article ${op.reference}${offers.length ? "" : " (the catalogue could not be read)"}.`); break; }
-      if (!availableIn(o, country)) { problems.push(`${o.reference} (${o.label}) is not sold in ${country}: it is offered in ${o.countries.map((x) => x.replace("Country_", "")).join(", ") || "no country"}.`); break; }
+      const offer = offers.find((x) => x.seller === op.seller && x.reference === op.reference);
+      if (!offer) { problems.push(`${op.seller} offers no article ${op.reference}${offers.length ? "" : " (the catalogue could not be read)"}.`); break; }
+      if (!availableIn(offer, country)) { problems.push(`${offer.reference} (${offer.label}) is not sold in ${country}: it is offered in ${offer.countries.map((x) => x.replace("Country_", "")).join(", ") || "no country"}.`); break; }
       // and it must be what the item is: an RCD for an RCD, a 16 A breaker for a 16 A circuit
       flush();
       if (problems.length) break;
@@ -271,11 +246,51 @@ export async function changeBoards(home: string, smartHomeId: string | undefined
       const board = b.boards.find(is);
       const item = b.boards.flatMap((x) => x.items).find((x) => is(x) || (circuit && x.id === circuit.breaker));
       const need = board ? needOfBoard(board) : item ? needOf(item, circuit?.phase ?? (item.circuit ? b.circuits.find((x) => x.id === item.circuit)?.phase : undefined)) : null;
-      if (need && !matches(o, need)) { problems.push(`${o.reference} (${o.label}) is no ${need.cls}${need.rating ? ` of ${need.rating} A` : ""}${need.poles ? ` (${need.poles.join("/")})` : ""} for ${(board ?? item)?.label ?? op.item}.`); break; }
+      if (need && !matches(offer, need)) { problems.push(`${offer.reference} (${offer.label}) is no ${need.cls}${need.rating ? ` of ${need.rating} A` : ""}${need.poles ? ` (${need.poles.join("/")})` : ""} for ${(board ?? item)?.label ?? op.item}.`); break; }
     }
     run.push(op as Op);
   }
   flush();
+  return { ttl: problems.length ? before : ttl, refs, problems };
+}
+
+/**
+ * Edits to a home's boards as ops, into a planning option (a new one from the
+ * live configuration when none is named), all or none. Besides board.ts's
+ * ops: { op: "fromTemplate", template, edition?, board?, room? } builds a board
+ * template (ADR 0017) of the home's edition, then lays it out;
+ * { op: "layout", boards? } places every unplaced item; assignArticle is
+ * checked against the catalogue (on offer in the home's country, and fitting).
+ */
+export async function changeBoards(home: string, smartHomeId: string | undefined, a: Args, by: string, groups: string[] = []) {
+  const c = store();
+  const country = countryOf(smartHomeId);
+  const lang = langOf(a.lang);
+  let ops: BoardChange[];
+  try { ops = (typeof a.ops === "string" ? JSON.parse(a.ops) : a.ops) as BoardChange[]; } catch { throw new BadRequest("ops is a list of changes"); }
+  if (!Array.isArray(ops) || !ops.length) throw new BadRequest("ops is a list of changes");
+  await checkTemplates(ops, country, groups);
+
+  let row;
+  if (a.option) {
+    const id = String(a.option);
+    if (splitOptionId(id).homeId !== home) throw new BadRequest(`${id} is not of this home`);
+    row = await c.option(id);
+    if (row.status !== "open") throw new BadRequest(`${id} was promoted to ${row.promotedTo}; it is closed. Start a new option.`);
+    if (a.baseVersion !== undefined && a.baseVersion !== null && Number(a.baseVersion) !== row.version) {
+      const ttl = await c.options.read(row);
+      return { status: "conflict", option: row.id, version: row.version, ...view(ttl), findings: await findings(ttl, country, lang), problems: [] };
+    }
+  } else {
+    const head = await c.head(home);
+    if (!head) return { status: "invalid", option: "", version: 0, boards: [], circuits: [], rcds: [], findings: [],
+      problems: ["The home has no configuration yet. Start with its spaces (where the boards will be), then add the boards."] };
+    const made = await c.createOption(home, versionId(home, head.live), String(a.label ?? "").trim() || (a.purpose === "baseline" ? "Baseline" : "Boards"), by, a.purpose ? String(a.purpose) : undefined);
+    row = await c.option(made.id);
+  }
+  const before = await c.options.read(row);
+
+  const { ttl, refs, problems } = await runBoards(before, ops, { home, country, lang });
   if (problems.length) {
     return { status: "invalid", option: row.id, version: row.version, ...view(before), findings: await findings(before, country, lang), problems };
   }

@@ -24,6 +24,8 @@
 //   changeHomeCapture(homeId, op, args?)                           createLink, withdrawLink, comment, status
 //   homeNetwork(homeId, id?, types?, scan?, reservationLimit?)      the LAN, cabinets, findings, the edge's scan beside it (ADR 0032)
 //   changeHomeNetwork(homeId, option?, baseVersion?, ops, label?)  edits to an option's network and devices, all or none
+//   homeScenarios(homeId, op, args?)                                the to-be scenarios (ADR 0036): list, start, compare
+//   changeHomeScenarios(homeId, op, args?)                          create, copy, update, labour, price, wish, decide
 
 import type { AppSyncIdentityCognito, AppSyncResolverEvent } from "aws-lambda";
 import { clientKindOf } from "../mcp-shared/clientName";
@@ -33,6 +35,7 @@ import * as boards from "../configurations-shared/boards";
 import * as tags from "../configurations-shared/tags";
 import * as capture from "../configurations-shared/capture";
 import * as cadastre from "../configurations-shared/cadastre";
+import * as scenarios from "../configurations-shared/scenarios";
 import * as network from "../configurations-shared/network";
 
 const SITE_URL = process.env.SITE_URL || "http://localhost:8000/";
@@ -46,7 +49,7 @@ type Args = Record<string, unknown>;
  */
 export const CHAT_FIELDS = new Set(["homeConfigurations", "homeConfigurationGraph", "createHomeConfigOption", "saveHomeConfigOption",
   "homeSpaces", "changeHomeSpaces", "homeBoards", "changeHomeBoards", "homeBoardBom", "boardCatalogue", "homeCapture", "changeHomeCapture",
-  "homeNetwork", "changeHomeNetwork", "homeCadastre", "importHomeCadastre"]);
+  "homeNetwork", "changeHomeNetwork", "homeCadastre", "importHomeCadastre", "homeScenarios", "changeHomeScenarios"]);
 
 export const handler = async (event: AppSyncResolverEvent<Args>) => {
   const identity = event.identity as AppSyncIdentityCognito | undefined;
@@ -63,6 +66,7 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
     if ((field === "homeCapture" || field === "changeHomeCapture") && !capture.CHAT_CAPTURE_OPS.has(String(args.op))) {
       throw new Error("Capture links are made and withdrawn on the site.");
     }
+    if (field === "changeHomeScenarios" && !scenarios.CHAT_SCENARIO_OPS.has(String(args.op))) throw new Error("Which scenario is kept is decided on the site.");
   }
   // A tag names its home: look it up, then the same owners-only check.
   if (field === "homeTag" || field === "bindHomeTag") {
@@ -92,6 +96,8 @@ export const handler = async (event: AppSyncResolverEvent<Args>) => {
     case "changeHomeBoards": return JSON.stringify(await boards.changeBoards(home, row.smartHomeId, args, by, who.groups));
     case "homeNetwork": return JSON.stringify(await network.network(home, args));
     case "changeHomeNetwork": return JSON.stringify(await network.changeNetwork(home, args, by));
+    case "homeScenarios": return JSON.stringify(await scenarios.read(home, row.smartHomeId, String(args.op), parsedArgs(args.args), who.groups));
+    case "changeHomeScenarios": return JSON.stringify(await scenarios.change(home, row.smartHomeId, String(args.op), parsedArgs(args.args), by, who.groups));
     case "homeBoardBom": return JSON.stringify(await boards.boardBom(home, row.smartHomeId, args));
     case "boardCatalogue": {
       const q = typeof args.query === "string" ? JSON.parse(args.query) : (args.query ?? {});

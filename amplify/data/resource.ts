@@ -675,6 +675,14 @@ const schema = a.schema({
     updatedAt: a.string(),
     updatedBy: a.string(),
     purpose: a.string(),                    // baseline | design
+    scenario: a.ref("HomeScenarioTag"),     // a to-be scenario (ADR 0036), else none
+  }),
+  HomeScenarioTag: a.customType({
+    series: a.string().required(),
+    round: a.integer().required(),
+    letter: a.string().required(),
+    asIs: a.string().required(),            // the option or version it was built on
+    verdict: a.string(),                    // kept | dropped
   }),
   HomeConfigurations: a.customType({
     homeId: a.string().required(),
@@ -778,6 +786,23 @@ const schema = a.schema({
   changeHomeNetwork: a
     .mutation()
     .arguments({ homeId: a.string().required(), option: a.string(), baseVersion: a.integer(), ops: a.json().required(), label: a.string(), reservationLimit: a.integer() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  // ─── To-be scenarios (ADR 0036): from a template, compared, iterated ──
+  // op: list | start {asIs?} | compare {a, b?, lang?}
+  homeScenarios: a
+    .query()
+    .arguments({ homeId: a.string().required(), op: a.string().required(), args: a.json() })
+    .returns(a.json())
+    .handler(a.handler.function(configurations))
+    .authorization((allow) => [allow.authenticated()]),
+
+  // op: create | copy | update | labour | price | wish | decide (configurations-shared/scenarios.ts)
+  changeHomeScenarios: a
+    .mutation()
+    .arguments({ homeId: a.string().required(), op: a.string().required(), args: a.json() })
     .returns(a.json())
     .handler(a.handler.function(configurations))
     .authorization((allow) => [allow.authenticated()]),
